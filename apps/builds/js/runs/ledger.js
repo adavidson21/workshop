@@ -1,0 +1,107 @@
+/* Builds Ledger (Builds 7.0.0): the default view of the Agents tab. One calm page in three columns under a thin floor
+   strip:
+   - The floor strip: both lines' stations with how many cards are at each, so the factory still reads at a glance.
+     Stations where a person acts (Plan desk, Loading dock, Out tray) are marked, and light up when a card waits there.
+   - Runs (left): every card, grouped Needs you, Running, Also waiting and Done today (floor.js rowsData).
+   - The open run (middle): its flow as a timeline, oldest step first, with the step that waits on you called out.
+   - Details (right): the same panel Floor and List open (lanes.js panelHtml), so every button is the one they use.
+   Floor and List stay as the other two views. Pure: returns HTML, main.js paints it. */
+import { h, ago } from './view.js';
+import { flowOf, stepIndex, stepsOf } from './flows.js';
+import { KINDS, keyOf } from './lanes.js';
+import { floorData, rowsData, isStuck } from './floor.js';
+import { publishAllHtml } from './factory.js';
+
+const TYPE = c => (c.it && c.it.story) ? 'Story' : c.quick || (c.it && c.it.lane === 'quick') ? 'Quick change' : c.kind === 'build' ? (c.it && c.it.lane === 'bug' ? 'Bug' : 'Feature') : KINDS[c.kind] ? KINDS[c.kind].name : 'Run';
+
+/** The strip: each line's stations with their card counts. `hot` counts the cards there waiting on you. In transit only
+    shows while something is in it. Belt stories count at the code line's Plan desk; stuck cards get their own chip. */
+export function stripData(fd) {
+  const line = (id, name, list) => ({
+    id, name,
+    stations: list.filter(s => s.id !== 'transit' || s.cards.length).map(s => {
+      const extra = id === 'code' ? fd.express.filter(c => c.station === s.id) : [];
+      const belt = id === 'code' && s.id === 'plan' ? fd.belt : [];
+      const cards = s.cards.concat(extra, belt);
+      return { id: s.id, name: s.name, you: !!s.you, n: cards.length, hot: cards.filter(c => c.mine).length };
+    })
+  });
+  return { lines: [line('code', 'Code line', fd.code), line('paper', 'Research line', fd.paper)], stuck: fd.stuck.length };
+}
+
+/** The open run's timeline: its flow's steps, each done, now (or gate when it waits on you, stuck when it stopped)
+    or next. [] for a card with no flow (a request, a session, a PR review). */
+export function timelineData(it) {
+  const f = it && flowOf(it);
+  if (!f) return [];
+  const steps = stepsOf(f, it.lane);
+  const i = stepIndex(it);
+  const stuck = isStuck(it);
+  return steps.map((s, k) => {
+    let st = k < i ? 'done' : k === i ? 'now' : 'next';
+    if (st === 'now' && stuck) st = 'stuck';
+    else if (st === 'now' && s.you === true) st = 'gate';
+    return { key: s.key, name: s.name, what: s.what || '', you: s.you === true, st };
+  });
+}
+
+const STEP_WORD = { done: 'Done', now: 'Working now', gate: 'Waiting for you', stuck: 'Stopped', next: '' };
+
+function stripHtml(sd) {
+  const line = l => `<div class="lg-sline"><span class="lg-sname">${h(l.name)}</span><ol class="lg-sts">${l.stations.map(s =>
+    `<li class="lg-st${s.you ? ' you' : ''}${s.hot ? ' hot' : ''}${s.n ? ' busy' : ''}" title="${h(s.name)}: ${s.n}${s.hot ? `, ${s.hot} waiting on you` : ''}">` +
+    `<span class="lg-stn">${h(s.name)}</span><span class="lg-stc">${s.n}</span></li>`).join('')}</ol></div>`;
+  const stuck = sd.stuck ? `<span class="lg-stuck">${sd.stuck} pulled off the line</span>` : '';
+  return `<section class="lg-strip" aria-label="Where the work is">${sd.lines.map(line).join('')}${stuck}</section>`;
+}
+
+function runRowHtml(r, sel) {
+  const c = r.c;
+  const key = keyOf(c);
+  const on = sel === key;
+  const where = r.where || c.status || '';
+  return `<li><button type="button" class="lg-run${on ? ' on' : ''}${c.mine ? ' mine' : ''}" data-lane-open="${h(key)}" data-lane="${h(c.lane)}" aria-pressed="${on}">` +
+    `<span class="lg-rt">${c.id ? `<span class="lg-num">#${h(c.id)}</span> ` : ''}${h(c.title)}</span>` +
+    `<span class="lg-rm">${h(TYPE(c))}${where ? ' · ' + h(where) : ''}</span>` +
+    (c.mine && c.action ? `<span class="lg-ract">${h(c.action)}</span>` : '') + '</button></li>';
+}
+
+function runsHtml(data, sel) {
+  const groups = rowsData(data);
+  const ready = data.cards.filter(c => c.lane === 'ready' && c.it).map(c => c.it);
+  let out = groups.map(g => `<section class="lg-group" aria-label="${h(g.name)}"><h2>${h(g.name)} <span class="lg-n">${g.rows.length}</span></h2>` +
+    (g.id === 'mine' ? publishAllHtml(ready) : '') +
+    `<ul class="lg-runs" role="list">${g.rows.map(r => runRowHtml(r, sel)).join('')}</ul></section>`).join('');
+  const done = data.doneList || [];
+  if (done.length) out += `<section class="lg-group" aria-label="Done today"><h2>Done today <span class="lg-n">${done.length}</span></h2><ul class="lg-runs" role="list">` +
+    done.map(d => `<li><button type="button" class="lg-run done" data-open-run="${h(d.folder)}"><span class="lg-rt">${d.id ? `<span class="lg-num">#${h(d.id)}</span> ` : ''}${h(d.title)}</span></button></li>`).join('') + '</ul></section>';
+  return out || '<p class="lg-empty">Nothing running. Drop a story, an error log or a question in the box above.</p>';
+}
+
+function mainHtml(data, sel) {
+  const c = sel ? data.cards.find(x => keyOf(x) === sel) : null;
+  if (!c) {
+    const mine = data.counts.mine || 0;
+    return `<div class="lg-pick"><p class="lg-pick-h">${mine ? `${mine} ${mine === 1 ? 'run needs' : 'runs need'} you.` : 'Nothing needs you right now.'}</p>` +
+      '<p class="dim">Pick a run on the left to see every step it took, what it is doing now, and what it needs from you.</p></div>';
+  }
+  const steps = timelineData(c.it);
+  const since = c.it && c.it.modifiedMs ? ago(c.it.modifiedMs) : '';
+  const head = `<header class="lg-head"><p class="lg-eyebrow">${h(TYPE(c))}${c.id ? ' · #' + h(c.id) : ''}${since ? ' · ' + h(since) : ''}</p><h2>${h(c.title)}</h2>` +
+    `<p class="lg-status${c.mine ? ' mine' : ''}">${h(c.mine && c.action ? `Your turn: ${c.action}` : c.status || '')}</p></header>`;
+  if (!steps.length) return head + '<p class="dim">This one has no steps to show. Its details are on the right.</p>';
+  return head + `<ol class="lg-tl" aria-label="Steps">${steps.map(s => `<li class="lg-step ${s.st}">` +
+    `<span class="lg-dot" aria-hidden="true"></span><div class="lg-sbody"><p class="lg-sname2">${h(s.name)}${s.you ? '<span class="lg-you">You approve</span>' : ''}</p>` +
+    (STEP_WORD[s.st] ? `<p class="lg-sst">${h(STEP_WORD[s.st])}</p>` : '') +
+    (s.what && (s.st === 'now' || s.st === 'gate' || s.st === 'stuck') ? `<p class="lg-what">${h(s.what)}</p>` : '') + '</div></li>').join('')}</ol>`;
+}
+
+/** The Ledger: the strip, then runs, the open run and its details. */
+export function ledgerHtml(data, sel, panel) {
+  const fd = floorData(data);
+  return `<div class="ln-body lg-body">${stripHtml(stripData(fd))}<div class="lg${panel ? ' has-panel' : ''}">` +
+    `<nav class="lg-left" aria-label="Runs">${runsHtml(data, sel)}</nav>` +
+    `<section class="lg-main" aria-label="The open run">${mainHtml(data, sel)}</section>` +
+    (panel ? `<div class="lg-side">${panel}</div>` : '') + '</div></div>';
+}
+

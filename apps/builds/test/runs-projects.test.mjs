@@ -167,12 +167,14 @@ test('project sheet: create sends only what was typed; edit sends only what chan
   assert.doesNotMatch(projectSheetHtml(), /Folder/, 'no folders in 2.0');
 });
 
-test('view prefs: the project filter and Floor or List (6.4.0); bad storage gives the defaults; the 1.x sidebar key is removed', () => {
-  assert.deepEqual(cleanView({ project: 'orders-api', folders: [1] }), { project: 'orders-api', lanes: 'floor', hideSetup: false });
-  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { project: 'all', lanes: 'list', hideSetup: false });
+test('view prefs: the project filter and Ledger, Floor or List (7.0.0); bad storage gives the defaults; the 1.x sidebar key is removed', () => {
+  assert.deepEqual(cleanView({ project: 'orders-api', folders: [1] }), { v: 2, project: 'orders-api', lanes: 'ledger', hideSetup: false });
+  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { v: 2, project: 'all', lanes: 'list', hideSetup: false });
+  assert.equal(cleanView({ lanes: 'floor' }).lanes, 'ledger', 'a Floor stored before 7.0.0 was only the old default: Ledger now');
+  assert.equal(cleanView({ v: 2, lanes: 'floor' }).lanes, 'floor', 'Floor picked since 7.0.0 is kept');
   assert.equal(cleanView({ hideSetup: true }).hideSetup, true, 'Hide on setup is remembered');
   assert.equal(cleanView({ hideSetup: 'yes' }).hideSetup, false);
-  assert.equal(cleanView({ lanes: 'grid' }).lanes, 'floor', 'anything else is the floor');
+  assert.equal(cleanView({ lanes: 'grid' }).lanes, 'ledger', 'anything else is the Ledger');
   assert.deepEqual(cleanView({ project: 'bad id!' }), emptyView());
   assert.deepEqual(cleanView('nope'), emptyView());
   const throwing = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
@@ -184,7 +186,7 @@ test('view prefs: the project filter and Floor or List (6.4.0); bad storage give
   assert.deepEqual(loadView(ms), emptyView());
   assert.equal(ms.m.has(OLD_KEY), false, 'the old sidebar state is gone');
   assert.ok(saveView(ms, { project: 'billing' }));
-  assert.deepEqual(loadView(ms), { project: 'billing', lanes: 'floor', hideSetup: false });
+  assert.deepEqual(loadView(ms), { v: 2, project: 'billing', lanes: 'ledger', hideSetup: false });
 });
 
 test('project names are escaped', () => {
