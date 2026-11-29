@@ -1,8 +1,44 @@
 # Workshop
 
-One page for an engineering manager's whole day: what to work on next, new requests, roadmaps, 1:1s, notes and your coding agents, side by side in one window with one look.
+[![checks](https://github.com/adavidson21/workshop/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/adavidson21/workshop/actions/workflows/checks.yml)
+[![release](https://img.shields.io/github/v/release/adavidson21/workshop)](https://github.com/adavidson21/workshop/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Your data stays on your device.** There are no accounts and no Workshop server. Everything is saved in your browser or in plain files on your computer.
+**A local-first workspace for engineering managers: tasks, 1:1s, roadmaps, notes and AI coding agents in one window, with no accounts and no server holding your data.**
+
+**Live:** [workshop.alexisdavidson.org](https://workshop.alexisdavidson.org) runs in the browser with nothing to install.
+
+![Workshop's Tasks app: today's short list, what's up next and what waits on others](docs/images/tasks.png)
+
+## Why
+
+An engineering manager's day is split across a tracker, a notes app, a doc for 1:1s, a roadmap slide and now a terminal running coding agents. Workshop puts them side by side with one look, one capture shortcut and one "what needs me" list, and keeps the data on the manager's own computer so it can be used on a locked-down work laptop.
+
+## How it's built
+
+```mermaid
+flowchart LR
+  subgraph Browser["Browser (or installed PWA)"]
+    shell["Shell<br/>rail, routing, palette"] --> apps["Apps in iframes<br/>Tasks, People, Notes,<br/>Roadmaps, Chat, Bench"]
+    apps -->|"SDK only"| shell
+  end
+  shell -->|"paired, 127.0.0.1"| agent["Workshop agent<br/>Node, standard library only"]
+  agent --> files[("Plain files<br/>in your data folder")]
+  agent --> conn["Connectors<br/>Azure DevOps, GitHub,<br/>opencode, Cloudflare, MCP"]
+  conn --> tandem["Tandem coding agents<br/>(eng-agents)"]
+```
+
+- **No build step and no framework.** The site is plain ES modules, HTML and CSS served as static files by a Cloudflare Worker. Without the agent, data stays in the browser.
+- **A local agent with zero npm dependencies.** `agent/` serves the UI on `127.0.0.1`, stores data as plain files and runs connectors. A browser pairs with it once, and only allowed sites can reach it.
+- **Apps are folders with a manifest.** Each app talks to the shell, data and connectors only through one SDK (`shared/workshop-sdk.js`). CI checks those boundaries and that any app can be pulled out on its own.
+- **Contracts are written down.** Every interface between parts has a doc and a JSON Schema with examples in [docs/](docs/README.md), and contract tests hold the code to them.
+- **No third-party requests.** Fonts and libraries are vendored with checksums, and a Content-Security-Policy on every page allows only this site and `127.0.0.1`.
+
+**Tech:** vanilla JavaScript (ES modules), Node.js 22 (standard library only), Cloudflare Workers, a PWA with an offline service worker, PowerShell and Bash installers, Playwright end-to-end tests, GitHub Actions on Linux, Windows and macOS.
+
+**Quality:** about 1,900 unit and contract tests (`node --test`), 20+ Playwright suites that drive the real UI (including a run against a real opencode server), and layout checks at four screen sizes, all on every pull request. Releases are tagged automatically from green builds on `main`.
+
+**Tandem:** the coding agents come from [eng-agents](https://github.com/adavidson21/eng-agents), a separate repo by the same author. Workshop runs them through its opencode connector and shows their progress on each task.
 
 ## What's inside
 
@@ -11,7 +47,7 @@ One page for an engineering manager's whole day: what to work on next, new reque
 | **Needs you** | A panel from the top bar on every app: what waits on you across apps, what's coming up, Weekly status and the **Get started** checklist | Nothing |
 | **Tasks** | Decide what to work on next; plan your day | Nothing (Azure DevOps or GitHub adds your work items and PRs) |
 | **Chat** | opencode with a better screen: any agent and model, /commands, @files, !shell, tool calls and diffs, permission prompts, every session in the workspace. Its Hub agent asks Tandem or captures a task, receipt or note | opencode and an AI provider (captures work without them) |
-| **Builds** | Every piece of work as a card, from request to resolved, with Tandem's coding agents on each card; one Inbox for what needs you, PR reviews included | Nothing for the board (Azure DevOps adds your backlog; Azure DevOps or GitHub adds PRs waiting on you; the agents need opencode and an AI provider) |
+| **Agents** (Builds, a tab in Tasks) | Every piece of work as a card, from request to resolved, with Tandem's coding agents on each card; one Inbox for what needs you, PR reviews included | Nothing for the board (Azure DevOps adds your backlog; Azure DevOps or GitHub adds PRs waiting on you; the agents need opencode and an AI provider) |
 | **Roadmaps** | Team and project roadmaps | Nothing (Azure DevOps can import Epics and Features) |
 | **People** | 1:1 prep, notes, goals and "receipts" for reviews | Nothing |
 | **Notes** | Your notebook of Markdown files | Nothing |
@@ -94,8 +130,7 @@ When the checklist is done, you're set up. **Hide** puts it away; **Get started*
 
 - **Morning:** Workshop opens on **Tasks' Today**. **Needs you** in the top bar (its count is on the button) lists everything waiting on you in the other apps.
 - **Any time:** press `Ctrl+.` (`Cmd+.` on a Mac) to capture from anywhere: `t` task, `w` waiting on someone, `r` receipt, `n` note, `p` roadmap idea, `?` ask Tandem.
-- **New requests:** **Builds**.
-- **Building:** **Dispatch**.
+- **New requests and building:** the **Agents** tab in Tasks.
 - **1:1s:** **People** preps you with what changed since last time.
 - **End of day:** **Wrap up** on Tasks' Today. On Fridays, **Weekly status** in Needs you drafts your update.
 
@@ -152,4 +187,4 @@ Workshop talks only to its own site, `127.0.0.1` on your computer, and the syste
 
 ## License
 
-[PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0), see `LICENSE`. Free to use, change and share, including at work; not for building a product that competes with it. Versions up to November 5, 2026 were MIT and stay MIT. Bundled fonts and libraries keep their own licenses: `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.
+[MIT](LICENSE). Bundled fonts and libraries keep their own licenses: `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.

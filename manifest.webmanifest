@@ -17,7 +17,7 @@
   ],
   "shortcuts": [
     {"name": "Tasks", "url": "./#/tasks", "icons": [{"src": "icons/app-192.png", "sizes": "192x192", "type": "image/png"}]},
-    {"name": "Dispatch", "url": "./#/agents", "icons": [{"src": "icons/app-192.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Agents", "url": "./#/agents", "icons": [{"src": "icons/app-192.png", "sizes": "192x192", "type": "image/png"}]},
     {"name": "People", "url": "./#/people", "icons": [{"src": "icons/app-192.png", "sizes": "192x192", "type": "image/png"}]}
   ],
   "screenshots": [

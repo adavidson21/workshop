@@ -371,4 +371,4 @@ Boards migrate automatically on first load: High/Low value becomes High (4) or L
 
 ## License
 
-[PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0), see `LICENSE`. Free to use, change and share, including at work; not for building a product that competes with it. Versions up to November 5, 2026 were MIT and stay MIT. Bundled fonts and libraries keep their own licenses: Workshop's `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.
+[MIT](LICENSE). Bundled fonts and libraries keep their own licenses: Workshop's `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.

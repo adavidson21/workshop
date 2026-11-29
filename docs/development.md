@@ -25,12 +25,13 @@ shared/                 used by the shell and every app
   test/                 SDK tests
 apps/                   one folder per app, each with an app.json (docs/app-manifest.md)
   registry.json         the app list for static sites (node shell/registry.mjs writes it)
-  tasks/          Tasks
-  roadmaps/               Roadmaps
-  receipts/             People
+  home/                 Needs you (the top bar panel, Get started, Weekly status)
+  tasks/                Tasks
+  builds/               Builds, the Agents tab in Tasks: the backlog board (js/) and Tandem's runs (js/runs/)
+  chat/                 Chat (opencode)
+  people/               People: 1:1s, receipts, the people directory and your team's area paths
   notes/                Notes
-  builds/                Builds: the backlog board (js/) and Tandem's runs (js/runs/, Dispatch until Builds 4.0.0)
-  people/               People (the people directory and your team's area paths)
+  roadmaps/             Roadmaps
   bench/                Bench (Tandem's eval results, through the opencode connector; docs/bench.md)
   settings/             Settings
 agent/                  the Workshop agent: serves the UI on 127.0.0.1, stores data, runs connectors
