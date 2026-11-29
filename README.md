@@ -2,7 +2,7 @@
 
 [![checks](https://github.com/adavidson21/workshop/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/adavidson21/workshop/actions/workflows/checks.yml)
 [![release](https://img.shields.io/github/v/release/adavidson21/workshop)](https://github.com/adavidson21/workshop/releases)
-[![License: PolyForm Shield](https://img.shields.io/badge/license-PolyForm%20Shield-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **A local-first workspace for engineering managers: tasks, 1:1s, roadmaps, notes and AI coding agents in one window, with no accounts and no server holding your data.**
 
@@ -187,4 +187,4 @@ Workshop talks only to its own site, `127.0.0.1` on your computer, and the syste
 
 ## License
 
-Source available under [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0), see `LICENSE`. Free to use, change and share, including at work; not for building a product that competes with it. Versions up to November 5, 2026 were MIT and stay MIT. Bundled fonts and libraries keep their own licenses: `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.
+[MIT](LICENSE). Bundled fonts and libraries keep their own licenses: `shared/fonts/OFL-*.txt` and `shared/vendor/LICENSE-SheetJS.txt`.

@@ -105,4 +105,4 @@ A merge to Workshop's `main` deploys it. Bump `version` in `app.json` when shipp
 
 ## License
 
-[PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0), see `LICENSE`. Free to use, change and share, including at work; not for building a product that competes with it. Versions up to November 5, 2026 were MIT and stay MIT. Bundled fonts keep their own licenses: Workshop's `shared/fonts/OFL-*.txt`.
+[MIT](LICENSE). Bundled fonts keep their own licenses: Workshop's `shared/fonts/OFL-*.txt`.
