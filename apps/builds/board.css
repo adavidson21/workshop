@@ -493,3 +493,75 @@ body[data-builds-tab=lanes] #runs-root .page:has(.fl-body) { max-width: none; }
 #runs-root .dc-pick { margin-top: 6px; }
 #runs-root .dc-epic { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 #runs-root .dc-epic .dc-open { padding: 2px 8px; font-size: 12px; }
+
+/* ---------- Builds 7.0.0: the Ledger (js/runs/ledger.js), the default view. A thin floor strip, then three columns:
+   runs, the open run's timeline, its details. Calm and readable first: one accent, quiet rules, the step that waits on
+   you is the only loud thing. ---------- */
+body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
+#runs-root .lg-body { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 16px; }
+#runs-root .lg-strip { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+#runs-root .lg-sline { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; }
+#runs-root .lg-sname { font: 600 12px/1.2 var(--sans); color: var(--muted); }
+#runs-root .lg-sts { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; }
+#runs-root .lg-st { flex: 1 1 96px; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); font-size: 12px; color: var(--muted); }
+#runs-root .lg-st.busy { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
+#runs-root .lg-st.you { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gate) 45%, transparent); }
+#runs-root .lg-st.hot { background: var(--gate-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--gate); }
+#runs-root .lg-stn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#runs-root .lg-stc { font: 600 12px/1 var(--mono, monospace); }
+#runs-root .lg-st:not(.busy) .lg-stc { visibility: hidden; }
+#runs-root .lg-stuck { align-self: flex-start; margin-left: 120px; font-size: 12px; color: var(--stop); }
+
+#runs-root .lg { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-height: 480px; overflow: hidden; }
+#runs-root .lg-left { flex: 1 1 260px; max-width: 320px; min-width: 0; padding: 14px 10px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, var(--surface)); display: flex; flex-direction: column; gap: 14px; }
+#runs-root .lg-group h2 { margin: 0 0 4px; padding: 0 8px; font: 600 11.5px/1.2 var(--sans); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); display: flex; gap: 6px; align-items: baseline; }
+#runs-root .lg-group .ln-puball { margin: 2px 8px 6px; }
+#runs-root .lg-n { font-family: var(--mono, monospace); }
+#runs-root .lg-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+#runs-root .lg-run { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; min-height: 44px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; font: 500 13.5px/1.3 var(--sans); }
+#runs-root .lg-run:hover { background: var(--hover); }
+#runs-root .lg-run.on { background: var(--surface); border-color: var(--line); box-shadow: var(--raise); }
+#runs-root .lg-run:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#runs-root .lg-run.done { color: var(--muted); }
+#runs-root .lg-rt { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#runs-root .lg-num { font: 600 12px/1 var(--mono, monospace); color: var(--muted); }
+#runs-root .lg-rm { font-size: 12.5px; color: var(--muted); }
+#runs-root .lg-ract { align-self: flex-start; margin-top: 3px; font: 600 11.5px/1 var(--sans); padding: 4px 7px; border-radius: 999px; background: var(--gate-soft); color: var(--ink); }
+#runs-root .lg-empty { margin: 8px; color: var(--muted); font-size: 13.5px; }
+
+#runs-root .lg-main { flex: 999 1 420px; min-width: 0; padding: 28px 36px; display: flex; flex-direction: column; gap: 22px; }
+#runs-root .lg-pick { margin: auto; max-width: 30rem; text-align: center; }
+#runs-root .lg-pick-h { margin: 0 0 6px; font: 500 24px/1.25 var(--serif, var(--sans)); }
+#runs-root .lg-eyebrow { margin: 0; font-size: 12.5px; color: var(--muted); }
+#runs-root .lg-head h2 { margin: 4px 0 6px; font: 500 30px/1.15 var(--serif, var(--sans)); }
+#runs-root .lg-status { margin: 0; font-size: 14px; color: var(--muted); }
+#runs-root .lg-status.mine { color: var(--ink); font-weight: 600; }
+#runs-root .lg-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+#runs-root .lg-step { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 14px; padding-bottom: 18px; }
+#runs-root .lg-step:not(:last-child)::before { content: ''; position: absolute; left: 6px; top: 16px; bottom: 0; width: 2px; background: var(--line); }
+#runs-root .lg-step.done:not(:last-child)::before { background: color-mix(in srgb, var(--go) 45%, var(--line)); }
+#runs-root .lg-dot { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--line); background: var(--surface); }
+#runs-root .lg-step.done .lg-dot { background: var(--go); border-color: var(--go); }
+#runs-root .lg-step.now .lg-dot { border: 3px solid var(--accent); }
+#runs-root .lg-step.gate .lg-dot { background: var(--gate); border-color: var(--gate); box-shadow: 0 0 0 4px var(--gate-soft); }
+#runs-root .lg-step.stuck .lg-dot { background: var(--stop); border-color: var(--stop); box-shadow: 0 0 0 4px var(--stop-soft); }
+#runs-root .lg-sbody p { margin: 0; }
+#runs-root .lg-sname2 { font-weight: 600; font-size: 15px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+#runs-root .lg-step.next .lg-sname2 { color: var(--muted); font-weight: 500; }
+#runs-root .lg-you { font: 600 11px/1 var(--sans); padding: 3px 6px; border-radius: 999px; background: color-mix(in srgb, var(--gate) 16%, var(--surface)); color: var(--ink); }
+#runs-root .lg-sst { font-size: 13px; color: var(--muted); margin-top: 2px !important; }
+#runs-root .lg-step.gate .lg-sst, #runs-root .lg-step.now .lg-sst { color: var(--ink); }
+#runs-root .lg-step.stuck .lg-sst { color: var(--stop); }
+#runs-root .lg-what { font-size: 13.5px; color: var(--muted); margin-top: 4px !important; max-width: 40rem; }
+
+#runs-root .lg-side { flex: 1 1 380px; max-width: 520px; min-width: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, var(--surface)); padding: 16px; }
+#runs-root .lg-side .ln-panel { max-width: none; flex: none; border: 0; box-shadow: none; padding: 0; background: transparent; }
+/* The open run's title is the timeline's heading; the panel keeps its kind and close button. */
+#runs-root .lg-side .ln-pt h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 900px) {
+  #runs-root .lg-left, #runs-root .lg-side { max-width: none; flex-basis: 100%; border: 0; border-bottom: 1px solid var(--line); }
+  #runs-root .lg-main { padding: 20px; }
+  #runs-root .lg-sline { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #runs-root .lg-stuck { margin-left: 0; }
+}

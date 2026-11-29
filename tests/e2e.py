@@ -332,8 +332,8 @@ def browser_mode_checks(ctx, pg, frame, watch):
         slf.click('.fcard[data-flow=request]'); pg.wait_for_timeout(300)
         slf.fill('[data-draft="start:title"]', 'Export orders to CSV'); slf.fill('[data-draft="start:desc"]', 'Finance asked for it')
         slf.click('[data-start-go]'); pg.wait_for_timeout(1000)
-        # Builds 6.4.0: on the floor, a request is under the lines ("Also on the floor"); List has a row per card.
-        check('on the floor (the default view), a request sits under the lines, waiting on you', seen(slf, '.fl-other .fl-card.mine[data-lane-open^="board:"]', 5000))
+        # Builds 7.0.0: on the Ledger (the default view) a request is a run on the left, waiting on you; List has a row per card.
+        check('on the Ledger (the default view), a request is a run waiting on you', seen(slf, '.lg-left .lg-run.mine[data-lane-open^="board:"]', 5000))
         slf.click('[data-lane-view=list]'); pg.wait_for_timeout(300)
         check('a request is a card in Clarify, waiting on you', seen(slf, '.fl-rowb.mine[data-lane=clarify][data-lane-open^="board:"]', 5000)
               and 'Export orders to CSV' in slf.inner_text('.fl-rowb[data-lane=clarify][data-lane-open^="board:"]'))
@@ -1328,14 +1328,20 @@ def agents_checks(b, watch):
         check('Agents reads the opencode connector and shows Live', af is not None and af.inner_text('.pill') == 'Live')
         check('Builds has two tabs, Lanes and Health, and no sidebar (Builds 6.0.0)', af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'health']
               and af.locator('#app .side, #app aside:not(.ln-panel)').count() == 0)
-        # Builds 6.4.0: an id or folder (Tasks' agent queue, notifications) opens the run's panel beside the floor.
-        check('#/builds/<id> opens that run\'s panel beside the floor, under Lanes', seen(af, '.fl-body .ln-panel [data-open-run="41610-rate-limit-headers"]')
-              and af.locator('.fl-card.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
+        # Builds 7.0.0: an id or folder (Tasks' agent queue, notifications) opens the run on the Ledger: its timeline and its panel.
+        check('#/builds/<id> opens that run on the Ledger, its panel beside its timeline, under Lanes', seen(af, '.lg-side .ln-panel [data-open-run="41610-rate-limit-headers"]')
+              and af.locator('.lg-run.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.locator('.lg-main .lg-tl .lg-step').count() >= 4
+              and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
         check('the shell keeps the address, and the name and theme are the shell\'s', pg.url.endswith('#/builds') and af.locator('#app .brand').count() == 0 and af.locator('[data-theme-menu]').count() == 0)
 
-        # Builds 6.4.0: the floor is the default view: a code line and a research line of stations, stuck runs in a bin.
+        # Builds 7.0.0: the Ledger is the default; its strip shows each station's count, and nothing open asks you to pick a run.
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
-        check('the floor is the default: Floor is pressed, the code line has its eight stations in order', af.get_attribute('[data-lane-view=floor]', 'aria-pressed') == 'true'
+        check('the Ledger is the default: Ledger is pressed, the strip lists the code line\'s stations, and a pick prompt shows', af.get_attribute('[data-lane-view=ledger]', 'aria-pressed') == 'true'
+              and af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')[:7] == ['Plan desk', 'Build bay', 'Test bench', 'UI check', 'Review', 'Fix shop', 'Loading dock']
+              and af.locator('.lg-main .lg-pick').count() == 1)
+        # Builds 6.4.0: Floor, a code line and a research line of stations, stuck runs in a bin.
+        af.click('[data-lane-view=floor]'); pg.wait_for_timeout(300)
+        check('Floor is pressed, the code line has its eight stations in order', af.get_attribute('[data-lane-view=floor]', 'aria-pressed') == 'true'
               and af.eval_on_selector_all('.fl-code .fl-name', 'els => els.map(e => e.innerText)') == ['Plan desk', 'Build bay', 'Test bench', 'UI check', 'Review', 'Fix shop', 'Loading dock', 'In transit'])
         check('a run at Ship is at the Loading dock, a root cause at the Plan desk, a stopped run pulled off the line', af.locator('.fl-code .st-dock [data-lane-open="41610-rate-limit-headers"]').count() == 1
               and af.locator('.fl-code .st-plan [data-lane-open="41300-export-retry-fails"]').count() == 1 and af.locator('.fl-stuck [data-lane-open="41502-csv-export"]').count() == 1)

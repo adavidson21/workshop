@@ -131,11 +131,11 @@ test(`a station shows ${STACK_MAX} cards, then +N more; opening it shows them al
   assert.match(all, /aria-expanded="true">Show fewer</);
 });
 
-test('Floor is the default; List is the other view (no lanes since 6.7.0); a card opens the same panel either way', () => {
+test('Floor and List are views beside the Ledger (no lanes since 6.7.0); a card opens the same panel either way', () => {
   assert.equal(laneView(), 'floor');
   let html = lanesHtml();
   assert.match(html, /data-lane-view="floor" aria-pressed="true"/);
-  assert.equal([...html.matchAll(/data-lane-view="(\w+)"/g)].map(m => m[1]).join(','), 'floor,list');
+  assert.equal([...html.matchAll(/data-lane-view="(\w+)"/g)].map(m => m[1]).join(','), 'ledger,floor,list');
   assert.match(html, /class="fl-floor"/);
   assert.doesNotMatch(html, /class="ln-lanes"/);
   assert.match(html, /<button type="button" class="fl-card k-build mine m-gate" data-lane-open="41610-rate-limit-headers"[^>]*>.*?<span class="fl-act">Publish<\/span>/);

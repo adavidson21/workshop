@@ -1191,9 +1191,9 @@ listen('click', ev => {
   if (t.closest('[data-lane-close]')) { ui().laneSel = null; setBoardDrawer(''); paint(); return; }
   const lf = t.closest('[data-lane-filter]');
   if (lf) { ui().laneFilter = lf.getAttribute('data-lane-filter'); paint(); return; }
-  // Floor or List (Builds 6.4.0), kept with the project filter; a station's +N more.
+  // Ledger, Floor or List (Builds 7.0.0), kept with the project filter; a station's +N more.
   const lv = t.closest('[data-lane-view]');
-  if (lv) { S.view.lanes = lv.getAttribute('data-lane-view') === 'list' ? 'list' : 'floor'; saveViewNow(); paint(); return; }
+  if (lv) { const v = lv.getAttribute('data-lane-view'); S.view.lanes = v === 'list' || v === 'floor' ? v : 'ledger'; saveViewNow(); paint(); return; }
   // Onboard a product from Builds (6.6.0): the picker lists your products from Settings; a pick runs product.onboard.
   if (t.closest('[data-onboard-toggle]')) { ui().onboardPick = !ui().onboardPick; if (ui().onboardPick) { ui().coverPick = false; readProducts(); } paint(); return; }
   // Add regression tests (6.8.0): the same product list; a pick runs tests.cover with the optional area.
