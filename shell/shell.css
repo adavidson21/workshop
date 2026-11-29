@@ -5,7 +5,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow:hidden}
 
 .hub{display:grid;grid-template-columns:auto minmax(0,1fr);height:100%}
-.stage{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);min-width:0;min-height:0}
 
 /* rail: the Workshop mark, one button per app, Connect and Install at the bottom */
 .rail{width:68px;display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.9rem 0;background:var(--bg);border-right:1px solid var(--line)}
@@ -163,6 +163,9 @@ body:not(.rail-wide) .fd-n{display:block;font:700 .82rem/1 var(--sans);color:var
   .app-btn.on::before{content:"";position:absolute;left:16px;right:16px;top:-1px;bottom:auto;width:auto;height:2px}
   .topbar{min-height:56px;padding:env(safe-area-inset-top) 12px 0 16px}
   .crumbs a:not(.ws),.crumbs a:not(.ws)+span{display:none}
+  /* a phone's top bar fits 390px: the bottom bar already names the app, and Pop out has no second window there */
+  .topbar{gap:.5rem}
+  .topbar:has(.apptabs:not([hidden])) .crumbs,html:not(.solo) .popbtn{display:none}
   .toast{bottom:4.75rem}
 }
 

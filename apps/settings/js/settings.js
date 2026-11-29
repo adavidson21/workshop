@@ -43,6 +43,7 @@ import { mountGuide } from './guide.js';
 import { mountStorage } from './storage-page.js';
 import { mountReset } from './reset-page.js';
 import { currentId } from '../../../shared/app-folders.js';
+import { peopleToAdd, sampleBundle, isSamplePerson, SAMPLE_PEOPLE } from './sample-data.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -286,6 +287,7 @@ let people = null;
 const pendingCommands = [];
 function focusPart() {
   if (wantFocus === 'import' && people) { people.focusImport(); wantFocus = ''; }
+  if (wantFocus === 'sample') { const b = content.querySelector('[data-sample]'); if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); wantFocus = ''; } }
 }
 ws.on('route', ({ path } = {}) => {
   const r = P.routeToPage(path);
@@ -1624,6 +1626,31 @@ function dataCard() {
   });
 }
 
+/* ---------- data: sample data (sample-data.js) ----------
+   For someone new: a few tasks, a small team and some receipts to look around with. Needs you's welcome card
+   opens this card (#/settings/data/sample). The people go into the directory through ws.people; tasks and
+   receipts merge in like Import a copy. Fixed ids, so adding it twice changes nothing. */
+function sampleCard() {
+  const sec = card('Sample data', 'A few tasks, a small team and some 1:1 receipts, so you can look around before adding your own. Delete them like any of your own.', 'data', 55);
+  sec.insertAdjacentHTML('beforeend', `<div class="acts left"><button class="btn primary" data-sample>Add sample data</button><span class="msg" aria-live="polite"></span></div>`);
+  const msg = sec.querySelector('.msg');
+  sec.querySelector('[data-sample]').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try {
+      const dir = await ws.people.get();
+      const add = peopleToAdd(dir.items);
+      if (add.length) await ws.people.saveMany(add);
+      const now = (await ws.people.get()).items.filter(isSamplePerson);
+      const ids = SAMPLE_PEOPLE.map(p => (now.find(it => it.name === p.name) || {}).id || '');
+      await ws.data.import(sampleBundle(ids));
+      msg.textContent = 'Added. Look in Tasks and People.';
+      ws.toast('Sample data added to Tasks and People', { kind: 'success', action: { label: 'Open Tasks', open: { app: 'tasks' } } });
+    } catch (err) { msg.textContent = errText(err); }
+    finally { b.disabled = false; }
+  });
+}
+
 /* ---------- open Workshop (local only) ----------
    The agent serves only this page. Workshop, its apps and Dispatch and Tasks come from the allowed sites,
    which pair with this computer from their Connect button. */
@@ -1783,6 +1810,7 @@ async function start() {
     await productsPage();
   }
   dataCard();
+  sampleCard();
   tipsCard();
   const guide = mountGuide({ ws, el: page('guide') });
   adoRepaint.add(() => guide.repaint());

@@ -12,6 +12,7 @@ const svg = (d, w = 1.5) => `<svg viewBox="0 0 20 20" fill="none" stroke="curren
 export const ICON = {
   ring: svg('<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 1 6.5 6.5H10z" fill="currentColor" stroke="none"/>'),
   doc: svg('<path d="M5.5 2.8h6l3.5 3.5v10.9H5.5z"/><path d="M11.5 2.8v3.5H15M8 10h5M8 13h5"/>'),
+  close: svg('<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>'),
   dots: '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15" cy="10" r="1.4"/></svg>'
 };
 /* From the opencode connector's `state` result: prompts waiting for you, and sessions working. */
@@ -187,6 +188,16 @@ export function render(v) {
   if (v.waiting) return head + waitingCard(v.embedded);
   const today = dateStr(v.now);
   return head + `<div class="dash cols">${inboxCard([...(v.connectorRows || []), ...(v.inbox || [])], v.focus, v.blocking || [])}${upcomingCard(v.upcoming, today)}${weekCard(v.week)}</div>`;
+}
+
+/* The welcome card for someone new (Home 5.9.0): what Workshop is, sample data to look around with (Settings adds it,
+   docs/shared.md B5), and where to read more. Shown until it is closed or Tasks has a task. repo: GitHub owner/repo. */
+export function welcomeCard(repo) {
+  return `<section class="card note welcome" aria-labelledby="welcome-h"><button class="hbtn wclose" data-welcome-close aria-label="Close" title="Close">${ICON.close}</button>
+    <h2 id="welcome-h">Welcome to Workshop</h2>
+    <p>Your day as an engineering manager in one window: tasks, 1:1s, roadmaps, notes and coding agents. Nothing to sign up for: your data stays in this browser, or on your computer once you install Workshop.</p>
+    <p><button class="btn primary" data-welcome-sample>Try it with sample data</button> <a class="btn" href="https://github.com/${esc(repo)}#readme" target="_blank" rel="noopener">How it works</a></p>
+  </section>`;
 }
 
 /* Coming up across apps: each app's `upcoming` card (1:1s, milestones, review dates). */

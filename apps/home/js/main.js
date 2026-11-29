@@ -4,7 +4,8 @@
    view.js builds the HTML, this file owns the page. */
 import { connect } from '../../../shared/workshop-sdk.js';
 import { createHome } from './data.js';
-import { ICON, esc, heldInbox, render, statusDraft } from './view.js';
+import { ICON, esc, heldInbox, render, statusDraft, welcomeCard } from './view.js';
+import { SITE } from '../../../shared/site.js';
 import { card as setupCard, createSetup, strip as setupStrip } from './setup.js';
 import { watchFocus } from '../../../shared/focus.js';
 
@@ -57,10 +58,15 @@ function placeSetup(part) {
 
 // Sections that fade in. They play once: a section already on screen keeps still through repaints
 // (a repaint comes with every agent event and once a minute).
-const ENTERS = ['.hello', '.setup', '.su-strip', '.cols', '.card.note'];
+const ENTERS = ['.hello', '.welcome', '.setup', '.su-strip', '.cols', '.card.note'];
 let lastKey = null, lastFirst = null;
+// The welcome card (view.js welcomeCard): until it is closed in this browser, or Tasks has a task.
+const WELCOMED = 'workshop.home.welcomed';
+let welcomed = (() => { try { return !!localStorage.getItem(WELCOMED); } catch (e) { return false; } })();
+const showWelcome = () => !welcomed && !home.waiting && !(v.board && v.board.total > 0);
 function paint() {
-  const html = render(v);
+  let html = render(v);
+  if (showWelcome()) html = html.replace('</header>', '</header>' + welcomeCard(SITE.repos.workshop));
   const part = setupPart();
   // Skip a repaint that would draw the same thing: rebuilding the page under the pointer drops and
   // re-applies :hover, which flickers (most repaints come from agent events and the minute timer).
@@ -131,6 +137,8 @@ app.addEventListener('click', e => {
   if (t.closest('[data-apps-ok]')) { openStep = null; saving(setup.appsOk); return; }
   if (t.closest('[data-setup-done]')) { showDone = !showDone; paint(); return; }
   if (t.closest('[data-setup-check]')) { setup.load().then(() => ws.toast('Checked', { kind: 'success' })); home.loadBoard(); return; }
+  if (t.closest('[data-welcome-sample]')) { ws.open({ app: 'settings', path: 'data/sample' }); return; }
+  if (t.closest('[data-welcome-close]')) { welcomed = true; try { localStorage.setItem(WELCOMED, '1'); } catch (e) { /* no storage: closed for now */ } paint(); return; }
   if (t.closest('[data-status]')) { openStatus(); }
 });
 /* The weekly status draft: Markdown from every app's week, in a box to edit, then Copy. Nothing is sent. */

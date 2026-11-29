@@ -148,6 +148,8 @@ The agent sends these headers with every page it serves. The policy matches the 
 | `Referrer-Policy` | `no-referrer` | No referrer is sent anywhere. |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | The page cannot use the camera, microphone or location. |
 
+The site (workshop.alexisdavidson.org, `worker/index.js`) sends the same `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` with every response, plus `Content-Security-Policy: frame-ancestors 'self'` (the rest of the policy is in each page's meta tag) and `Strict-Transport-Security: max-age=31536000`. Hosted mode keeps the agent's token on that origin, so no other site may frame it.
+
 The pairing page (`/pair`) is stricter: it sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no site can frame it and trick you into clicking Allow.
 
 ## An invalid config stops the agent

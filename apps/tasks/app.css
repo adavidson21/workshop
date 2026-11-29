@@ -646,7 +646,7 @@ body.waiting #addList,body.waiting #adoBtn{visibility:hidden}
 .dplan select{flex:1;min-width:0}
 .menu kbd{font:500 .76rem var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:0 .25rem}
 .menu .mut,.mut{color:var(--muted);font-size:.8rem}
-@media (max-width:759px){ .dnav input[type=date]{width:8.5rem} .htools{width:100%} }
+@media (max-width:759px){ .dnav input[type=date]{width:8.5rem} .htools{width:100%} .phead .ptitle{flex:1 1 calc(100% - 3rem)} }
 .dhelp{font:400 .84rem/1.45 var(--sans);color:var(--muted);text-transform:none;letter-spacing:0;margin:.3rem 0 .6rem}
 .dsec .rows{border-top:1px solid var(--line)}
 .dtable td input[type=time]{width:7.6rem}
@@ -1301,6 +1301,10 @@ button.hpill:hover{color:var(--ink);background:var(--surface);border-color:var(-
 /* Tasks 9.1.0: To sort and Up next get real width; Today is resizable from its left edge */
 .today3:not(.lensed){grid-template-columns:minmax(15rem,1fr) minmax(17rem,1.15fr) minmax(20rem,var(--tw,1.15fr))}
 @container today3 (min-width:1400px){.today3:not(.lensed){grid-template-columns:minmax(17rem,1fr) minmax(20rem,1.2fr) minmax(22rem,var(--tw,1.1fr))}}
+/* The resizable columns above come after the half-screen and phone rules, so say those again: two columns at half a
+   screen, one on a phone (Tasks overflowed sideways at 390px). */
+@container today3 (max-width:900px){.today3:not(.lensed){grid-template-columns:minmax(15rem,18rem) minmax(0,1fr)}}
+@container today3 (max-width:640px){.today3:not(.lensed){grid-template-columns:minmax(0,1fr)}}
 .col-today{position:relative}
 .t3grip{position:absolute;left:-1.2rem;top:1rem;bottom:1rem;width:.9rem;cursor:col-resize;border-radius:6px;z-index:2;touch-action:none}
 .t3grip::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:2.6rem;margin:-1.3rem 0 0 -2px;border-radius:4px;background:var(--line2);opacity:0;transition:opacity .15s}
