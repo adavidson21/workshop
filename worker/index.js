@@ -48,17 +48,41 @@ export async function installer(url, request, env) {
   return new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
 }
 
+// Headers on every response from this site (docs/security.md). The pages' Content-Security-Policy meta tags cover
+// what a page may load; a meta tag cannot say who may frame the page or pin HTTPS, so those are set here.
+// Hosted mode keeps the local agent's token on this origin, so no other site may frame it (clickjacking).
+// SAMEORIGIN, not DENY: the shell frames its own apps. The rest matches the agent's (agent/lib/static.mjs).
+export const SECURITY_HEADERS = Object.freeze({
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Content-Security-Policy': "frame-ancestors 'self'",
+  'X-Frame-Options': 'SAMEORIGIN',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+});
+
+/** The response with SECURITY_HEADERS added (a copy: responses from fetch have read-only headers). */
+export function secured(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const retired = retiredRedirect(url);
-    if (retired) return retired;
-    const script = await installer(url, request, env);
-    if (script) return script;
-    if (url.pathname.startsWith('/apps/')) {
-      const solo = topLevelApp(url, request);
-      if (solo) return solo;
-    }
-    return env.ASSETS.fetch(request);
+    return secured(await route(request, env));
   }
 };
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const retired = retiredRedirect(url);
+  if (retired) return retired;
+  const script = await installer(url, request, env);
+  if (script) return script;
+  if (url.pathname.startsWith('/apps/')) {
+    const solo = topLevelApp(url, request);
+    if (solo) return solo;
+  }
+  return env.ASSETS.fetch(request);
+}

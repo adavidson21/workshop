@@ -180,5 +180,6 @@ export function routeToPage(path) {
   if (a === 'writing' || a === 'voice') return { page: 'writing-voice' };
   if (a === 'import') return { page: 'people', focus: 'import' };
   if (a === 'knowledge') return { page: 'products' };
+  if (a === 'data' && b === 'sample') return { page: 'data', focus: 'sample' };
   return { page: OLD[a] || a };
 }

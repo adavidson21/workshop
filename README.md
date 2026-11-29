@@ -73,7 +73,7 @@ Not sure? Use **Personal** at home and **Work** on a company laptop. You can sta
 
 #### Try it (no install)
 
-Open https://workshop.alexisdavidson.org in Chrome or Edge. That's it. Your data is saved in this browser, so export it (Settings, Data & backups) before clearing browser data.
+Open https://workshop.alexisdavidson.org in Chrome or Edge. That's it. To look around first, click **Try it with sample data** on the welcome card. Your data is saved in this browser, so export it (Settings, Data & backups) before clearing browser data.
 
 #### Personal computer
 

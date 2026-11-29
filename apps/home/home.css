@@ -47,6 +47,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--san
 .card.note h2::after{content:none}
 .card.note p{color:var(--muted);margin:.45rem 0 0}
 .card.note p:has(.btn){margin-top:1rem}
+.welcome{position:relative;margin-bottom:1.4rem}
+.welcome h2{padding-right:2.5rem}
+.welcome .wclose{position:absolute;top:.8rem;right:.8rem}
+.welcome a.btn{text-decoration:none}
 
 /* up next */
 

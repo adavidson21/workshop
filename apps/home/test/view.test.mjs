@@ -2,7 +2,7 @@
 // rules for its rows are tested in Tasks (test/summary.test.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentCounts, boardFromSummary, render } from '../js/view.js';
+import { agentCounts, boardFromSummary, render, welcomeCard } from '../js/view.js';
 
 const TODAY = '2026-10-21';
 
@@ -111,4 +111,13 @@ test('approvalRows: one row when changes wait in Approvals', async () => {
   const html = render({ now: new Date(2026, 10, 19, 9), inbox: [], connectorRows: approvalRows(1), blocking: [], upcoming: [], week: [] });
   assert.match(html, /data-open="settings" data-path="approvals"/);
   assert.match(html, /1 change to approve/);
+});
+
+test('the welcome card: what Workshop is, sample data through Settings, the README, and a close button', () => {
+  const html = welcomeCard('owner/workshop');
+  assert.match(html, /Welcome to Workshop/);
+  assert.match(html, /data-welcome-sample/);
+  assert.match(html, /data-welcome-close/);
+  assert.match(html, /href="https:\/\/github\.com\/owner\/workshop#readme" target="_blank" rel="noopener"/);
+  assert.ok(!welcomeCard('a"b').includes('a"b'), 'the repo is escaped');
 });
