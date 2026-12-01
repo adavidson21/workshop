@@ -38,6 +38,7 @@ import { mountPeople } from './people.js';
 import { mountFocus } from './focus-page.js';
 import { mountProducts } from './products-page.js';
 import { mountKnowledge } from './knowledge-page.js';
+import { mountContext } from './context-page.js';
 import { mountWriting } from './voice-page.js';
 import { mountGuide } from './guide.js';
 import { mountStorage } from './storage-page.js';
@@ -1747,6 +1748,9 @@ async function productsPage() {
   catch (e) { card('', '', 'products').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
   try { knowledge = await mountKnowledge({ ws, toast, pageEl: id => page(id) }); }
   catch (e) { card('', '', 'glossary').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
+  // opencode context (context-page.js, docs/opencode.md): what opencode loads in every chat, editable here.
+  try { await mountContext({ ws, toast, el: page('context'), openGuide: () => ws.open({ app: 'chat', path: 'guide' }).catch(() => toast('Turn Chat on in Apps to see the guide.', 'warn')) }); }
+  catch (e) { card('', '', 'context').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
 }
 
 /* ---------- Focus hours (focus-page.js, docs/focus.md) ---------- */

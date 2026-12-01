@@ -20,6 +20,7 @@ import { buildEpic, coverProduct, dismissOnboarding, loadEpics, onboardProduct, 
 import { forgetPublished, loadPublished, publishItem, readyToPublish, resetPublished, setPublishHooks } from "./lib/publish.mjs";
 import { adoNoticeSeen, linkItem, loadAdoLinks, resetAdoLinks, unlinkAllOnce, unlinkItem } from "./lib/ado-link.mjs";
 import { pageData, resetLive } from "./lib/live.mjs";
+import { MAX_CONTEXT, contextList, contextRead, contextWrite } from "./lib/context-files.mjs";
 import { MAX_LOG, TIMEBOXES, addRepo, dismissLoose, looseWatch, onboardRepo, resetWorkspace, runLoose, startLocal, startDocs, startReview, startSpike, startTsd } from "./lib/workspace.mjs";
 import { MAX_MAP, draftArgs, knowledgeRepos, readMap, writeMap } from "./lib/knowledge.mjs";
 import { loadProviders } from "./lib/opencode-connect.mjs";
@@ -1218,6 +1219,29 @@ const actions = {
     async run(args) {
       needReady();
       return onboardRepo(args);
+    },
+  },
+  "context.list": {
+    title: "Context: the files opencode loads every session (preferences, company rules, memory, repo guides) (read only)",
+    write: false,
+    async run() {
+      return contextList();
+    },
+  },
+  "context.read": {
+    title: "Context: one context file's text (read only)",
+    write: false,
+    argsSchema: obj(["id"], { id: { type: "string", enum: ["personal", "company", "memory", "guide"] }, repo: str("Repo folder, for id guide", { maxLength: REPO_FOLDER_MAX }) }),
+    async run(args) {
+      return contextRead(args);
+    },
+  },
+  "context.write": {
+    title: "Context: save your preferences, company rules, memory or a repo guide",
+    write: true,
+    argsSchema: obj(["id", "text"], { id: { type: "string", enum: ["personal", "company", "memory", "guide"] }, repo: str("Repo folder, for id guide", { maxLength: REPO_FOLDER_MAX }), text: { type: "string", maxLength: MAX_CONTEXT } }),
+    async run(args) {
+      return contextWrite(args);
     },
   },
   "knowledge.repos": {

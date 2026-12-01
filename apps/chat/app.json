@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "chat",
   "name": "Chat",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "opencode with a better screen: live answers, Quick answers from your notes, any agent and model, /commands and @files. The Hub captures to your apps.",
   "icon": "icon.svg",
   "entry": "index.html",

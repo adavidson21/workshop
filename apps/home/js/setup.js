@@ -11,6 +11,7 @@ import { placeName } from '../../../shared/sent.js';
 import { esc } from './view.js';
 import { SITE } from '../../../shared/site.js';
 import { readCards } from '../../../shared/summary.js';
+import { installCommand } from '../../../shared/opencode-guide.js';
 
 export const SETUP_VERSION = 1;
 
@@ -127,7 +128,7 @@ export const STEPS = [
   { id: 'areas', core: true, title: "Set your team's area paths", needs: 'ado' },
   { id: 'task', core: true, title: 'Add your first task in Tasks' },
   { id: 'receipt', core: true, title: 'Log your first receipt' },
-  { id: 'dispatch', core: false, title: 'Set up Builds for coding agents', needs: 'connect' },
+  { id: 'dispatch', core: false, title: 'Set up opencode for your repos', needs: 'connect' },
   { id: 'login', core: false, title: 'Start Workshop when you log in', needs: 'connect' }
 ];
 
@@ -226,7 +227,7 @@ function detail(s, ctx) {
       const cmd = ctx.platform === 'win' ? `irm ${site}/install.ps1 | iex` : `curl -fsSL ${site}/install.sh | bash`;
       return `${choose}<p>Workshop keeps your data in files on your computer${adoGone(f) ? '' : ' and talks to Azure DevOps from there'}. Install it once, for your user only, with no admin rights:</p>
         ${copy(cmd)}
-        <p class="su-fine">Run it in ${ctx.platform === 'win' ? 'PowerShell (not as admin)' : 'a terminal'}. Answer <b>n</b> to the AI model question unless you want Builds. Running your own model (Ollama, or a company server)? Read ${`<a href="https://github.com/${SITE.repos.workshop}/blob/main/docs/local-models.md" target="_blank" rel="noopener">Local and self-hosted models</a>`} first. If piping a script is blocked, follow ${docLink('By hand')}.</p>
+        <p class="su-fine">Run it in ${ctx.platform === 'win' ? 'PowerShell (not as admin)' : 'a terminal'}. If it asks to connect an AI model, answer <b>n</b> unless you want coding agents (Get started's <b>Set up opencode for your repos</b> covers it later). Running your own model (Ollama, or a company server)? Read ${`<a href="https://github.com/${SITE.repos.workshop}/blob/main/docs/local-models.md" target="_blank" rel="noopener">Local and self-hosted models</a>`} first. If piping a script is blocked, follow ${docLink('By hand')}.</p>
         <p>The installer opens Workshop on this computer once, which signs this browser in. Then click <b>Connect</b> on the rail and <b>Allow</b> in the small window.</p>
         <p class="su-fine">Already installed? Run <code>workshop restart</code>, then click Connect.</p>`;
     }
@@ -274,10 +275,16 @@ function detail(s, ctx) {
       return `<p>Tasks decides what you work on next. <b>Take the tour</b> on its empty board shows how; <b>Load sample tasks</b> there if you just want to look around.</p><p>${btn('Open Tasks', 'data-open="tasks"', true)}</p>`;
     case 'receipt':
       return `<p>People keeps evidence of your and your team's work for reviews, next to your 1:1s. Add one thing you did this week.</p><p>${btn('Open People', 'data-open="people" data-path="me"', true)}</p>`;
-    case 'dispatch':
-      return f.workMode
-        ? `<p>${placeName('builds')} runs coding agents with an AI provider, so work mode leaves it out. Add it only if your company allows a coding agent: follow "Dispatch in work mode" in docs/install.md (install opencode and Tandem at its release tag, set the Workspace folder, then <b>Approved AI providers</b>), or run the one-line installer again with <code>WORKSHOP_DISPATCH=1</code>.</p><p>${btn(`Open ${placeName('builds')}`, 'data-open="builds" data-path="lanes"')}</p>`
-        : `<p>Builds runs opencode coding agents on your work items. It needs opencode, Tandem and an AI model; the setup guide at the top of Builds' Lanes walks you through it.</p><p>${btn('Open Builds', 'data-open="builds" data-path="lanes"', true)}</p>`;
+    case 'dispatch': {
+      // The install command and the rest of the guide come from shared/opencode-guide.js, which Chat shows in full.
+      const site = /^https:\/\//.test(ctx.origin || '') ? ctx.origin : SITE.workshop;
+      const why = f.dispatch === 'off' ? '<p>opencode is installed but not connected. Check it in Settings, Connections, opencode, or run <code>workshop doctor</code>.</p>' : '';
+      return `${why}<p>opencode runs coding agents on your repos in Chat and ${placeName('builds')}. One command installs opencode and Tandem (eng-agents) and connects them to Workshop${f.workMode ? '. Work mode leaves them out, so add them only if your company allows a coding agent' : ''}:</p>
+        ${copy(installCommand({ platform: ctx.platform, workMode: f.workMode, site }))}
+        <p>Then connect a model in a new ${ctx.platform === 'win' ? 'PowerShell' : 'Terminal'} window (your company's own model: see the guide):</p>${copy('opencode auth login')}
+        <p>The guide shows how to teach it each repo so it remembers between sessions.</p>
+        <p>${btn('Open the guide', 'data-open="chat" data-path="guide"', true)}</p>`;
+    }
     case 'login':
       return `<p>Run Workshop by hand for a few days first. When it has been trouble free, turn on <b>Start at login</b> in ${settingsWhere} (This computer), or run:</p>${copy('workshop install --login')}<p>${settingsBtn('Open Settings', 'computer')}</p>`;
     default: return '';

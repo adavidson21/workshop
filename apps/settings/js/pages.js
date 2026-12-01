@@ -31,6 +31,7 @@ export const PAGES = {
   glossary: { label: 'Glossary', group: 'you', nav: 'knowledge' },
   'repo-map': { label: 'Repo map', group: 'you', nav: 'knowledge' },
   checks: { label: 'Checks', group: 'you', nav: 'knowledge' },
+  context: { label: 'opencode context', group: 'you', nav: 'knowledge' },
   focus: { label: 'Focus hours', group: 'you' },
   'writing-voice': { label: 'Voice', group: 'you', nav: 'writing' },
   'writing-audiences': { label: 'Audiences', group: 'you', nav: 'writing' },

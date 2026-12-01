@@ -29,6 +29,8 @@ import { ALERTS_KEY, alertText, alertsState, chatEvents, chatKey, nextNeedy, ste
 import { MAX_DOCS, addPictures, chipsHtml, docsIn, picturesIn, uploadDoc } from './images.js';
 import { morph } from './morph.js';
 import { withLive, pruneLive } from './live.js';
+import { guideHtml, platformOf } from '../../../shared/opencode-guide.js';
+import { SITE } from '../../../shared/site.js';
 
 const OC = 'opencode';
 const LIST_MS = 10000;
@@ -96,6 +98,8 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   const open = new Set(); // tool and thinking blocks flipped from their default
   const answers = {}, custom = {}; // question id -> per question: picked labels, typed answer
   const history = [];
+  let guide = null; // the guide to opencode on your repos while it is open: {html, copies} (shared/opencode-guide.js)
+  let workMode = false; // for the guide's install command
   const pending = new Map(); // session -> item, for a chat just started that the connector has not listed yet
   const pics = {}; // draft key -> pictures pasted into the composer (images.js)
   const imgs = new Map(); // picture id or session|message|part -> data URL, for <img> in the thread and composer
@@ -265,7 +269,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   const needsYou = sid => { const c = itemOf(sid); return !!(c && (c.waiting || (unread.has(sid) && !c.busy))); };
   function select(session) {
     if (!session && hub) hub.clearDone();
-    sel = session || null; conv = null; err = ''; renaming = null; pop = null; help = false; status = null; afterOpen = false;
+    sel = session || null; conv = null; err = ''; renaming = null; pop = null; help = false; status = null; afterOpen = false; guide = null;
     if (sel) unread.delete(sel);
     if (phone()) drawer = false;
     if (sel && hub) { const it = itemOf(sel); if (it && it.hub) hub.ensure(it); }
@@ -779,7 +783,22 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     const menu = afterOpen ? `<div class="chat-after-menu" role="menu">${flowCardsHtml(titleOf(sel), 'data-chat-flow')}<button class="btn ghost" type="button" data-builtin="export">Save as note</button></div>` : '';
     return `<div class="chat-after">${deeper}<button type="button" class="btn ghost chat-after-btn${afterOpen ? ' on' : ''}" data-chat-after aria-expanded="${afterOpen}">Start work...</button>${menu}</div>`;
   }
+  /* The guide to opencode on your repos (Chat 5.1.0, shared/opencode-guide.js): #/chat/guide, or the link on New chat. */
+  function openGuide() {
+    select(null);
+    const make = () => guideHtml({ platform: platformOf(), workMode, site: SITE.workshop, status: aiReady() });
+    guide = make();
+    draw();
+    if (ws.backend === 'agent' && ws.config && ws.config.get) {
+      ws.config.get().then(c => { workMode = !!(c && c.features && c.features.workMode === true); if (guide) { guide = make(); draw(); } }).catch(() => {});
+    }
+  }
+  function guidePane() {
+    const close = '<button type="button" class="btn ghost" data-chat-new>Back to chat</button>';
+    return `<div class="chat-pane chat-guide">${topHtml('Use opencode on your repos', close)}<div class="chat-scroll"><div class="chat-col">${guide.html}</div></div></div>`;
+  }
   function paneHtml() {
+    if (guide) return guidePane();
     if (!sel && echoing(NEW)) {
       return `<div class="chat-pane">${topHtml('New chat')}<div class="chat-scroll" data-chat-follow><div class="chat-col"><div class="turns">` +
         richRows(echoTurns(NEW), { busy: true, activity: 'Starting' }) + '</div></div></div>' + composeHtml() + '</div>';
@@ -793,6 +812,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
         `<p class="chat-hint" aria-live="polite">Enter sends · Tab agent</p></div></div>`;
       return `<div class="chat-pane chat-home${hubOn ? ' is-hub' : ''}">${topHtml('New chat')}<div class="chat-scroll"><div class="chat-col chat-start">` +
         `<h3 class="chat-hello">${hubOn ? 'What do you want to ask or capture?' : 'What are we working on?'}</h3>` +
+        `<p class="chat-guide-link"><button type="button" class="lnk" data-chat-guide>New to opencode? How to use it on your repos</button></p>` +
         helpHtml() + statusHtml() + errs + '</div></div>' + (hubOn ? hubCompose : '<div class="chat-hub" data-hub-home hidden></div>' + composeHtml()) + '</div>';
     }
     const busy = working();
@@ -984,6 +1004,9 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     // A button in a hub chat's first answer (a flow card, Save as note, a suggested action, a choice).
     if (hub && b.closest('.hub-intro') && hub.click(b)) return;
     const d = b.dataset;
+    if (d.chatGuide != null) { openGuide(); return; }
+    if (d.guideCopy != null) { if (guide) copyText(guide.copies[+d.guideCopy] || ''); return; }
+    if (d.guideOpen != null) { ws.open({ app: d.guideOpen, ...(d.guidePath ? { path: d.guidePath } : {}) }).catch(() => ws.toast(`Turn ${d.guideOpen} on in Settings, Apps.`, { kind: 'warn' })); return; }
     if (d.chatOpen != null) select(d.chatOpen);
     else if (d.chatArchive != null) archive(d.chatArchive, true);
     else if (d.chatUnarchive != null) archive(d.chatUnarchive, false);
@@ -1108,8 +1131,10 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       select(card.session);
       loadList();
     },
+    /* #/chat/guide: the guide to opencode on your repos. */
+    guide: openGuide,
     /* A hub card changed, or AI was turned on or off (main.js, hub.js): redraw. */
-    redraw() { draw(); },
+    redraw() { if (guide) guide = guideHtml({ platform: platformOf(), workMode, site: SITE.workshop, status: aiReady() }); draw(); },
     refresh() { loadList(); loadOptions(); }
   };
 }

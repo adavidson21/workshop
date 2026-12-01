@@ -1461,6 +1461,7 @@ listen('click', ev => {
 
   if (t.closest('[data-settings]')) { ws.open({ app: 'settings' }).catch(() => {}); return; }
   if (t.closest('[data-cfg-open]')) { openSettings(); return; }
+  if (t.closest('[data-open-guide]')) { openChat('guide').catch(() => ws.toast('Turn Chat on in Settings, Apps, to see the guide.', { kind: 'warn' })); return; }
   const so = t.closest('[data-start-open]');
   if (so) { openStart(so.getAttribute('data-start-open')); return; }
   if (t.closest('[data-start-go]')) { startGo(); return; }
