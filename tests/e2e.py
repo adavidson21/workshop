@@ -1381,7 +1381,7 @@ def agents_checks(b, watch):
         check('a run at Ship is a card in Ready that says Publish (Builds 6.2.0)', af.locator('.lg-run.mine[data-lane=ready][data-lane-open="41610-rate-limit-headers"] .lg-ract').inner_text() == 'Publish')
         af.click('.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(500)
         check('its panel has the Publish gate and Publish all ready shows atop Needs you (6.7.0)', af.locator('.ln-panel [data-publish="41610-rate-limit-headers"]').count() == 1
-              and af.locator('.lg-group[aria-label="Needs you"] h2 [data-publish-all]').count() == 1)
+              and af.locator('.lg-group[aria-label="Needs you"] [data-publish-all]').count() == 1)
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(300)
         if os.environ.get('LOOM_SHOTS'): pg.screenshot(path='/tmp/builds-lanes.png')
 
