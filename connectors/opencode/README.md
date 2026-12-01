@@ -352,3 +352,7 @@ Tests that need PowerShell (the parity tests and `parser.test.mjs`) or git skip 
 ## Knowledge base
 
 Settings' Knowledge pages (Workshop `docs/knowledge.md`) use four actions in `lib/knowledge.mjs`. `knowledge.repos` and `knowledge.map.read` only read: each workspace repo with its guide's `Stack:` line, first purpose sentence and `## Remembered` lines, and the repo map `<workspace>/AGENTS.md` with whether Workshop wrote it. `knowledge.map.write` (confirm) writes the map Settings built; it refuses text without Workshop's marker, writes atomically, and keeps a hand-written map once as `AGENTS.md.hand-written.md` (never overwritten). `knowledge.draft` (confirm) runs Tandem's `/product-notes draft <product>` in a new session, listed with the other sessions, so Tandem proposes note lines for you to review in Notes.
+
+## Context (1.43.0)
+
+Settings 7.16.0 (`lib/context-files.mjs`, [docs/opencode.md](../../docs/opencode.md)): `context.list`, `context.read` and `context.write` show and edit what opencode loads in every session that you own: your preferences (`~/.config/eng-agents/personal/AGENTS.md`), company rules (`overlay/AGENTS.md`), `/memory -global` rules (`memory.md`) and each repo's guide (`AGENTS.local.md` when it exists, else `AGENTS.md`). Only those paths; a repo must be one the workspace lists. Saving preferences or company rules also rewrites that layer's section in opencode's `AGENTS.md` (between the eng-agents markers, as `install.ps1` writes it), so new chats use them without reinstalling Tandem.

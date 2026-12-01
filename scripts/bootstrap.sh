@@ -48,7 +48,7 @@ never part of the eng-agents repo, which is public. Write short rules as bullets
 
 Leave company names, systems and keys out: those go on the work computer only
 (~/.config/eng-agents/overlay/AGENTS.md, and keys in environment variables).
-After editing, run the Workshop installer again (or: pwsh <eng-agents>/install.ps1) to load it.
+Edit it in Workshop (Settings, Knowledge, opencode context): your next new chat uses it.
 Text inside these comment marks is ignored.
 -->
 EOF_PERSONAL
@@ -376,7 +376,7 @@ EOF_APPS
   if [ "$DISPATCH" != "1" ]; then echo "Coding agents are not installed. To add them later: set WORKSHOP_DISPATCH=1 and run this installer again."
   elif [ -n "$OPENCODE" ] && [ -n "$tandem_ok" ]; then
     echo "opencode and Tandem are ready. Your repos go in $WORKSPACE (change it in Settings, Connections, opencode)."
-    echo "Your private preferences for the agents: $PERSONAL_DIR/AGENTS.md (run this installer again after editing it)."
+    echo "Edit what the agents remember (your preferences, repo guides, memory) in Workshop: Settings, Knowledge, opencode context."
     echo "Next: in Workshop, open Chat and click \"How to use it on your repos\" for the guide."
   else printf '\033[33mCoding agents are not set up yet (opencode or Tandem is missing). Run this installer again when you want them.\033[0m\n'; fi
   if [ -z "$HAS_AI" ]; then

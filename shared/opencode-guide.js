@@ -84,7 +84,8 @@ export function guideSteps(ctx = {}, copy = t => `<code>${esc(t)}</code>`) {
       id: 'onboard', title: 'Teach opencode each repo',
       body: `<p>opencode forgets everything between sessions. What it should always know about a repo goes in that repo's <code>AGENTS.md</code>, which it reads every time. Draft it once per repo, in a new chat:</p>` +
         copy('/onboard-repo <repo>') +
-        `<p>Read the draft and fix anything wrong: a wrong guide gives wrong plans. If the team already committed an <code>AGENTS.md</code>, the draft goes in <code>AGENTS.local.md</code> instead, so theirs is untouched.</p>`
+        `<p>Or click <b>Draft guide</b> beside the repo in Settings, Knowledge, opencode context. Read the draft there and fix anything wrong: a wrong guide gives wrong plans. If the team already committed an <code>AGENTS.md</code>, the draft goes in <code>AGENTS.local.md</code> instead, so theirs is untouched.</p>` +
+        `<p><button type="button" class="btn ghost" data-guide-open="settings" data-guide-path="context">Open opencode context</button></p>`
     },
     {
       id: 'map', title: 'Map how your repos fit together',
@@ -95,16 +96,16 @@ export function guideSteps(ctx = {}, copy = t => `<code>${esc(t)}</code>`) {
       id: 'memory', title: 'Remember rules as you go',
       body: `<p>When you correct opencode, keep the rule so you only say it once:</p>` +
         copy('/memory <repo> <rule>') + copy('/memory -global <rule>') +
-        `<p class="og-fine">The first is for one repo, the second for every repo. <code>/memory -list</code> shows what it remembers.</p>`
+        `<p class="og-fine">The first is for one repo, the second for every repo. Settings, Knowledge, opencode context shows and edits what it remembers.</p>`
     },
     {
       id: 'personal', title: 'Keep your preferences private',
-      body: `<p>How you like opencode to work (tone, code style, "ask before adding packages") goes in <code>${esc(p.personal)}</code>. The installer creates it. Keep it there, not in the eng-agents repo, which is public.</p>` +
-        `<p>After you edit it, run the install command from step 1 again to load it.</p>`
+      body: `<p>How you like opencode to work (tone, code style, "ask before adding packages") goes in <code>${esc(p.personal)}</code>. Keep it there, not in the eng-agents repo, which is public. Edit it in Workshop; your next new chat uses it.</p>` +
+        `<p><button type="button" class="btn ghost" data-guide-open="settings" data-guide-path="context">Open opencode context</button></p>`
     },
     {
       id: 'company', title: 'Keep company rules on the work computer',
-      body: `<p>Rules that name your company, its systems or its code go in <code>${esc(p.company)}</code> on the work computer only. Keys stay in environment variables (step 2). Neither goes in a repo or on a personal computer.</p>`
+      body: `<p>Rules that name your company, its systems or its code go in <code>${esc(p.company)}</code> on the work computer only, edited on the same page. Keys stay in environment variables (step 2). Neither goes in a repo or on a personal computer.</p>`
     }
   ];
 }
@@ -133,7 +134,7 @@ export function guideHtml(ctx = {}) {
   const steps = guideSteps(ctx, copy).map((s, i) => `<li class="og-step" id="og-${s.id}"><h3><span class="og-n">${i + 1}</span>${esc(s.title)}</h3>${s.body}</li>`).join('');
   const table = whereThingsGo(ctx.platform).map(([what, where]) => `<tr><td>${esc(what)}</td><td><code>${esc(where)}</code></td></tr>`).join('');
   const html = `<article class="og">` +
-    `<p class="og-lead">Set up opencode once, then teach it your repos so it remembers them in every session.</p>${status}` +
+    `<p class="og-lead">Set up opencode once, then teach it your repos so it remembers them in every session. Workshop shows and edits everything it remembers in Settings, Knowledge, opencode context.</p>${status}` +
     `<ol class="og-steps">${steps}</ol>` +
     `<h3 class="og-h">Where things go</h3><table class="og-table"><thead><tr><th>What</th><th>Where</th></tr></thead><tbody>${table}</tbody></table>` +
     `<h3 class="og-h">Then use it</h3>` +

@@ -1143,7 +1143,7 @@
         "manifestVersion": 1,
         "id": "settings",
         "name": "Settings",
-        "version": "7.15.0",
+        "version": "7.16.0",
         "description": "Status, apps, this computer and data; people and teams, knowledge (products, glossary, repo map), focus hours and writing voice; connections, approvals, routines, opencode and repos; a user guide.",
         "icon": "icon.svg",
         "entry": "index.html",
@@ -1190,6 +1190,10 @@
             "path": "repo-map"
           },
           {
+            "name": "opencode context",
+            "path": "context"
+          },
+          {
             "name": "knowledge",
             "path": "products"
           },
@@ -1221,6 +1225,7 @@
           "js/guide.js",
           "js/pages.js",
           "js/knowledge-page.js",
+          "js/context-page.js",
           "js/people-forms.js",
           "js/people-sheet.js",
           "js/people.js",
@@ -1281,6 +1286,10 @@
           {
             "path": "checks",
             "title": "Knowledge checks"
+          },
+          {
+            "path": "context",
+            "title": "opencode context"
           },
           {
             "path": "repos",

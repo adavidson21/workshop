@@ -2,7 +2,7 @@
 
 How to set up opencode with Workshop and teach it your repos, so it remembers them in every session. The same steps are in Workshop: Chat, **How to use it on your repos** on New chat (`#/chat/guide`), and Get started's **Set up opencode for your repos**. The in-app copy lives in `shared/opencode-guide.js`; change both together.
 
-opencode forgets everything between sessions. It only knows what is in files it loads every time, so each kind of context has a place:
+opencode forgets everything between sessions. It only knows what is in files it loads every time, so each kind of context has a place. Workshop shows and edits all of them in **Settings, Knowledge, opencode context**, so you never hand-edit these files:
 
 | What | Where |
 | --- | --- |
@@ -64,7 +64,7 @@ Clone each repo into `~/work`: `git clone <repo url> ~/work/<repo>`. Change the 
 
 ## 4. Teach opencode each repo
 
-In a new chat (or `opencode` run from `~/work`): `/onboard-repo <repo>`. It drafts `<repo>/AGENTS.md`: what the repo is, how to build and test it, its conventions. Read it and fix anything wrong, because a wrong guide gives wrong plans. If the team already committed an `AGENTS.md`, the draft goes in `AGENTS.local.md` so theirs is untouched.
+Click **Draft guide** beside the repo in Settings, Knowledge, opencode context (or run `/onboard-repo <repo>` in a chat). It drafts `<repo>/AGENTS.md`: what the repo is, how to build and test it, its conventions. Read it there and fix anything wrong, because a wrong guide gives wrong plans. If the team already committed an `AGENTS.md`, the draft goes in `AGENTS.local.md` so theirs is untouched.
 
 ## 5. Map how your repos fit together
 
@@ -72,15 +72,17 @@ In a new chat (or `opencode` run from `~/work`): `/onboard-repo <repo>`. It draf
 
 ## 6. Remember rules as you go
 
-When you correct opencode, keep the rule: `/memory <repo> <rule>` for one repo, `/memory -global <rule>` for every repo. `/memory -list` shows them.
+When you correct opencode, keep the rule: `/memory <repo> <rule>` for one repo, `/memory -global <rule>` for every repo. opencode context shows them, and you can edit them there.
 
 ## 7. Keep your preferences private
 
-How you like the agents to work goes in `~/.config/eng-agents/personal/AGENTS.md`. The installer creates it with notes only, so it changes nothing until you write rules. Keep it there, not in the eng-agents repo, which is public. After editing, run the install command again to load it (or `pwsh <eng-agents clone>/install.ps1`).
+How you like the agents to work goes in `~/.config/eng-agents/personal/AGENTS.md`. Edit it in opencode context. The installer creates it with notes only, so it changes nothing until you write rules. Keep it there, not in the eng-agents repo, which is public.
+
+Saving it in Workshop also updates its section in opencode's own `~/.config/opencode/AGENTS.md` (where Tandem's install puts it), so your next new chat uses it with no reinstall. Edited the file by hand? Run the install command again.
 
 ## 8. Keep company rules on the work computer
 
-Rules that name your company, its systems or its code go in `~/.config/eng-agents/overlay/AGENTS.md` on the work computer only ([eng-agents company onboarding](https://github.com/adavidson21/eng-agents/blob/main/docs/onboarding-company.md)). Keys stay in environment variables (step 2). Neither goes in a repo or on a personal computer.
+Rules that name your company, its systems or its code go in `~/.config/eng-agents/overlay/AGENTS.md` on the work computer only, edited in opencode context too ([eng-agents company onboarding](https://github.com/adavidson21/eng-agents/blob/main/docs/onboarding-company.md)). Keys stay in environment variables (step 2). Neither goes in a repo or on a personal computer.
 
 ## Then use it
 

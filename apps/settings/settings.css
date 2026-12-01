@@ -566,3 +566,12 @@ dialog.sd::backdrop{background:rgba(0,0,0,.35)}
 .area-list .area-head{font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
 .area-list .sub{margin:0 0 .2rem}
 .area-row{border:1px solid var(--line);border-radius:var(--r-md);padding:.7rem 1rem;background:var(--surface);align-items:center}
+/* opencode context (context-page.js) */
+.cx-list{list-style:none;margin:0;padding:0}
+.cx-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.5rem 1rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.cx-row:first-child{border-top:0}
+.cx-main{flex:1;min-width:12rem}
+.cx-main .cfg-help{margin:.2rem 0 0}
+.cx-acts{flex:none}
+.cx-edit{flex-basis:100%}
+.cx-edit textarea{min-height:14rem}

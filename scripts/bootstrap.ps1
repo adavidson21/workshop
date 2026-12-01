@@ -68,7 +68,7 @@ never part of the eng-agents repo, which is public. Write short rules as bullets
 
 Leave company names, systems and keys out: those go on the work computer only
 (~/.config/eng-agents/overlay/AGENTS.md, and keys in environment variables).
-After editing, run the Workshop installer again (or: pwsh <eng-agents>/install.ps1) to load it.
+Edit it in Workshop (Settings, Knowledge, opencode context): your next new chat uses it.
 Text inside these comment marks is ignored.
 -->
 '@
@@ -440,7 +440,7 @@ if ($Work) {
 if (-not $Dispatch) { Write-Host 'Coding agents are not installed. To add them later: set WORKSHOP_DISPATCH=1 and run this installer again.' }
 elseif ($ocCmd -and $tandemOk) {
   Write-Host "opencode and Tandem are ready. Your repos go in $wsPath (change it in Settings, Connections, opencode)."
-  Write-Host "Your private preferences for the agents: $personal\AGENTS.md (run this installer again after editing it)."
+  Write-Host "Edit what the agents remember (your preferences, repo guides, memory) in Workshop: Settings, Knowledge, opencode context."
   Write-Host 'Next: in Workshop, open Chat and click "How to use it on your repos" for the guide.'
 }
 else { Write-Host "Coding agents are not set up yet (opencode or Tandem is missing). Run this installer again when you want them." -ForegroundColor Yellow }

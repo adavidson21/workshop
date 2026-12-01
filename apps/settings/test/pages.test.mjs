@@ -111,7 +111,7 @@ test('Settings v3: three groups and fourteen nav items (Factory since 1.21.0; Ro
   assert.deepEqual(P.tabsOf('manager'), ['secrets', 'outside', 'approvals', 'activity']);
   assert.deepEqual(P.routeToPage('approvals'), { page: 'approvals' });
   assert.equal(P.PAGES.routines.owner, 'opencode');
-  assert.deepEqual(P.tabsOf('knowledge'), ['products', 'glossary', 'repo-map', 'checks']);
+  assert.deepEqual(P.tabsOf('knowledge'), ['products', 'glossary', 'repo-map', 'checks', 'context']);
   assert.deepEqual(P.routeToPage('knowledge'), { page: 'products' });
   assert.deepEqual(P.tabsOf('people-teams'), ['people', 'team']);
   assert.deepEqual(P.tabsOf('writing'), ['writing-voice', 'writing-audiences', 'writing-rules']);
