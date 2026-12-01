@@ -46,7 +46,7 @@ flowchart LR
 | --- | --- | --- |
 | **Needs you** | A panel from the top bar on every app: what waits on you across apps, what's coming up, Weekly status and the **Get started** checklist | Nothing |
 | **Tasks** | Decide what to work on next; plan your day | Nothing (Azure DevOps or GitHub adds your work items and PRs) |
-| **Chat** | opencode with a better screen: any agent and model, /commands, @files, !shell, tool calls and diffs, permission prompts, every session in the workspace. Its Hub agent asks Tandem or captures a task, receipt or note | opencode and an AI provider (captures work without them) |
+| **Chat** | Talk to opencode on your own model: any agent and model, /commands, @files, tool calls and diffs, permission prompts. Its Hub agent asks Tandem or captures a task, receipt or note. For a terminal or file editing, `/tui` opens opencode itself | opencode and an AI provider (captures work without them) |
 | **Agents** (Builds, a tab in Tasks) | Every piece of work as a card, from request to resolved, with Tandem's coding agents on each card; one Inbox for what needs you, PR reviews included | Nothing for the board (Azure DevOps adds your backlog; Azure DevOps or GitHub adds PRs waiting on you; the agents need opencode and an AI provider) |
 | **Roadmaps** | Team and project roadmaps | Nothing (Azure DevOps can import Epics and Features) |
 | **People** | 1:1 prep, notes, goals and "receipts" for reviews | Nothing |
