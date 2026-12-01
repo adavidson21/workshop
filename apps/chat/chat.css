@@ -71,6 +71,9 @@ a { color: inherit; text-underline-offset: 2px; }
   border-radius: var(--r-md); background: var(--surface); box-shadow: var(--raise); overflow: hidden;
 }
 .chat.side-closed { grid-template-columns: minmax(0, 1fr); }
+/* chat.js draws the sidebar and the chat into .chat-core, which takes no box, so they stay cells of the grid. */
+.chat-core { display: contents; }
+.chat-icon:disabled { opacity: .4; cursor: default; }
 .chat.side-closed .chat-side { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
