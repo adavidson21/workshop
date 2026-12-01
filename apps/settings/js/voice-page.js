@@ -1,6 +1,6 @@
 /* Settings, Writing (docs/writing.md): three pages, Voice, Audiences and Rules.
-   Voice: samples per audience, Build my style guide and the style guide (editable). Rewrite a draft left
-   Chat in Chat 5.0.0; answers it saved before then in Chat's `writing-feedback` collection are still applied here
+   Voice: samples per audience, Build my style guide and the style guide (editable). Rewrite a draft is in Chat
+   since Settings 6.4.0: Chat saves your answers in its `writing-feedback` collection and this page applies them
    (shared/voice.js, applyPending). Audiences: caps, rules, shared rules, banned words.
    Rules: what it learned, by status. Saves Settings' `writing` collection meta (voice-model.js); the AI steps go
    through the opencode connector's voice.run and voice.result (read-only agent, needs Hub on). */
@@ -19,7 +19,7 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
 
   const voiceEl = pageEl('writing-voice'), audEl = pageEl('writing-audiences'), rulesEl = pageEl('writing-rules');
   const sec = (el, cls) => { const s = document.createElement('section'); s.className = `card ${cls}`; el.appendChild(s); return s; };
-  const samplesSec = sec(voiceEl, 'wv-samples'), styleSec = sec(voiceEl, 'wv-style');
+  const rewriteSec = sec(voiceEl, 'wv-rewrite'), samplesSec = sec(voiceEl, 'wv-samples'), styleSec = sec(voiceEl, 'wv-style');
   const audSec = sec(audEl, 'wv-aud'), sharedSec = sec(audEl, 'wv-shared'), rulesSec = sec(rulesEl, 'wv-rules');
 
   /* ---------- data ---------- */
@@ -89,7 +89,13 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
   /* ---------- paint ---------- */
 
   function paint() {
-    paintSamples(); paintStyle(); paintAudiences(); paintShared(); paintRules();
+    paintRewrite(); paintSamples(); paintStyle(); paintAudiences(); paintShared(); paintRules();
+  }
+
+  function paintRewrite() {
+    rewriteSec.innerHTML = `<h2>Rewrite a draft</h2>
+      <p class="sub">Rewrite a draft is in Chat now, next to your conversations. What you tell it there (Sent as is, I changed it, Didn't use) still teaches this page: new samples and rules show up here.</p>
+      <div class="acts left"><button type="button" class="btn primary" data-open-rewrite>Open in Chat</button></div>`;
   }
 
   function paintSamples() {
@@ -164,6 +170,11 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
       ${group('pinned', 'Pinned', 'Always kept.', [['active', 'Unpin']])}
       ${group('rejected', 'Rejected', 'Kept so it is not proposed again.', [['proposed', 'Restore'], ['delete', 'Delete']])}`;
   }
+
+  /* ---------- events: Rewrite (in Chat) ---------- */
+  rewriteSec.addEventListener('click', e => {
+    if (e.target.closest('[data-open-rewrite]')) ws.open({ app: 'chat', path: 'rewrite' }).catch(() => {});
+  });
 
   /* ---------- events: Samples and style ---------- */
   samplesSec.addEventListener('click', async e => {

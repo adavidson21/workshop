@@ -62,7 +62,7 @@ test('turns: one block per answer with its meta line, files on your turns, every
     { id: 'a2', role: 'tandem', text: 'Done', agent: 'plan', model: { provider: 'p', id: 'm-1' }, tokens: { input: 900, output: 100, reasoning: 0, cacheRead: 0, cacheWrite: 0 }, cost: 0.02, parts: [{ type: 'text', text: '**Done**' }] },
   ], { busy: true, activity: 'Reading <x>' });
   assert.match(html, /hi &lt;script&gt;/);
-  assert.match(html, /<span class="att-chip">a\.cs<\/span>/, 'an attached file shows its name (Chat 5.0.0 dropped Files)');
+  assert.match(html, /att-chip" data-open-file="a\.cs"[^>]*>a\.cs</, "an attached file opens in Files (Chat 4.0.0)");
   assert.equal((html.match(/class="turn tandem"/g) || []).length, 1, 'two steps, one answer');
   assert.match(html, /plan · m-1 · 1\.0k tokens · \$0\.03/);
   assert.match(html, /<b>Done<\/b>/);
@@ -110,13 +110,17 @@ test('your turns name the agent only when it changed (Chat 2.3.0)', () => {
   assert.deepEqual([...html.matchAll(/you-agent">(\w+)/g)].map(m => m[1]), ['plan']);
 });
 
-/* ---------- Chat 5.0.0: no Files, so no Open buttons ---------- */
-test('workspacePath keeps paths inside the workspace; tool lines have no Open button', () => {
+/* ---------- Chat 4.0.0: the workbench in the thread ---------- */
+test('files a tool read or changed open in Files; paths outside the workspace do not', () => {
   for (const ok of ['src/app.cs', 'api/Program.cs', 'my docs/notes.md']) assert.equal(workspacePath(ok), ok);
   for (const bad of ['/etc/passwd', 'C:\\x.cs', '..', '../x', '~/x', '**/*.cs', '', 'a\nb']) assert.equal(workspacePath(bad), '', bad);
-  assert.doesNotMatch(toolHtml({ type: 'tool', tool: 'edit', status: 'completed', input: 'src/a.cs', diff: '-a\n+b' }, 'k'), /data-open-file/);
+  const edit = toolHtml({ type: 'tool', tool: 'edit', status: 'completed', input: 'src/a.cs', diff: '-a\n+b' }, 'k');
+  assert.match(edit, /<div class="tool-row"><button type="button" class="tool-line"[\s\S]*<\/button><button type="button" class="lnk tool-file" data-open-file="src\/a\.cs"/, 'the Open button sits beside the line, not inside it');
+  assert.doesNotMatch(toolHtml({ type: 'tool', tool: 'bash', status: 'completed', input: 'ls src' }, 'k'), /data-open-file/);
+  assert.doesNotMatch(toolHtml({ type: 'tool', tool: 'read', status: 'completed', input: '/abs/x.cs' }, 'k'), /data-open-file/);
   const patch = partsHtml({ id: 'm', parts: [{ type: 'patch', files: ['a.cs', '/outside/b.cs'] }] });
-  assert.match(patch, /a\.cs, \/outside\/b\.cs</);
+  assert.match(patch, /data-open-file="a\.cs"[^>]*>a\.cs</);
+  assert.match(patch, /, \/outside\/b\.cs</);
 });
 
 test('a pasted image is a picture filled in later; it never carries its data in the HTML', () => {
@@ -129,9 +133,9 @@ test('a pasted image is a picture filled in later; it never carries its data in 
   assert.match(rows, /alt="a&quot;b\.png"/);
 });
 
-test('/tui is Chat\'s own and the workbench commands are gone (Chat 5.0.0); prompts answer from their buttons', () => {
-  assert.ok(BUILTINS.some(b => b.name === 'tui'));
-  for (const n of ['terminal', 'files', 'side']) assert.ok(!BUILTINS.some(b => b.name === n), n);
+test('/terminal, /files, /side and /tui are Chat\'s own; prompts answer the same way in a side chat', () => {
+  for (const n of ['terminal', 'files', 'side', 'tui']) assert.ok(BUILTINS.some(b => b.name === n), n);
+  assert.deepEqual(parseInput('/side what does Program.cs do?'), { kind: 'builtin', name: 'side', args: 'what does Program.cs do?' });
   const prompts = [{ kind: 'question', id: 'q1', questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }];
   const state = { answers: {}, custom: {} };
   assert.deepEqual(promptClick({ perm: 'once', id: 'p1' }, prompts, state), { answer: { kind: 'permission', id: 'p1', reply: 'once' } });

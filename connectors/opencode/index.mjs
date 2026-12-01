@@ -73,10 +73,13 @@ async function publishOne(it) {
 import { DAY, MAX_NOTES_BYTES, MAX_PACKET_BYTES, draftOneOnOne, oneOnOneResult, resetOneOnOnes, tidyOneOnOne, tidyResult } from "./lib/one-on-one.mjs";
 import { HUB_ID, MAX_MESSAGE, hubResult, resetHub, runHub } from "./lib/hub.mjs";
 import { MAX_PROMPT as VOICE_MAX, KINDS as VOICE_KINDS, resetVoice, runVoice, voiceResult } from "./lib/voice.mjs";
-import { MAX_FILES as CHAT_FILES, MAX_IMAGES, MAX_IMAGE_DATA, MAX_TEXT as CHAT_MAX, archiveChat, chatFiles, chatImage, chatMessages, chatOptions, commandChat, compactChat, listChats, quickChat, redoChat, removeChat, renameChat, forkChat, chatStatus, chatMcp, resetChats, resetSearch, searchChats, sendChat, shellChat, startChat, undoChat } from "./lib/chat.mjs";
+import { MAX_FILES as CHAT_FILES, MAX_IMAGES, MAX_IMAGE_DATA, MAX_TEXT as CHAT_MAX, archiveChat, chatFiles, chatImage, chatMessages, chatOptions, commandChat, compactChat, listChats, quickChat, redoChat, removeChat, renameChat, forkChat, chatStatus, chatMcp, resetChats, resetSearch, searchChats, sendChat, shellChat, sideChat, startChat, undoChat } from "./lib/chat.mjs";
 import { resetChatLive } from "./lib/chat-live.mjs";
 import { MAX_ATTACHMENTS, MAX_PIECE, attachPiece } from "./lib/chat-attach.mjs";
-import { chatSuggest, resetSuggest } from "./lib/chat-more.mjs";
+import { chatChanges, chatSuggest, resetSuggest } from "./lib/chat-more.mjs";
+import { chatReview, chatReviewState } from "./lib/chat-review.mjs";
+import { MAX_INPUT as TERM_INPUT, resetTerms, termClose, termInput, termList, termOpen, termRead, termResize, termResume } from "./lib/pty.mjs";
+import { MAX_EDIT, filesRead, filesStat, filesTree, filesWrite } from "./lib/workfiles.mjs";
 import { MAX_FILE, PM_FOLDER, approveFolder, startHandoff, startRefine, startScope, startShape, startSlice, startTriage, writePmFile } from "./lib/builds.mjs";
 import { listDocs, writeWorkFile } from "./lib/docs.mjs";
 import { WORK_RESET_PHRASE, resetWork } from "./lib/reset.mjs";
@@ -330,6 +333,7 @@ function resetAll() {
   resetSearch();
   resetWarm();
   resetSuggest();
+  resetTerms();
   resetVoice();
   resetChatLive();
   resetObservations();
@@ -467,6 +471,8 @@ const chatPick = {
   // PDFs (1.29.0, lib/chat-attach.mjs): uploaded in pieces with chat.attach first, named here by id.
   attachments: { type: "array", title: "Attached PDFs", maxItems: MAX_ATTACHMENTS, items: obj(["id"], { id: str("Attachment id", { minLength: 25, maxLength: 25, pattern: "^a[0-9a-f]{24}$" }) }) },
 };
+const termId = str("Terminal id", { minLength: 4, maxLength: 104, pattern: "^pty[A-Za-z0-9_-]+$" });
+const filePath = str("Path in the workspace", { minLength: 1, maxLength: 1000 });
 const evalsRunSchema = obj([], {
   preset: { type: "string", title: "Run kind", enum: PRESETS },
   cases: { type: "array", title: "Cases", maxItems: 60, items: str("Case", { pattern: "^[a-z0-9][a-z0-9-]{0,60}$" }) },
@@ -1117,6 +1123,15 @@ const actions = {
       return searchChats(args, { config: ctxRef && ctxRef.config });
     },
   },
+  "chat.changes": {
+    title: "What a chat changed: the files its agent edited, each with its diff against the last commit",
+    write: false,
+    argsSchema: obj(["session"], { session }),
+    async run(args) {
+      needReady();
+      return chatChanges(args);
+    },
+  },
   // 1.41.0: Chat asks when it opens; a local model idle long enough to be unloaded gets loaded again (lib/warm.mjs).
   "chat.warm": {
     title: "Warm up: load a local model again if it sat idle, so the next answer starts right away",
@@ -1138,6 +1153,24 @@ const actions = {
       return chatSuggest(args, { config: ctxRef && ctxRef.config, local: !!(opt && opt.local) });
     },
   },
+  "chat.review": {
+    title: "Review code: a read-only agent reviews what a chat changed and lists findings at their lines",
+    write: false,
+    argsSchema: obj(["session"], { session, model: str("Model (provider/model; empty for the agent's or opencode's default)", { maxLength: 200 }) }),
+    async run(args) {
+      needReady();
+      return chatReview(args);
+    },
+  },
+  "chat.review.state": {
+    title: "Where a chat's code review stands, with its findings",
+    write: false,
+    argsSchema: obj(["session"], { session }),
+    async run(args) {
+      needReady();
+      return chatReviewState(args);
+    },
+  },
   "chat.attach": {
     title: "Attach a PDF to the next message, one piece at a time",
     write: true,
@@ -1147,6 +1180,15 @@ const actions = {
       return attachPiece(args);
     },
   },
+  "chat.side": {
+    title: "Ask in a side chat: a copy of the chat so far, so the question does not land in it",
+    write: true,
+    argsSchema: obj(["session", "text"], { session, side: str("The side chat to ask in (empty: start one)", { maxLength: 200 }), text: str("The question", { minLength: 1, maxLength: CHAT_MAX }), agent: chatPick.agent, model: chatPick.model, images: chatPick.images }),
+    async run(args) {
+      needReady();
+      return sideChat(args, { config: ctxRef && ctxRef.config });
+    },
+  },
   "chat.image": {
     title: "Chat: a pasted image of a turn, for the thread",
     write: false,
@@ -1154,6 +1196,99 @@ const actions = {
     async run(args) {
       needReady();
       return chatImage(args, { config: ctxRef && ctxRef.config });
+    },
+  },
+  // Chat's terminal (lib/pty.mjs): shells in the workspace that opencode runs. Opening one is logged as a change;
+  // what you type in it is not, as in any terminal. Agents cannot use these (none is marked for agents).
+  "term.list": {
+    title: "Terminal: the terminals Chat opened",
+    write: false,
+    argsSchema: obj([], {}),
+    async run() {
+      needReady();
+      return termList();
+    },
+  },
+  "term.open": {
+    title: "Terminal: open a shell in the workspace (opencode runs it)",
+    write: true,
+    argsSchema: obj([], { title: str("Name", { maxLength: 60 }), rows: { type: "integer", title: "Rows", minimum: 2, maximum: 300 }, cols: { type: "integer", title: "Columns", minimum: 2, maximum: 1000 } }),
+    async run(args) {
+      needReady();
+      return termOpen(args);
+    },
+  },
+  "term.read": {
+    title: "Terminal: what it printed, from a position on",
+    write: false,
+    argsSchema: obj(["id"], { id: termId, from: { type: "integer", title: "From", minimum: 0 } }),
+    async run(args) {
+      needReady();
+      return termRead(args);
+    },
+  },
+  "term.input": {
+    title: "Terminal: keys or pasted text for a terminal you opened",
+    write: false,
+    argsSchema: obj(["id", "data"], { id: termId, data: str("Keys", { maxLength: TERM_INPUT }) }),
+    async run(args) {
+      needReady();
+      return termInput(args);
+    },
+  },
+  "term.resize": {
+    title: "Terminal: its size changed",
+    write: false,
+    argsSchema: obj(["id", "rows", "cols"], { id: termId, rows: { type: "integer", title: "Rows", minimum: 2, maximum: 300 }, cols: { type: "integer", title: "Columns", minimum: 2, maximum: 1000 } }),
+    async run(args) {
+      needReady();
+      return termResize(args);
+    },
+  },
+  "term.close": {
+    title: "Terminal: end its shell and close it",
+    write: false,
+    argsSchema: obj(["id"], { id: termId }),
+    async run(args) {
+      needReady();
+      return termClose(args);
+    },
+  },
+  // Chat's Files (lib/workfiles.mjs): workspace files to read and fix. Saving is logged as a change.
+  "files.tree": {
+    title: "Files: one folder of the workspace",
+    write: false,
+    argsSchema: obj([], { dir: str("Folder in the workspace (empty: the workspace)", { maxLength: 1000 }) }),
+    async run(args) {
+      needReady();
+      return filesTree(args);
+    },
+  },
+  "files.read": {
+    title: "Files: a workspace file's text",
+    write: false,
+    argsSchema: obj(["path"], { path: filePath }),
+    async run(args) {
+      needReady();
+      return filesRead(args);
+    },
+  },
+  "files.write": {
+    title: "Files: save a workspace file (only if it did not change since you opened it)",
+    write: true,
+    argsSchema: obj(["path", "content"], { path: filePath, content: str("The text", { maxLength: MAX_EDIT }), mtime: { type: "number", title: "The file's mtime when you opened it" }, create: { type: "boolean", title: "Create it" }, force: { type: "boolean", title: "Save over whatever is there" } }),
+    async run(args) {
+      needReady();
+      return filesWrite(args);
+    },
+  },
+  "files.stat": {
+    title: "Files: when open files last changed",
+    write: false,
+    argsSchema: obj(["paths"], { paths: { type: "array", title: "Paths", maxItems: 50, items: filePath } }),
+    async run(args) {
+      needReady();
+      return filesStat(args);
     },
   },
   "chat.remove": {
@@ -1693,6 +1828,7 @@ export default {
       // 1.41.0: opencode's first answer after it starts loads its plugins mid answer (bursts); do that now instead.
       later(() => { warmUp({ reason: "connect", local: !!(opt && opt.local), off: !!(ctxRef && ctxRef.config && ctxRef.config.warmUp === false) }); }, 1500);
       resumeQueued();
+      termResume(); // Chat's terminals (lib/pty.mjs) stream again after a restart
     });
     loadProjects();
     loadReview();

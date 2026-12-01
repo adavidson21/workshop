@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { AGENT, KEEP, MAX_IMAGE_DATA, chatFiles, chatImage, chatMessages, chatOptions, cleanImages, commandChat, compactChat, listChats, noteIntent, recordHub, redoChat, removeChat, renameChat, resetChats, sendChat, shellChat, startChat, undoChat } from "../lib/chat.mjs";
+import { AGENT, KEEP, MAX_IMAGE_DATA, chatFiles, chatImage, chatMessages, chatOptions, cleanImages, commandChat, compactChat, listChats, noteIntent, recordHub, redoChat, removeChat, renameChat, resetChats, sendChat, shellChat, sideChat, startChat, undoChat } from "../lib/chat.mjs";
 import { oc, permissions, questions, sessions, upsertSession } from "../lib/opencode-state.mjs";
 import { configure } from "../lib/context.mjs";
 
@@ -245,3 +245,52 @@ test("chat.image reads one pasted image back; anything else is not found", async
   await rejects(chatImage({ session: "ses_1", message: "../x", part: 1 }, { config: on }), "bad_request");
 });
 
+test("a side chat copies the chat so far, keeps its own thread, and stays out of the list and the chat", async () => {
+  await startChat({ text: "refactor the sample api" }, { config: on, now: 1 });
+  upsertSession("ses_1", { status: "busy" });
+  const forks = [];
+  rich = [];
+  const titles = {};
+  oc.api.promptRich = async (id, o) => { rich.push({ id, ...o }); };
+  oc.api.fork = async (id) => { forks.push(id); return { id: `ses_side${forks.length}`, title: "x (fork #1)" }; };
+  oc.api.setTitle = async (id, t) => { titles[id] = t; return true; };
+  oc.api.richMessages = async (id, limit) => {
+    const all = [
+      { id: "msg_a", role: "user", text: "refactor the sample api", parts: [] },
+      { id: "msg_b", role: "assistant", text: "Working on it.", parts: [] },
+      ...(id === "ses_side1" && turns.side ? turns.side : []),
+    ];
+    return all.slice(-limit);
+  };
+  const r = await sideChat({ session: "ses_1", text: "what does Program.cs do?" }, { config: on, now: 5 });
+  assert.deepEqual(r, { side: "ses_side1" });
+  assert.deepEqual(forks, ["ses_1"], "even while the chat is working");
+  assert.equal(rich[0].id, "ses_side1");
+  assert.equal(rich[0].agent, "chat", "Tandem's read-only chat agent unless you pick one");
+  assert.equal(titles.ses_side1, "Side chat: refactor the sample api");
+  assert.deepEqual(listChats({ config: on }).items.map((c) => c.session), ["ses_1"], "not in the list");
+  sessions.set("ses_side1", { id: "ses_side1", status: "idle", title: "Side chat" });
+  assert.deepEqual(listChats({ config: on, all: true }).items.map((c) => c.session), ["ses_1"], "not in All sessions either");
+  // The thread of the side chat starts after the copy.
+  turns.side = [{ id: "msg_c", role: "user", text: "what does Program.cs do?", parts: [] }, { id: "msg_d", role: "assistant", text: "It starts the host.", parts: [] }];
+  const side = await chatMessages({ session: "ses_side1" }, { config: on });
+  assert.deepEqual(side.turns.map((t) => t.text), ["what does Program.cs do?", "It starts the host."]);
+  assert.deepEqual([side.from, side.main, side.copied], ["side", "ses_1", 2]);
+  upsertSession("ses_1", { status: "idle" });
+  assert.equal((await chatMessages({ session: "ses_1" }, { config: on })).side, "ses_side1", "the chat knows its side chat");
+  // A follow-up goes to the same side chat; plan when Tandem is not installed; a picked agent wins.
+  oc.agents = new Set(["build", "plan"]);
+  await sideChat({ session: "ses_1", side: "ses_side1", text: "and Startup.cs?" }, { config: on, now: 6 });
+  assert.deepEqual([forks.length, rich[1].id, rich[1].agent], [1, "ses_side1", "plan"]);
+  upsertSession("ses_side1", { status: "idle" });
+  await sideChat({ session: "ses_1", side: "ses_side1", text: "x", agent: "build" }, { config: on });
+  assert.equal(rich[2].agent, "build");
+  await rejects(sideChat({ session: "ses_side1", text: "x" }, { config: on }), "bad_request", /side chat already/);
+  await rejects(sideChat({ session: "ses_1", side: "ses_nope", text: "x" }, { config: on }), "not_found");
+  // Start over: forget it; the next question copies the chat again, and only one side chat is kept per chat.
+  removeChat({ session: "ses_side1" }, { config: on });
+  await sideChat({ session: "ses_1", text: "fresh question" }, { config: on, now: 9 });
+  assert.equal(forks.length, 2);
+  const saved = JSON.parse(fs.readFileSync(file, "utf8")).items.filter((c) => c.from === "side");
+  assert.deepEqual(saved.map((c) => [c.session, c.parent, c.mark]), [["ses_side2", "ses_1", "msg_b"]], "kept across restarts, with where the copy ends");
+});

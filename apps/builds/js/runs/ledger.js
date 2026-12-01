@@ -4,13 +4,12 @@
      Stations where a person acts (Plan desk, Loading dock, Out tray) are marked, and light up when a card waits there.
    - Runs (left): every card, grouped Needs you, Running, Also waiting and Done today (floor.js rowsData).
    - The open run (middle): its flow as a timeline, oldest step first, with the step that waits on you called out.
-   - Details (right): the run's panel (lanes.js panelHtml).
-   Under the columns: epics building hands-off and products being onboarded (floor.js). Since Builds 8.0.0 the Ledger
-   is the only view (Floor and List are gone). Pure: returns HTML, main.js paints it. */
+   - Details (right): the same panel Floor and List open (lanes.js panelHtml), so every button is the one they use.
+   Floor and List stay as the other two views. Pure: returns HTML, main.js paints it. */
 import { h, ago } from './view.js';
 import { flowOf, stepIndex, stepsOf } from './flows.js';
 import { KINDS, keyOf } from './lanes.js';
-import { floorData, rowsData, isStuck, epicsHtml, newLinesHtml } from './floor.js';
+import { floorData, rowsData, isStuck } from './floor.js';
 import { publishAllHtml } from './factory.js';
 
 const TYPE = c => (c.it && c.it.story) ? 'Story' : c.quick || (c.it && c.it.lane === 'quick') ? 'Quick change' : c.kind === 'build' ? (c.it && c.it.lane === 'bug' ? 'Bug' : 'Feature') : KINDS[c.kind] ? KINDS[c.kind].name : 'Run';
@@ -67,7 +66,7 @@ function runRowHtml(r, sel) {
     (c.mine && c.action ? `<span class="lg-ract">${h(c.action)}</span>` : '') + '</button></li>';
 }
 
-function runsHtml(data, sel, delivered = []) {
+function runsHtml(data, sel) {
   const groups = rowsData(data);
   const ready = data.cards.filter(c => c.lane === 'ready' && c.it).map(c => c.it);
   let out = groups.map(g => `<section class="lg-group" aria-label="${h(g.name)}"><h2>${h(g.name)} <span class="lg-n">${g.rows.length}</span></h2>` +
@@ -76,9 +75,6 @@ function runsHtml(data, sel, delivered = []) {
   const done = data.doneList || [];
   if (done.length) out += `<section class="lg-group" aria-label="Done today"><h2>Done today <span class="lg-n">${done.length}</span></h2><ul class="lg-runs" role="list">` +
     done.map(d => `<li><button type="button" class="lg-run done" data-open-run="${h(d.folder)}"><span class="lg-rt">${d.id ? `<span class="lg-num">#${h(d.id)}</span> ` : ''}${h(d.title)}</span></button></li>`).join('') + '</ul></section>';
-  // Connector 1.28.0: PRs that merged today. Each still opens its run.
-  if (delivered.length) out += `<section class="lg-group" aria-label="Delivered today"><h2>Delivered today <span class="lg-n">${delivered.length}</span></h2><ul class="lg-runs" role="list">` +
-    delivered.map(d => `<li><button type="button" class="lg-run done" data-open-run="${h(d.folder)}"><span class="lg-rt">${d.id ? `<span class="lg-num">#${h(d.id)}</span> ` : ''}${h(d.title)}</span></button></li>`).join('') + '</ul></section>';
   return out || '<p class="lg-empty">Nothing running. Drop a story, an error log or a question in the box above.</p>';
 }
 
@@ -104,8 +100,8 @@ function mainHtml(data, sel) {
 export function ledgerHtml(data, sel, panel) {
   const fd = floorData(data);
   return `<div class="ln-body lg-body">${stripHtml(stripData(fd))}<div class="lg${panel ? ' has-panel' : ''}">` +
-    `<nav class="lg-left" aria-label="Runs">${runsHtml(data, sel, fd.delivered || [])}</nav>` +
+    `<nav class="lg-left" aria-label="Runs">${runsHtml(data, sel)}</nav>` +
     `<section class="lg-main" aria-label="The open run">${mainHtml(data, sel)}</section>` +
-    (panel ? `<div class="lg-side">${panel}</div>` : '') + '</div>' + epicsHtml(fd, sel) + newLinesHtml(fd, sel) + '</div>';
+    (panel ? `<div class="lg-side">${panel}</div>` : '') + '</div></div>';
 }
 

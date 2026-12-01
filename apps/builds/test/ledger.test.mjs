@@ -1,10 +1,10 @@
-// Builds 7.0.0 Ledger (js/runs/ledger.js): the only view of the Agents tab since Builds 8.0.0. A thin floor strip, the runs, the open
+// Builds 7.0.0 Ledger (js/runs/ledger.js): the default view of the Agents tab. A thin floor strip, the runs, the open
 // run's timeline and its details. On the synthetic fixture.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { S, resetUi } from '../js/runs/state.js';
-import { lanesData, lanesHtml } from '../js/runs/lanes.js';
+import { lanesData, lanesHtml, laneView } from '../js/runs/lanes.js';
 import { floorData } from '../js/runs/floor.js';
 import { stripData, timelineData, ledgerHtml } from '../js/runs/ledger.js';
 import { setBoardFeed } from '../js/board.js';
@@ -31,10 +31,11 @@ beforeEach(load);
 afterEach(() => setBoardFeed([]));
 const card = folder => lanesData('all').cards.find(c => c.folder === folder);
 
-test('Ledger is the only view: no view switch (Builds 8.0.0)', () => {
-  S.view.lanes = 'floor';
+test('Ledger is the default view, first of Ledger, Floor and List', () => {
+  assert.equal(laneView(), 'ledger');
   const html = lanesHtml();
-  assert.doesNotMatch(html, /data-lane-view/);
+  assert.equal([...html.matchAll(/data-lane-view="(\w+)"/g)].map(m => m[1]).join(','), 'ledger,floor,list');
+  assert.match(html, /data-lane-view="ledger" aria-pressed="true"/);
   assert.match(html, /class="ln-body lg-body"><section class="lg-strip"/);
   assert.doesNotMatch(html, /class="fl-floor"/);
 });
@@ -62,7 +63,7 @@ test('with nothing open: runs on the left grouped like List, and a prompt to pic
   assert.doesNotMatch(html, /lg-side/);
 });
 
-test('an open run shows its flow as a timeline and its panel', () => {
+test('an open run shows its flow as a timeline and the same panel as Floor and List', () => {
   S.ui.laneSel = '41610-rate-limit-headers';
   const html = lanesHtml();
   assert.match(html, /class="lg-run on mine" data-lane-open="41610-rate-limit-headers"/);

@@ -1,7 +1,5 @@
 # Builds
 
-**8.0.0 (one view).** The Ledger is the only view of the Agents tab: Floor, List and the view switch are gone, with the floor's animation (`floor-motion.js`). What only the Floor showed moved under the Ledger's columns: the epic trackers and New lines (products being onboarded); Delivered today is a group in the runs. A run in transit with a fix to push now says **Push fix** in the Ledger too. `floor.js` keeps the data (stations, rows, the shell's agents dock).
-
 **7.0.0 (the Ledger).** The Agents tab opens on a new default view, **Ledger** (`js/runs/ledger.js`), beside Floor and List. A thin strip on top shows each line's stations with how many cards are at each, and lights the stations where a card waits on you. Under it, three columns: every run on the left (grouped Needs you, Running, Also waiting, Done today), the open run's flow as a timeline in the middle (done steps, the step it is on, the one waiting on you called out), and the same details panel Floor and List open on the right, so every button works the same. A Floor stored before 7.0.0 was only the old default, so it opens as Ledger; picking Floor or List is kept as before (view prefs `v: 2`, `local.js`).
 
 **6.24.0 (says where things go).** Copy calls this app by the name on screen, **Agents** (or Builds without Tasks; `shared/sent.js`). Work sent from a task says "Started from your task" with **Back to task**. Save to Notes, Sent to Tasks and Sent to Roadmaps toasts have a button straight there.

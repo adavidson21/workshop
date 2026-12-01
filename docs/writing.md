@@ -1,7 +1,5 @@
 # Writing voice
 
-
-**Since Chat 5.0.0, Rewrite a draft is gone.** Your samples, style guide and rules stay in Settings, Writing, and Tandem's writer agent still reads them (`settings/voice.md`). Answers Chat saved before 5.0.0 are still applied. The steps below describe how it worked.
 Rewrite a draft in your own voice for a given audience (Leadership, Business teams, or your own), and learn from what you send. Local only: no outside writing service. The AI steps run through opencode with the provider you already use, so they follow Approved AI providers like everything else. Settings, Writing holds your samples, style guide and rules; Rewrite a draft is in Chat (since Chat 1.1.0 and Settings 6.4.0).
 
 Version: the `settings.writing` collection is version 1. The code is `shared/voice.js` (pure, shared; `apps/settings/js/voice-model.js` re-exports it), Settings' `voice-page.js` (the pages) and Chat's `js/rewrite.js` (Rewrite a draft); the connector side is `connectors/opencode/lib/voice.mjs`.

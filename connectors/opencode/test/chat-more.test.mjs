@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { archiveChat, listChats, resetChats, resetSearch, searchChats, sendChat, startChat } from "../lib/chat.mjs";
 import { MAX_PIECE, attachPiece, readAttachments, resetAttachments } from "../lib/chat-attach.mjs";
-import { chatSuggest, cleanSuggestion, resetSuggest, suggestPrompt } from "../lib/chat-more.mjs";
+import { chatChanges, chatSuggest, cleanSuggestion, editedPaths, fileChange, resetSuggest, suggestPrompt } from "../lib/chat-more.mjs";
 import { oc, permissions, questions, sessions, upsertSession } from "../lib/opencode-state.mjs";
 import { configure } from "../lib/context.mjs";
 
@@ -101,6 +101,42 @@ test("PDFs: attached in pieces, checked, sent as a file part with the message, t
   await assert.rejects(startChat({ text: "hi", attachments: [{ id: again.id }] }, { config: on }), /cannot take pasted images or PDFs/);
 });
 
+test("Changes: the files a chat edited, each diffed against the last commit; new and outside-git files are all added", { skip: (() => { try { execFileSync("git", ["--version"]); return false; } catch { return true; } })() }, async () => {
+  const repo = path.join(ws, "gateway");
+  fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+  const g = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  g("init", "-q", "-b", "main");
+  g("config", "user.name", "Engineer A"); g("config", "user.email", "a@example.test");
+  fs.writeFileSync(path.join(repo, "src", "headers.cs"), "line 1\nline 2\nline 3\n");
+  g("add", "."); g("commit", "-q", "-m", "start");
+  fs.writeFileSync(path.join(repo, "src", "headers.cs"), "line 1\nline two\nline 3\n");
+  fs.writeFileSync(path.join(repo, "src", "new.cs"), "a\nb\n");
+  fs.writeFileSync(path.join(ws, "notes.md"), "outside git\n");
+  await startChat({ text: "fix headers" }, { config: on });
+  rich.ses_1 = [{ role: "assistant", parts: [
+    { type: "tool", tool: "edit", status: "completed", input: "gateway/src/headers.cs" },
+    { type: "tool", tool: "write", status: "completed", input: "gateway/src/new.cs" },
+    { type: "tool", tool: "read", status: "completed", input: "gateway/src/other.cs" },
+    { type: "tool", tool: "edit", status: "error", input: "gateway/src/failed.cs" },
+    { type: "patch", files: ["notes.md", "gateway/src/headers.cs"] },
+  ] }];
+  assert.deepEqual(editedPaths(rich.ses_1), ["gateway/src/headers.cs", "gateway/src/new.cs", "notes.md"]);
+  const r = await chatChanges({ session: "ses_1" });
+  const by = Object.fromEntries(r.files.map((f) => [f.path, f]));
+  assert.deepEqual([by["gateway/src/headers.cs"].repo, by["gateway/src/headers.cs"].status, by["gateway/src/headers.cs"].additions, by["gateway/src/headers.cs"].deletions], ["gateway", "modified", 1, 1]);
+  assert.match(by["gateway/src/headers.cs"].diff, /^@@ -1,3 \+1,3 @@\n line 1\n-line 2\n\+line two\n line 3$/);
+  assert.deepEqual([by["gateway/src/new.cs"].status, by["gateway/src/new.cs"].diff], ["added", "@@ -0,0 +1,2 @@\n+a\n+b"]);
+  assert.deepEqual([by["notes.md"].repo, by["notes.md"].status, by["notes.md"].additions], [null, "added", 1]);
+  // A workspace reached through a link (macOS temp folders are; Windows short names act alike): git names the real path.
+  const link = path.join(dir, "ws-link");
+  try { fs.symlinkSync(ws, link, "dir"); } catch { /* no links here */ }
+  if (fs.existsSync(link)) {
+    const viaLink = await fileChange(link, "gateway/src/headers.cs");
+    assert.deepEqual([viaLink.repo, viaLink.status, viaLink.additions], ["gateway", "modified", 1]);
+  }
+  g("commit", "-q", "-am", "commit it");
+  assert.equal((await chatChanges({ session: "ses_1" })).files.find((f) => f.path === "gateway/src/headers.cs").status, "clean");
+});
 
 test("suggested prompt: from the last exchange only, in a scratch session that is deleted; cached per answer; off in Settings", async () => {
   await startChat({ text: "add headers" }, { config: on });

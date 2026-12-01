@@ -4,7 +4,8 @@
    Parts come from the opencode connector's chat.messages (connectors/opencode/lib/chat-parts.mjs): text, reasoning,
    tool calls (with output, diffs, todos and subagent sessions), files, patches and compaction. Everything from
    opencode is escaped. Tool calls and thinking fold; which ones are open is the caller's (`open`, a Set of keys).
-   A pasted image shows as a picture (data-img-ref, filled in by chat.js). */
+   Since Chat 4.0.0 a file a tool read or changed, and a file you attached, has an Open button (data-open-file) that
+   opens it in the workbench's Files, and a pasted image shows as a picture (data-img-ref, filled in by chat.js). */
 import { esc, mdHtml } from './md.js';
 import { sourcesHtml, splitSources } from './sources.js';
 
@@ -24,6 +25,9 @@ export const BUILTINS = [
   { name: 'agents', description: 'Pick an agent' },
   { name: 'sessions', description: 'Show every opencode session' },
   { name: 'export', description: 'Save the last answer as a note' },
+  { name: 'terminal', description: 'Open the terminal beside the chat' },
+  { name: 'files', description: 'Open Files beside the chat: browse and edit the workspace' },
+  { name: 'side', description: 'Ask in a side chat, which does not add to this one: /side <question>' },
   { name: 'tui', description: "Open this chat in opencode's own terminal window" },
   { name: 'details', description: 'Show or hide tool details' },
   { name: 'help', description: 'What you can type here' }
@@ -131,12 +135,13 @@ function todosHtml(list) {
 }
 
 const STATUS_WORD = { pending: 'Waiting', running: 'Running', error: 'Failed', completed: '' };
+const FILE_TOOLS = /^(read|edit|write|multiedit|create)$/;
 /** A workspace path a tool named, or '' for anything else (absolute paths, outside the workspace, globs). */
 export function workspacePath(p) {
   const s = String(p || '').trim();
   return s && !/^([\\/]|[A-Za-z]:|\.\.(\/|\\|$)|~)/.test(s) && !/[*?\n]/.test(s) && s.length <= 500 ? s : '';
 }
-
+const openBtn = (path, label = 'Open') => `<button type="button" class="lnk tool-file" data-open-file="${esc(path)}" title="Open ${esc(path)} in Files">${label}</button>`;
 
 /** One tool call: a line you can open, with what it did. `details`: open everything that has output. */
 export function toolHtml(p, key, { open, details = false } = {}) {
@@ -159,7 +164,8 @@ export function toolHtml(p, key, { open, details = false } = {}) {
     if (p.output && !p.diff) body += `<pre class="out">${esc(p.output)}</pre>`;
     if (p.error) body += `<pre class="out err">${esc(p.error)}</pre>`;
   }
-  return `<div class="tool st-${esc(p.status)}">${line}${body}</div>`;
+  const file = FILE_TOOLS.test(p.tool) ? workspacePath(p.input) : '';
+  return `<div class="tool st-${esc(p.status)}">${file ? `<div class="tool-row">${line}${openBtn(file)}</div>` : line}${body}</div>`;
 }
 
 /** An answer's text: its Markdown, and a trailing Sources list as chips (sources.js). */
@@ -177,7 +183,7 @@ export function attHtml(p, messageId = '', session = '') {
     const ref = p.local ? ` data-img-local="${esc(p.local)}"` : messageId && session && Number.isInteger(p.part) ? ` data-img-ref="${esc(`${session}|${messageId}|${p.part}`)}"` : '';
     return ref ? `<button type="button" class="att-pic" data-img-view title="${esc(p.name)}"><img alt="${esc(p.name)}"${ref}></button>` : `<span class="att-chip">${esc(p.name)}</span>`;
   }
-  return `<span class="att-chip">${esc(p.name)}</span>`;
+  return workspacePath(p.name) ? `<button type="button" class="att-chip" data-open-file="${esc(p.name)}" title="Open in Files">${esc(p.name)}</button>` : `<span class="att-chip">${esc(p.name)}</span>`;
 }
 
 /** The parts of one of opencode's turns. */
@@ -194,7 +200,7 @@ export function partsHtml(turn, { open, details = false, session = '' } = {}) {
     } else if (p.type === 'tool') out.push(toolHtml(p, key, { open, details }));
     else if (p.type === 'file') out.push(`<p class="att">${attHtml(p, id, session)}</p>`);
     else if (p.type === 'patch' && p.files && p.files.length) {
-      const name = f => esc(f);
+      const name = f => (workspacePath(f) ? openBtn(f, esc(f)) : esc(f));
       out.push(`<p class="tool-sum">Changed ${p.files.length === 1 ? name(p.files[0]) : `${p.files.length} files: ${p.files.map(name).join(', ')}`}</p>`);
     }
     else if (p.type === 'subtask') out.push(`<p class="tool-sum">Subagent ${esc(p.agent)}: ${esc(p.text)}</p>`);
@@ -345,6 +351,6 @@ export function splitRevert(turns, revertId) {
 export const HELP = [
   ['Enter', 'Send'], ['Shift+Enter', 'New line'], ['Tab, Shift+Tab', 'Switch agent'], ['/', 'Commands (yours and opencode\'s)'],
   ['@', 'Attach a workspace file'], ['!', 'Run a shell command in the workspace'], ['Up', 'Last message (empty box)'], ['Esc twice', 'Stop opencode'],
-  ['Paste or drop a picture', 'Send it with the message'], 
+  ['Paste or drop a picture', 'Send it with the message'], ['Ctrl+`', 'Terminal beside the chat'], ['Ctrl+S', 'Save the file open in Files'],
   ['Alt+N', 'New chat'], ['Alt+Up, Alt+Down', 'The chat above or below'], ['Alt+J', 'Next chat that needs you']
 ];

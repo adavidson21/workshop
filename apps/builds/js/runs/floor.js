@@ -22,16 +22,14 @@
 
    Builds 6.7.0: the four lanes are gone; Floor and List are the two views. What only the Ready lane had moved here:
    Publish all ready (beside the Loading dock, and atop Needs you in List) and the runs done today (Shipped today
-   under the code line, a Done today group in List).
-
-   Builds 8.0.0: Ledger is the only view. Floor and List are gone; this module keeps the data they shared (which line and
-   station each card is at, rows, the epic trackers and new lines), and ledger.js draws it. */
+   under the code line, a Done today group in List). */
 import { S } from './state.js';
-import { h, plural, itemSession, isBusy, itemAuto } from './view.js';
+import { h, plural, itemSession, isBusy, itemAuto, ago } from './view.js';
+import { hasProjects, projectById, projectOf, projectName, sw } from './projects.js';
 import { flowOf, stepIndex, stepsOf } from './flows.js';
-import { keyOf, docsInfo } from './lanes.js';
+import { KINDS, keyOf, docsInfo } from './lanes.js';
 import { epicDocsHtml } from './docs.js';
-import { publishOf } from './factory.js';
+import { publishAllHtml, publishOf } from './factory.js';
 import { afterOf } from './summary.js';
 
 export const CODE = [
@@ -51,6 +49,8 @@ export const PAPER = [
   { id: 'review', name: 'Review', desc: 'Checking' },
   { id: 'out', name: 'Out tray', you: true, desc: 'Read it, or split it' }
 ];
+/** How many cards a station shows before "+N more". */
+export const STACK_MAX = 6;
 /** The express lane's stations: a hands-off quick change rides it from Build to Fix. */
 const EXPRESS = new Set(['build', 'test', 'ui', 'review', 'fix']);
 
@@ -262,6 +262,14 @@ export function whereMap(fd) {
   return out;
 }
 
+// ------------------------------------------------------------------ drawing
+const TYPE = c => (c.it && c.it.story) ? 'Story ' + (c.it.story.story || '') : (c.it && c.it.trial) ? 'Trial' : (c.it && c.it.coverage) ? 'Tests' : c.quick ? 'Quick' : c.kind === 'build' ? (c.it && c.it.lane === 'bug' ? 'Bug' : 'Feature') : KINDS[c.kind] ? KINDS[c.kind].name : 'Run';
+/** The card's project color (Builds 6.6.0), once you have projects: the same swatch as the project filter. */
+function projSw(c) {
+  if (!c.it || !hasProjects()) return '';
+  const p = projectById(projectOf(c.it));
+  return p && !p.builtIn ? `<span class="fl-proj" title="${h(projectName(p))}">${sw(p.color)}</span>` : '';
+}
 /** The card's regression suite result (Builds 6.8.0, eng-agents Core 4.14.0): failing, flaky, or the tests it added. */
 export function testsBadge(it) {
   const t = it && it.tests;
@@ -288,9 +296,68 @@ export function motionOf(c) {
   if (c.session) return isBusy(S.L && S.L.sessions && S.L.sessions[c.session]) ? 'run' : 'idle';
   return 'idle';
 }
+const GEAR = '<svg class="fl-gear" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M10.6 2h2.8l.5 2.6 1.6.7 2.2-1.5 2 2-1.5 2.2.7 1.6 2.6.5v2.8l-2.6.5-.7 1.6 1.5 2.2-2 2-2.2-1.5-1.6.7-.5 2.6h-2.8l-.5-2.6-1.6-.7-2.2 1.5-2-2 1.5-2.2-.7-1.6L2 13.4v-2.8l2.6-.5.7-1.6-1.5-2.2 2-2 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>';
+const MOTION_WORD = { run: 'Working', gate: 'Waiting at the gate for you', stuck: 'Pulled off the line', idle: 'Waiting' };
+function chipHtml(c, sel) {
+  const key = keyOf(c);
+  const on = sel && sel === key;
+  const tb = c.station === 'transit' ? transitBadge(c.it) : testsBadge(c.it);
+  const sb = sentBackOf(c.it);
+  const label = `${TYPE(c)}: ${c.title}. ${c.status}${tb ? '. ' + tb.text : ''}${sb ? `. Your comments: ${sb}` : ''}${c.mine ? '. Your turn: ' + c.action : ''}`;
+  const m = motionOf(c);
+  return `<button type="button" class="fl-card k-${h(c.kind)}${c.it && c.it.story ? ' story' : ''}${c.mine ? ' mine' : ''}${on ? ' on' : ''} m-${m}" data-lane-open="${h(key)}" aria-pressed="${!!on}" aria-label="${h(label)}" title="${h(c.title + ' · ' + c.status)}">` +
+    `<span class="fl-ctop">${projSw(c)}<span class="fl-id">${m === 'run' ? GEAR : ''}${c.id ? '#' + h(c.id) : h(TYPE(c))}</span>${c.id ? `<span class="fl-type">${h(TYPE(c))}</span>` : ''}</span>` +
+    `<span class="fl-title">${h(c.title)}</span>${tb ? `<span class="fl-tst ${tb.cls}" aria-hidden="true">${h(tb.text)}</span>` : ''}${sb ? `<span class="fl-tst sb" aria-hidden="true">Your comments: ${h(String(sb))}</span>` : ''}${c.mine && c.action ? `<span class="fl-act">${h(c.action)}</span>` : ''}${m === 'run' ? '<span class="fl-prog" aria-hidden="true"></span>' : ''}</button>`;
+}
+function stackHtml(line, s, sel) {
+  const key = line + ':' + s.id;
+  const open = !!(S.ui.floorOpen && S.ui.floorOpen[key]);
+  const shown = open ? s.cards : s.cards.slice(0, STACK_MAX);
+  const more = s.cards.length - shown.length;
+  const toggle = s.cards.length > STACK_MAX ? `<button type="button" class="fl-more" data-floor-more="${h(key)}" aria-expanded="${open}">${open ? 'Show fewer' : '+' + more + ' more'}</button>` : '';
+  return `<div class="fl-stack">${toggle}${shown.slice().reverse().map(c => chipHtml(c, sel)).join('')}</div>`;
+}
+function plateHtml(s, extra) {
+  const busy = s.id === 'build' && extra && extra.queued > 0;
+  const ms = s.cards.map(motionOf);
+  const cls = (s.you ? ' you' : busy ? ' busy' : '') + (ms.includes('run') ? ' whirr' : '') + (ms.includes('gate') ? ' gated' : '');
+  const sub = extra && s.id === 'build' && (extra.running || extra.queued) ? `${extra.running} building${extra.queued ? `, ${extra.queued} queued` : ''}` : s.desc;
+  return `<div class="fl-plate${cls}"><span class="fl-name">${ms.includes('run') ? GEAR : ''}${h(s.name)}</span><span class="fl-sub">${h(sub)}</span><span class="fl-n" aria-label="${h(plural(s.cards.length, 'item'))}">${s.cards.length}</span></div>`;
+}
+function stationHtml(line, s, sel, extra) {
+  return `<section class="fl-station st-${h(s.id)}" aria-label="${h(s.name + ': ' + plural(s.cards.length, 'item'))}">${stackHtml(line, s, sel)}${plateHtml(s, extra)}</section>`;
+}
+function expressHtml(fd, sel) {
+  if (!fd.express.length) return '';
+  const cols = CODE.map(s => `<div class="fl-xcol">${EXPRESS.has(s.id) ? fd.express.filter(c => c.station === s.id).map(c => chipHtml(c, sel)).join('') : ''}</div>`).join('');
+  return `<div class="fl-express" aria-label="Express lane: quick changes Tandem builds hands-off"><span class="fl-xlabel">Express</span><div class="fl-xbelt${fd.express.some(c => motionOf(c) === 'run') ? ' moving' : ''}">${cols}</div></div>`;
+}
+/** The builds at the Loading dock (Publish all ready counts the ones with nothing to answer). */
+const readyItems = fd => (fd.code.find(s => s.id === 'dock') || { cards: [] }).cards.map(c => c.it).filter(Boolean);
+/** The runs finished today, under the code line (the Ready lane's "done today" before 6.7.0). Each opens its run. */
+function shippedHtml(done, delivered = []) {
+  if ((!done || !done.length) && !delivered.length) return '';
+  const row = d => `<li><button type="button" class="lnk plain" data-open-run="${h(d.folder)}">${d.id ? '#' + h(d.id) + ' ' : ''}${h(d.title)}</button></li>`;
+  const open = !!S.ui.laneDone;
+  const openD = !!S.ui.laneDelivered;
+  const a = done && done.length ? `<button type="button" class="lnk plain ln-done" data-lane-done="1" aria-expanded="${open}">Shipped today: ${done.length}</button>${open ? `<ul class="ln-donelist" role="list">${done.map(row).join('')}</ul>` : ''}` : '';
+  // Connector 1.28.0: PRs that merged today. Off the line; each still opens its run.
+  const b = delivered.length ? `<button type="button" class="lnk plain ln-done" data-lane-delivered="1" aria-expanded="${openD}">Delivered today: ${delivered.length}</button>${openD ? `<ul class="ln-donelist" role="list">${delivered.map(row).join('')}</ul>` : ''}` : '';
+  return `<div class="fl-shipped">${a}${b}</div>`;
+}
+function lineHtml(id, title, sub, stations, sel, extra, before, ready) {
+  const n = stations.reduce((t, s) => t + s.cards.length, 0);
+  const moving = stations.some(s => s.cards.some(c => motionOf(c) === 'run'));
+  // Builds 6.15.0: how many cards on this line wait on you, so it reads at a glance.
+  const need = stations.reduce((t, s) => t + s.cards.filter(c => c.mine).length, 0);
+  const needHtml = need ? `<span class="fl-need"><span class="fl-ndot" aria-hidden="true"></span>${h(need === 1 ? '1 needs you' : need + ' need you')}</span>` : '';
+  const pubAll = ready ? publishAllHtml(ready) : '';
+  return `<section class="fl-line fl-${id}" aria-label="${h(title)}"><header class="fl-lh"><h2>${h(title)}</h2><span class="fl-ls">${h(sub)}</span>${needHtml}<span class="fl-ln">${h(plural(n, 'item'))}</span>${pubAll}</header>` +
+    (before || '') + `<div class="fl-stations" style="--n:${stations.length}">${stations.map(s => stationHtml(id, s, sel, extra)).join('')}</div><div class="fl-belt${moving ? ' moving' : ''}" aria-hidden="true"><i class="fl-roll"></i><i class="fl-roll"></i></div></section>`;
+}
 const STEP_WORD = { done: 'done', now: 'now', next: 'next' };
-/** New lines: products being onboarded, their five steps lit (Core 4.10.0 /onboard-product). Shown in the Ledger. */
-export function newLinesHtml(fd, sel) {
+/** New lines: products being onboarded, their five steps lit (Core 4.10.0 /onboard-product). */
+function newLinesHtml(fd, sel) {
   if (!fd.onboarding.length || (S.view && S.view.hideSetup)) return '';
   const row = o => {
     const steps = o.steps.map(x => `<li class="fl-step ${h(x.st)}" aria-label="${h(x.name + ': ' + STEP_WORD[x.st])}"><span class="fl-dot" aria-hidden="true"></span>${h(x.name)}</li>`).join('');
@@ -301,21 +368,65 @@ export function newLinesHtml(fd, sel) {
   };
   return `<section class="fl-new" aria-label="New lines: products being onboarded"><div class="ghide-row"><h2>New lines</h2><button type="button" class="lnk plain" data-setup-hide="1" title="Hide setup and onboarding. Settings, Show tips again brings them back.">Hide</button></div><ul class="fl-nls" role="list">${fd.onboarding.map(row).join('')}</ul></section>`;
 }
-/** A tracker card per epic building hands-off (its stories and where each one is). Shown in the Ledger. */
-export function epicsHtml(fd, sel) {
-  if (!(fd.epics || []).length) return '';
+/** The hand-off belt (stories waiting to start) and a tracker card per epic building hands-off. */
+function handoffHtml(fd, sel) {
+  if (!fd.belt.length && !fd.epics.length) return '';
+  const belt = fd.belt.length ? `<div class="fl-handbelt" aria-label="Hand-off belt: stories from approved breakdowns, waiting to start"><span class="fl-hlabel">Hand-off belt</span><div class="fl-row">${fd.belt.map(c => chipHtml(c, sel)).join('')}</div></div>` : '';
   const epic = e => {
     const segs = e.stories.map(x => `<i class="fl-seg at-${h(x.at)}" title="${h((x.story ? x.story + ' ' : '') + x.title + ': ' + x.atName)}"></i>`).join('');
     const rows = e.stories.map(x => `<li><button type="button" class="fl-srow${sel === x.folder ? ' on' : ''}" data-lane-open="${h(x.folder)}"><span class="fl-sid">${h(x.story || x.id)}</span><span class="fl-stitle">${h(x.title)}</span><span class="fl-sat at-${h(x.at)}">${h(x.atName)}</span></button></li>`).join('');
     return `<article class="fl-epic" aria-label="${h('Epic ' + e.title)}"><header><span class="fl-ekind">Epic</span><h3>${h(e.title)}</h3><span class="fl-eready">${h(e.ready + ' of ' + e.total)} ready</span>${epicDocs(e)}</header>` +
       `<div class="fl-segs" aria-hidden="true">${segs}</div><ul class="fl-srows" role="list">${rows}</ul></article>`;
   };
-  return `<section class="fl-handoff" aria-label="Epics handing off to builds"><div class="fl-epics">${fd.epics.map(epic).join('')}</div></section>`;
+  return `<section class="fl-handoff" aria-label="Epics handing off to builds">${belt}${fd.epics.length ? `<div class="fl-epics">${fd.epics.map(epic).join('')}</div>` : ''}</section>`;
 }
+
 /** The epic tracker's plan doc chips (Builds 6.17.0): the epic item's docs. */
 function epicDocs(e) {
   const it = ((S.D && S.D.items) || []).find(x => x && x.folder === e.folder);
   return it ? epicDocsHtml(docsInfo(it)) : '';
+}
+/** Where a card is on the floor, for the popup's stamp: its station's name and how it moves. */
+function whereOf(fd, key) {
+  for (const [line, list] of [['code', fd.code], ['paper', fd.paper]]) for (const st of list) {
+    const c = st.cards.find(x => keyOf(x) === key);
+    if (c) return { name: (line === 'code' ? 'Code line, ' : 'Research line, ') + st.name, m: motionOf(c), kind: c.kind, story: !!c.story };
+  }
+  const pools = [['express', 'Express lane'], ['belt', 'Hand-off belt'], ['stuck', 'Pulled off the line'], ['other', 'On the floor']];
+  for (const [k, name] of pools) { const c = fd[k].find(x => keyOf(x) === key); if (c) return { name, m: motionOf(c), kind: c.kind, story: !!c.story }; }
+  return null;
+}
+/** The open card's details as a popup that grows out of the card (Builds 6.12.0; was a side panel). floor-motion.js
+    places it beside the card after each paint; a click outside it, its X or Escape closes it. */
+function popHtml(fd, sel, panel) {
+  if (!panel) return '';
+  const w = whereOf(fd, sel);
+  const stamp = w ? `<p class="fl-stamp m-${w.m}"><span class="fl-sdot" aria-hidden="true"></span>${h(w.name)}<span class="fl-sword">${h(MOTION_WORD[w.m])}</span></p>` : '';
+  return `<div class="fl-pop k-${h((w && w.kind) || 'other')}${w && w.story ? ' story' : ''}" role="dialog" aria-label="Details" data-pop-for="${h(sel)}"><div class="fl-pin">${stamp}${panel}</div></div>`;
+}
+/** The floor: the two lines (and the hand-off belt between them) are the stage, the page's focal point; everything else
+    sits under it, and the open card pops out of its box. */
+/** Nothing on the floor at all (Builds 6.21.0): no card on a line, the belt, the bins or a new line. */
+export function floorEmpty(fd) {
+  const cards = fd.code.concat(fd.paper).reduce((n, s) => n + s.cards.length, 0);
+  return !cards && !fd.express.length && !fd.belt.length && !fd.stuck.length && !fd.other.length && !(fd.epics || []).length && !(fd.onboarding || []).length;
+}
+/** The quiet floor: the two lines as one calm row of names each, instead of thirteen stations that all say 0. */
+function calmHtml(data, fd) {
+  const line = (name, end, list) => `<div class="fl-calm-line"><span class="fl-calm-name">${h(name)}</span><ol>${list.map(s => `<li>${h(s.name)}</li>`).join('')}</ol><span class="fl-calm-end">${h(end)}</span></div>`;
+  return `<div class="ln-body fl-body"><div class="fl-floor fl-calm"><p class="fl-calm-h">The floor is quiet.</p>` +
+    `<p class="dim">Drop a story, an error log or a question in the box above. Agents take it down one of these lines, and you can watch where it is here or in the sidebar on any app.</p>` +
+    line('Code line', 'Ends in a PR', CODE.filter(s => s.id !== 'transit')) + line('Research line', 'Ends in a brief', PAPER) +
+    `${shippedHtml(data.doneList, fd.delivered)}</div></div>`;
+}
+export function floorHtml(data, sel, panel) {
+  const fd = floorData(data);
+  if (floorEmpty(fd) && !sel) return calmHtml(data, fd);
+  const code = lineHtml('code', 'Code line', 'Feature, bug and quick change. Ends in a PR.', fd.code, sel, fd.slots, expressHtml(fd, sel), readyItems(fd));
+  const paper = lineHtml('paper', 'Research line', 'Investigate, error log, docs and epics. Ends in a brief or a breakdown.', fd.paper, sel, null, '');
+  const stuck = fd.stuck.length ? `<section class="fl-stuck" aria-label="Pulled off the line"><h2>Pulled off the line</h2><div class="fl-row">${fd.stuck.map(c => chipHtml(c, sel)).join('')}</div></section>` : '';
+  const other = fd.other.length ? `<section class="fl-other" aria-label="Also waiting"><h2>Also on the floor</h2><div class="fl-row">${fd.other.map(c => chipHtml(c, sel)).join('')}</div></section>` : '';
+  return `<div class="ln-body fl-body"><div class="fl-floor"><div class="fl-stage">${code}${handoffHtml(fd, sel)}${paper}</div>${shippedHtml(data.doneList, fd.delivered)}${stuck}${other}${newLinesHtml(fd, sel)}</div>${popHtml(fd, sel, panel)}</div>`;
 }
 
 /** In an epic's panel (Core 4.10.0): once its breakdown is approved, build its stories here, hands-off, in order. */
@@ -333,8 +444,8 @@ export function epicPanelHtml(it) {
     `<div class="row"><button type="button" class="btn primary" data-epic-build="${h(it.folder)}"${busy ? ' disabled' : ''}>${busy ? 'Starting…' : 'Build the stories here'}</button></div></div>`;
 }
 
-// ------------------------------------------------------------------ Rows (Builds 6.6.0; the Ledger's runs since 7.0.0)
-/** The Ledger's runs: one row per card, grouped Needs you, Running and Also waiting, each with its line's station track. */
+// ------------------------------------------------------------------ List (rows, Builds 6.6.0)
+/** The List view: one row per card, grouped Needs you, Running and Also waiting, each with its line's station track. */
 export function rowsData(data) {
   const fd = floorData(data);
   const at = {};
@@ -342,10 +453,7 @@ export function rowsData(data) {
   for (const c of fd.express) at[keyOf(c)] = { line: 'code', st: c.station };
   for (const c of fd.belt) at[keyOf(c)] = { line: 'code', st: 'belt' };
   for (const c of fd.stuck) at[keyOf(c)] = { line: lineOf(c), st: 'stuck', was: c.it ? stationOf({ ...c, it: { ...c.it, blocked: null, paused: false } }) : '' };
-  // The floor's own copies (Builds 8.0.0): they carry its your-turn action in transit (Push fix), and a merged run is off them.
-  const placed = new Map(fd.code.concat(fd.paper).flatMap(s => s.cards).concat(fd.express, fd.belt, fd.stuck, fd.other).map(c => [keyOf(c), c]));
-  const rows = data.cards.filter(c => placed.has(keyOf(c))).map(c0 => {
-    const c = placed.get(keyOf(c0));
+  const rows = data.cards.map(c => {
     const a = at[keyOf(c)] || { line: 'other', st: '' };
     const stations = a.line === 'code' ? CODE : a.line === 'paper' ? PAPER : [];
     const cur = a.st === 'belt' ? -1 : stations.findIndex(s => s.id === (a.st === 'stuck' ? a.was : a.st));
@@ -361,6 +469,29 @@ export function rowsData(data) {
     { id: 'other', name: 'Also waiting', rows: rows.filter(r => !r.c.mine && r.line === 'other').sort(order) }
   ].filter(g => g.rows.length);
 }
+function rowHtml(r, sel) {
+  const c = r.c;
+  const key = keyOf(c);
+  const on = sel && sel === key;
+  const track = r.track.length ? `<span class="fl-track" aria-hidden="true">${r.track.map(t => `<span class="fl-tk ${h(t.st)}" title="${h(t.name)}"></span>`).join('')}</span>` : '<span class="fl-track"></span>';
+  const label = `${TYPE(c)}: ${c.title}. ${r.where || c.status}${c.mine ? '. Your turn: ' + c.action : ''}`;
+  return `<li><button type="button" class="fl-rowb${c.it && c.it.story ? ' story' : ''}${c.mine ? ' mine' : ''}${on ? ' on' : ''}" data-lane-open="${h(key)}" data-lane="${h(c.lane)}" aria-pressed="${!!on}" aria-label="${h(label)}">` +
+    `<span class="fl-rid">${projSw(c)}${c.id ? '#' + h(c.id) : ''}</span><span class="fl-rtitle"><span class="fl-type">${h(TYPE(c))}</span> ${h(c.title)}</span>${track}` +
+    `<span class="fl-rwhere">${h(r.where || c.status)}</span><span class="fl-rtime">${r.since ? h(ago(r.since)) : ''}</span>` +
+    (c.mine && c.action ? `<span class="fl-act">${h(c.action)}</span>` : '<span></span>') + '</button></li>';
+}
+/** The List view, with the open card's panel beside it. */
+export function rowsHtml(data, sel, panel) {
+  const groups = rowsData(data);
+  const ready = data.cards.filter(c => c.lane === 'ready' && c.it).map(c => c.it);
+  let body = groups.length ? groups.map(g => `<section class="fl-rgroup" aria-label="${h(g.name)}"><h2>${h(g.name)} <span class="fl-ln">${g.rows.length}</span>${g.id === 'mine' ? publishAllHtml(ready) : ''}</h2><ul class="fl-rows" role="list">${g.rows.map(r => rowHtml(r, sel)).join('')}</ul></section>`).join('')
+    : '<p class="ln-empty">Nothing running. Drop something in above.</p>';
+  // Done today (6.7.0): the runs finished today, each opening its run.
+  const done = data.doneList || [];
+  if (done.length) body += `<section class="fl-rgroup" aria-label="Done today"><h2>Done today <span class="fl-ln">${done.length}</span></h2><ul class="fl-rows ln-donelist" role="list">${done.map(d => `<li><button type="button" class="fl-rowb fl-done" data-open-run="${h(d.folder)}"><span class="fl-rid">${d.id ? '#' + h(d.id) : ''}</span><span class="fl-rtitle">${h(d.title)}</span></button></li>`).join('')}</ul></section>`;
+  return `<div class="ln-body fl-body${panel ? ' has-panel' : ''}"><div class="fl-list">${body}</div>${panel || ''}</div>`;
+}
+
 /** The picker's explanation sits behind a quiet ? (shared hints: retires after a few opens, Settings brings it back). */
 function pickHint(id, text) {
   const T = typeof window !== 'undefined' && window.WorkshopTheme;
