@@ -1,12 +1,12 @@
 // Builds 6.4.0 floor (js/runs/floor.js; plan: claude/loom-floor-v1-plan.md in the Workshop project): the lanes'
-// cards drawn as stations on a code line and a research line, stuck cards in their own bin, Floor or List. On the
-// synthetic fixture.
+// cards placed at stations on a code line and a research line, stuck cards in their own bin. The Ledger draws them
+// (Builds 8.0.0: Floor and List are gone). On the synthetic fixture.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { S, resetUi } from '../js/runs/state.js';
-import { lanesData, lanesHtml, laneView } from '../js/runs/lanes.js';
-import { CODE, PAPER, STACK_MAX, motionOf, lineOf, stationOf, floorData, floorHtml, epicPanelHtml, rowsData, rowsHtml, onboardPickHtml, coverPickHtml, testsBadge, toldStep, flowSummary, floorEmpty, whereMap } from '../js/runs/floor.js';
+import { lanesData, lanesHtml } from '../js/runs/lanes.js';
+import { CODE, PAPER, motionOf, lineOf, stationOf, floorData, epicPanelHtml, rowsData, onboardPickHtml, coverPickHtml, testsBadge, toldStep, flowSummary, whereMap } from '../js/runs/floor.js';
 import { setBoardFeed } from '../js/board.js';
 import { setAdo } from '../../../shared/ado.js';
 import { setFlowsAdo } from '../js/runs/flows.js';
@@ -24,7 +24,7 @@ function load() {
   S.now = Date.parse('2026-10-21T12:00:00Z');
   S.today = '2026-10-21'; S.yest = '2026-10-20';
   S.copyStore = []; S.files = {}; S.builds = new Map();
-  S.view = { project: 'all', lanes: 'floor' };
+  S.view = { project: 'all', lanes: 'ledger' };
   resetUi();
   S.ui.tab = 'lanes';
 }
@@ -104,78 +104,14 @@ test('express lane: a quick change autopilot is building rides above the line; a
   it.lane = 'quick';
   S.L.autopilot = { [it.folder]: { status: 'running' } };
   assert.equal(where()[it.folder], 'express:build');
-  const html = lanesHtml();
-  assert.match(html, /class="fl-express"[^>]*aria-label="Express lane/);
   it.stage = 'quick';
   assert.equal(where()[it.folder], 'code:plan', 'a quick plan that was not clean waits at the Plan desk');
 });
 
-test('the build bay plate counts running and queued autopilot builds and turns busy with a queue', () => {
-  S.L.autopilot = { a: { status: 'running' }, b: { status: 'running' }, c: { status: 'queued' } };
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /<div class="fl-plate busy whirr"><span class="fl-name"><svg class="fl-gear"[^]*?<\/svg>Build bay<\/span><span class="fl-sub">2 building, 1 queued<\/span>/);
-  assert.match(html, /<div class="fl-plate you"><span class="fl-name">Plan desk/);
-});
 
-test(`a station shows ${STACK_MAX} cards, then +N more; opening it shows them all`, () => {
-  const base = S.D.items.find(i => i.folder === '41455-audit-log-filter');
-  for (let n = 0; n < 8; n++) S.D.items.push({ ...clone(base), folder: `5000${n}-extra`, id: `5000${n}`, title: `Extra ${n}`, paused: false });
-  let html = floorHtml(lanesData('all'), '', '');
-  const plan = html.slice(html.indexOf('st-plan'), html.indexOf('st-build'));
-  assert.equal((plan.match(/class="fl-card/g) || []).length, STACK_MAX);
-  assert.match(plan, /data-floor-more="code:plan" aria-expanded="false">\+4 more</);
-  S.ui.floorOpen = { 'code:plan': true };
-  html = floorHtml(lanesData('all'), '', '');
-  const all = html.slice(html.indexOf('st-plan'), html.indexOf('st-build'));
-  assert.equal((all.match(/class="fl-card/g) || []).length, 10);
-  assert.match(all, /aria-expanded="true">Show fewer</);
-});
 
-test('Floor and List are views beside the Ledger (no lanes since 6.7.0); a card opens the same panel either way', () => {
-  assert.equal(laneView(), 'floor');
-  let html = lanesHtml();
-  assert.match(html, /data-lane-view="floor" aria-pressed="true"/);
-  assert.equal([...html.matchAll(/data-lane-view="(\w+)"/g)].map(m => m[1]).join(','), 'ledger,floor,list');
-  assert.match(html, /class="fl-floor"/);
-  assert.doesNotMatch(html, /class="ln-lanes"/);
-  assert.match(html, /<button type="button" class="fl-card k-build mine m-gate" data-lane-open="41610-rate-limit-headers"[^>]*>.*?<span class="fl-act">Publish<\/span>/);
-  S.ui.laneSel = '41610-rate-limit-headers';
-  html = lanesHtml();
-  // Builds 6.12.0: on the floor the panel pops out of the card, stamped with where it is and how it moves.
-  assert.match(html, /class="ln-body fl-body"><div class="fl-floor">/);
-  assert.match(html, /<div class="fl-pop k-build" role="dialog" aria-label="Details" data-pop-for="41610-rate-limit-headers"><div class="fl-pin"><p class="fl-stamp m-gate"><span class="fl-sdot" aria-hidden="true"><\/span>Code line, Loading dock<span class="fl-sword">Waiting at the gate for you<\/span><\/p><aside class="ln-panel"/);
-  S.view.lanes = 'list';
-  assert.equal(laneView(), 'list');
-  html = lanesHtml();
-  assert.match(html, /class="fl-list"/);
-  assert.match(html, /<aside class="ln-panel"/);
-  S.view.lanes = 'rows';
-  assert.equal(laneView(), 'list', "6.6's List value still opens List");
-});
 
-test('Publish all ready sits by the code line on the floor, and atop Needs you in List', () => {
-  S.D.publish = { '41610-rate-limit-headers': { ready: true, questions: [], published: null, pushed: false, ui: [] } };
-  const pub = /data-publish-all="1"[^>]*>Publish all ready \(1\)</;
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html.slice(html.indexOf('fl-code'), html.indexOf('fl-stations')), pub);
-  S.view.lanes = 'list';
-  const list = lanesHtml();
-  assert.match(list.slice(list.indexOf('aria-label="Needs you"'), list.indexOf('fl-rows')), pub);
-});
 
-test('the research line always shows, even with nothing on it; requests, hand-offs and reviews sit under the lines', () => {
-  S.D.items = S.D.items.filter(i => i.kind === 'item');
-  let html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /<section class="fl-line fl-paper" aria-label="Research line"><header class="fl-lh"><h2>Research line<\/h2>/);
-  assert.match(html, /<span class="fl-name">Investigate<\/span>/);
-  assert.match(html, /<span class="fl-ln">0 items<\/span>/);
-  assert.doesNotMatch(html, /data-floor-paper/);
-  setBoardFeed([{ id: 'w_1', title: 'Bulk resend <b>', adoId: null, kind: 'request', lane: 'clarify', mine: true, action: 'Brief ready', status: 'Brief', at: 2 }]);
-  html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /<section class="fl-other" aria-label="Also waiting"><h2>Also on the floor<\/h2>/);
-  assert.match(html, /data-lane-open="board:w_1"/);
-  assert.match(html, /Bulk resend &lt;b&gt;/, 'titles are escaped');
-});
 
 // Builds 6.5.0 (eng-agents Core 4.10.0, connector 1.23.0): epics hand off to builds; products onboard as new lines.
 function addStory(folder, id, n, stage, deps = []) {
@@ -193,12 +129,10 @@ test('stories wear the brand outline; one not started yet rides the hand-off bel
   assert.deepEqual(fd.belt.map(c => c.folder), ['L51-invite']);
   assert.ok(fd.code.find(s => s.id === 'build').cards.some(c => c.folder === 'L50-create'));
   assert.deepEqual(fd.epics[0].stories.map(x => [x.story, x.at, x.atName]), [['1.1', 'build', 'Build bay'], ['1.2', 'belt', 'On the belt']]);
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /class="fl-card k-build story m-idle"[^>]*data-lane-open="L50-create"[^>]*>.*?Story 1\.1/);
-  assert.match(html, /aria-label="Hand-off belt: stories from approved breakdowns, waiting to start"/);
+  const html = lanesHtml();
   assert.match(html, /<article class="fl-epic" aria-label="Epic Team workspaces">.*?<span class="fl-eready">0 of 2 ready<\/span>/);
   assert.match(html, /data-lane-open="L51-invite"><span class="fl-sid">1\.2<\/span><span class="fl-stitle">Story 1\.2<\/span><span class="fl-sat at-belt">On the belt<\/span>/);
-  assert.ok(html.indexOf('fl-handoff') > html.indexOf('fl-code') && html.indexOf('fl-handoff') < html.indexOf('fl-paper'), 'between the code line and the paper line');
+  assert.ok(html.indexOf('fl-handoff') > html.indexOf('lg-left'), 'under the Ledger\'s runs');
 });
 
 test('an epic with an approved breakdown offers Build the stories here; once asked, it says how far along it is', () => {
@@ -216,8 +150,8 @@ test('products being onboarded are new lines on top, their five steps lit, gaps 
   S.D.onboarding = [{ product: 'Sample <Portal>', gaps: 2, repos: ['api'], live: null, trial: { folder: '41207-fix-login-timeout', id: 'L52', stage: 'build' },
     steps: [{ id: 'add', name: 'Add', st: 'done' }, { id: 'scan', name: 'Scan', st: 'done' }, { id: 'gaps', name: 'Fill the gaps', st: 'now' }, { id: 'trial', name: 'Trial run', st: 'now' }, { id: 'live', name: 'Live', st: 'next' }] },
     { product: 'Billing', gaps: 0, live: '2026-11-19', trial: null, steps: [{ id: 'add', name: 'Add', st: 'done' }, { id: 'live', name: 'Live', st: 'done' }] }];
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.ok(html.indexOf('fl-stage') < html.indexOf('fl-new'), 'the stage (both lines) comes first; new lines sit under it (Builds 6.12.0)');
+  const html = lanesHtml();
+  assert.ok(html.indexOf('lg-left') < html.indexOf('fl-new'), 'the runs come first; new lines sit under them');
   assert.match(html, /<span class="fl-nlname">Sample &lt;Portal&gt;<\/span>/);
   assert.match(html, /<li class="fl-step now" aria-label="Fill the gaps: now">/);
   assert.match(html, /<li class="fl-step next" aria-label="Live: next">/);
@@ -229,9 +163,9 @@ test('products being onboarded are new lines on top, their five steps lit, gaps 
 test('Hide on setup hides every onboarding section at once: New lines and Getting set up', async () => {
   const { onboardHtml } = await import('../js/runs/view.js');
   S.D.onboarding = [{ product: 'Billing', gaps: 0, live: null, trial: null, steps: [{ id: 'add', name: 'Add', st: 'done' }] }];
-  assert.match(floorHtml(lanesData('all'), '', ''), /<h2>New lines<\/h2><button type="button" class="lnk plain" data-setup-hide="1"/);
+  assert.match(lanesHtml(), /<h2>New lines<\/h2><button type="button" class="lnk plain" data-setup-hide="1"/);
   S.view.hideSetup = true;
-  assert.doesNotMatch(floorHtml(lanesData('all'), '', ''), /fl-new/);
+  assert.doesNotMatch(lanesHtml(), /fl-new/);
   assert.equal(onboardHtml(), '');
 });
 
@@ -247,7 +181,6 @@ test("Tandem's step.md places a build at its station, when it fits the item's st
   it.step = { name: 'build', at: '2026-10-21T11:50:00Z' };
   S.D.reviews = { [it.folder]: { 'web-app': { status: 'revising', revision: 1, sentBack: 2 } } };
   assert.equal(stationOf(card(it.folder)), 'fix', 'a Send back builds its fix tasks in the Fix shop');
-  assert.match(floorHtml(lanesData('all'), '', ''), /class="fl-tst sb" aria-hidden="true">Your comments: 2</);
   delete S.D.reviews;
   it.step = { name: 'ui', at: '2026-10-21T11:50:00Z' };
   it.stage = 'review';
@@ -256,16 +189,8 @@ test("Tandem's step.md places a build at its station, when it fits the item's st
   assert.equal(stationOf(card(it.folder)), 'fix');
 });
 
-test('cards carry their project color once you have projects', () => {
-  let html = floorHtml(lanesData('all'), '', '');
-  assert.doesNotMatch(html, /class="fl-proj"/, 'no projects: no swatch');
-  S.D.projects = { projects: [{ id: 'inbox', name: 'Inbox', color: 'slate', builtIn: true }, { id: 'atlas', name: 'Atlas', color: 'teal' }], runs: { '41207-fix-login-timeout': 'atlas' }, colors: ['slate', 'teal'] };
-  html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /data-lane-open="41207-fix-login-timeout"[^>]*><span class="fl-ctop"><span class="fl-proj" title="Atlas"><span class="sw" data-c="teal"/);
-  assert.match(html, /data-lane-open="41300-export-retry-fails"[^>]*><span class="fl-ctop"><span class="fl-id">/, 'a run in no project has none');
-});
 
-test('List is rows grouped Needs you, Running and Also waiting, each with its station track', () => {
+test('rows are grouped Needs you, Running and Also waiting, each with its station track', () => {
   const groups = rowsData(lanesData('all'));
   assert.deepEqual(groups.map(g => g.id), ['mine', 'running']);
   const pub = groups[0].rows.find(r => r.c.folder === '41610-rate-limit-headers');
@@ -276,11 +201,10 @@ test('List is rows grouped Needs you, Running and Also waiting, each with its st
   assert.ok(stuck.track.some(t => t.st === 'stuck'), 'the station it stopped at is marked');
   const spike = groups[0].rows.find(r => r.c.folder === 'spike-cache-options');
   assert.equal(spike.track.length, 5, 'paper runs use the research line');
-  S.view.lanes = 'list';
-  let html = lanesHtml();
-  assert.match(html, /data-lane-view="list" aria-pressed="true">List</);
-  assert.match(html, /<section class="fl-rgroup" aria-label="Needs you"><h2>Needs you <span class="fl-ln">\d+<\/span><\/h2>/);
-  assert.match(html, /class="fl-rowb mine" data-lane-open="41610-rate-limit-headers" data-lane="ready"[^>]*>.*?<span class="fl-rwhere">Loading dock<\/span>/);
+  const html = lanesHtml();
+  assert.doesNotMatch(html, /data-lane-view/, 'one view, no switch (Builds 8.0.0)');
+  assert.match(html, /<section class="lg-group" aria-label="Needs you"><h2>Needs you <span class="lg-n">\d+<\/span><\/h2>/);
+  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready"[^>]*>.*?Loading dock/);
 });
 
 test('Onboard a product lists your products with repos that are not onboarding yet; a pick starts it', () => {
@@ -302,16 +226,13 @@ test('regression tests on the floor (Builds 6.8.0): cards show failing, flaky or
   const it = S.D.items.find(i => i.folder === '41207-fix-login-timeout');
   assert.equal(testsBadge(it), null, 'no badge before the suite runs');
   it.tests = { verdict: 'fail', passed: 40, failed: 2, flaky: 0, newTests: 1, acceptance: ['AC-1'], at: '2026-10-21T11:50:00Z' };
-  assert.match(floorHtml(lanesData('all'), '', ''), /<span class="fl-title">[^<]*<\/span><span class="fl-tst bad" aria-hidden="true">2 tests failing<\/span>/);
-  assert.match(floorHtml(lanesData('all'), '', ''), /aria-label="[^"]*\. 2 tests failing/);
+  assert.deepEqual(testsBadge(it), { cls: 'bad', text: '2 tests failing' });
   it.tests = { ...it.tests, verdict: 'pass', failed: 0, flaky: 1 };
   assert.deepEqual(testsBadge(it), { cls: 'warn', text: '1 flaky' });
   it.tests = { ...it.tests, flaky: 0, newTests: 3 };
   assert.deepEqual(testsBadge(it), { cls: 'ok', text: '+3 tests' });
   it.tests = { ...it.tests, verdict: 'skipped' };
   assert.equal(testsBadge(it), null, 'a skipped suite says nothing on the card');
-  it.coverage = 'Sample Portal';
-  assert.match(floorHtml(lanesData('all'), '', ''), /<span class="fl-type">Tests<\/span>/);
 });
 
 test('Add regression tests lists your products with repos; a pick runs tests.cover with the optional area', () => {
@@ -347,8 +268,8 @@ test('after Publish (connector 1.28.0): In transit with what its PR waits on, Pu
   assert.match(publishHtml(it), /Tandem is fixing the failing CI\./);
   rec.watch.fix = { state: 'ready', text: 'bbb222 the test read the old constant' };
   assert.deepEqual(transitBadge(it), { cls: 'warn', text: 'Fix ready to push' });
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /class="fl-card k-build mine m-gate"[^>]*data-lane-open="41610-rate-limit-headers"[\s\S]*?Fix ready to push[\s\S]*?<span class="fl-act">Push fix<\/span>/);
+  const html = lanesHtml();
+  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers"[\s\S]*?<span class="lg-ract">Push fix<\/span>/);
   assert.match(publishHtml(it), /data-push-fix="41610-rate-limit-headers" data-repo="gateway" data-out>Push fix <span class="out-mark" data-out="git"/);
   assert.equal(agentQueue({ items: S.D.items, publish: S.D.publish })[0].note, 'Push fix: Tandem fixed the failing CI', 'first: urgent');
   rec.watch = watch({ ci: 'passed', review: 'changes', comments: 2 });
@@ -358,36 +279,15 @@ test('after Publish (connector 1.28.0): In transit with what its PR waits on, Pu
   rec.watch = watch({ merged: true });
   S.D.publish[F].published.merged = '2026-10-21T11:59:00Z';
   S.D.adoLinks = { [F]: { linked: true, ado: '41610', was: null } };
-  const fd = floorHtml(lanesData('all'), '', '');
+  const fd = lanesHtml();
   assert.doesNotMatch(fd, /data-lane-open="41610-rate-limit-headers"/);
-  assert.match(fd, /data-lane-delivered="1" aria-expanded="false">Delivered today: 1</);
+  assert.match(fd, /aria-label="Delivered today"><h2>Delivered today <span class="lg-n">1<\/span>[\s\S]*?data-open-run="41610-rate-limit-headers"/);
   assert.match(publishHtml(it), /Merged<\/span>[\s\S]*data-ado-resolve="41610-rate-limit-headers" data-ado="41610" data-out>Resolve in ADO/);
   delete S.D.publish;
   delete S.D.adoLinks;
 });
 
-test('motion (Builds 6.12.0): working cards bob on a moving belt, your turn waits at a gate, stopped is pulled off', () => {
-  const fd = floorData(lanesData('all'));
-  const at = id => fd.code.concat(fd.paper).flatMap(s => s.cards).concat(fd.stuck).find(c => c.folder === id);
-  assert.equal(motionOf(at('41207-fix-login-timeout')), 'run');
-  assert.equal(motionOf(at('41610-rate-limit-headers')), 'gate');
-  assert.equal(motionOf(at('41455-audit-log-filter')), 'idle');
-  assert.equal(motionOf(at('41502-csv-export')), 'stuck', 'stuck wins over your turn');
-  assert.equal(motionOf(null), 'idle');
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /<section class="fl-line fl-code"[^]*?<div class="fl-belt moving"/, 'the code line runs while a build works');
-  assert.match(html, /<section class="fl-line fl-paper"[^]*?<div class="fl-belt" aria-hidden/, 'the research line stands still with nothing working');
-  assert.match(html, /data-lane-open="41207-fix-login-timeout"[^>]*>[^]*?<span class="fl-prog" aria-hidden="true"><\/span><\/button>/);
-  assert.match(html, /class="fl-card k-build mine m-gate" data-lane-open="41610-rate-limit-headers"/);
-  assert.doesNotMatch(html, /fl-gatebar|fl-arm/, 'no striped gate bars (6.13.0)');
-  assert.match(html, /<div class="fl-plate you gated"><span class="fl-name">/);
-});
 
-test('needs you (Builds 6.15.0): each line says how many cards wait on you', () => {
-  const html = floorHtml(lanesData('all'), '', '');
-  assert.match(html, /<section class="fl-line fl-code"[^]*?<span class="fl-need"><span class="fl-ndot" aria-hidden="true"><\/span>\d+ needs? you<\/span>[^]*?<section class="fl-line fl-paper"/);
-  assert.match(html, /<section class="fl-line fl-paper"[^]*?<span class="fl-need">/);
-});
 
 test("Builds 6.17.0: the open card shows its docs (Notes' links, Builds' own, the product note); Link a doc opens a search", async () => {
   const { readNotes, linksOf, withLink, blank } = await import('../js/runs/docs.js');
@@ -431,21 +331,8 @@ test('flowSummary: the floor for the shell\'s agents dock, every card with its l
   for (const c of fd.stuck) assert.ok(f.items.some(it => it.title === c.title && it.state === 'stuck' && it.at === -1), c.title);
   const gate = fd.code.concat(fd.paper).flatMap(s => s.cards).find(c => c.mine);
   if (gate) assert.equal(f.items.find(it => it.title === gate.title).state, 'gate');
-  assert.equal(floorEmpty(fd), false);
 });
 
-test('an empty floor is calm: one row of station names per line, not thirteen stations of 0 (Builds 6.21.0)', () => {
-  S.D.items = [];
-  S.L.sessions = {};
-  const data = lanesData('all');
-  const fd = floorData(data);
-  assert.ok(floorEmpty(fd), JSON.stringify({ other: fd.other.map(c => c.kind), epics: (fd.epics || []).length, onb: (fd.onboarding || []).length }));
-  const html = floorHtml(data, '', '');
-  assert.match(html, /The floor is quiet\./);
-  assert.doesNotMatch(html, /fl-stage/);
-  assert.match(html, /<span class="fl-calm-name">Code line<\/span>/);
-  assert.equal(flowSummary(fd).items.length, 0);
-});
 
 test('Builds 6.22.0: only runs still starting stand at the Plan desk; a finished Teach or backlog run leaves, a failed one is pulled off', async () => {
   const { stillStarting } = await import('../js/runs/pages.js');
@@ -467,17 +354,6 @@ test('Builds 6.22.0: only runs still starting stand at the Plan desk; a finished
   assert.ok(floorData(lanesData('all')).stuck.some(c => c.session === 'ses_b'));
 });
 
-test('Builds 6.22.0: the open card previews its document right on the floor', async () => {
-  const { previewFile, inboxData } = await import('../js/runs/pages.js');
-  load();
-  const gate = inboxData().gates.find(it => previewFile(it));
-  assert.ok(gate, 'the fixture has a run at a gate with its file');
-  const name = previewFile(gate);
-  S.files[gate.folder + '/' + name] = { text: '# The plan\n\nShip the **fix** first.', at: gate.modifiedMs };
-  S.ui.laneSel = gate.folder;
-  const html = lanesHtml();
-  assert.match(html, /class="fl-pop[\s\S]*<strong>fix<\/strong>/, 'the gate file reads in the popup, not behind Read');
-});
 
 test('Builds 6.23.0: whereMap says where each run is, for the task it came from', () => {
   load();

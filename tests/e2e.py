@@ -332,12 +332,11 @@ def browser_mode_checks(ctx, pg, frame, watch):
         slf.click('.fcard[data-flow=request]'); pg.wait_for_timeout(300)
         slf.fill('[data-draft="start:title"]', 'Export orders to CSV'); slf.fill('[data-draft="start:desc"]', 'Finance asked for it')
         slf.click('[data-start-go]'); pg.wait_for_timeout(1000)
-        # Builds 7.0.0: on the Ledger (the default view) a request is a run on the left, waiting on you; List has a row per card.
-        check('on the Ledger (the default view), a request is a run waiting on you', seen(slf, '.lg-left .lg-run.mine[data-lane-open^="board:"]', 5000))
-        slf.click('[data-lane-view=list]'); pg.wait_for_timeout(300)
-        check('a request is a card in Clarify, waiting on you', seen(slf, '.fl-rowb.mine[data-lane=clarify][data-lane-open^="board:"]', 5000)
-              and 'Export orders to CSV' in slf.inner_text('.fl-rowb[data-lane=clarify][data-lane-open^="board:"]'))
-        slf.click('.fl-rowb[data-lane=clarify][data-lane-open^="board:"]'); pg.wait_for_timeout(700)
+        # On the Ledger (the only view since Builds 8.0.0) a request is a run on the left, waiting on you.
+        check('on the Ledger, a request is a run waiting on you', seen(slf, '.lg-left .lg-run.mine[data-lane-open^="board:"]', 5000))
+        check('a request is a card in Clarify, waiting on you', seen(slf, '.lg-run.mine[data-lane=clarify][data-lane-open^="board:"]', 5000)
+              and 'Export orders to CSV' in slf.inner_text('.lg-run[data-lane=clarify][data-lane-open^="board:"]'))
+        slf.click('.lg-run[data-lane=clarify][data-lane-open^="board:"]'); pg.wait_for_timeout(700)
         check('it opens the board\'s own panel as a drawer over Lanes; without Tandem it offers Write it myself', not slf.locator('#board-root').evaluate('el => el.hidden')
               and not slf.locator('#main').is_visible() and 'Export orders to CSV' in slf.input_value('#ptitle') and slf.locator('.panel .next [data-act=write-myself]').count() == 1)
         shown = slf.eval_on_selector_all('.panel .next .acts button', 'bs => bs.map(b => b.dataset.act)')
@@ -354,22 +353,22 @@ def browser_mode_checks(ctx, pg, frame, watch):
         check('a new card can only skip ahead (to Who builds it? or Define), from More', skip_opts == ['decide', 'defining'] and slf.locator('#backTo optgroup[label="Move back"]').count() == 0)
         slf.select_option('#backTo', 'decide'); slf.click('.panel [data-act=back]'); slf.wait_for_selector('dialog form[data-form=confirm]')
         slf.click('dialog button[type=submit]'); pg.wait_for_timeout(700)
-        check('Skip ahead moves it to Who builds it?: its card is in Plan, the drawer still open', slf.locator('.fl-rowb.mine[data-lane=plan][data-lane-open^="board:"]').count() == 1
+        check('Skip ahead moves it to Who builds it?: its card is in Plan, the drawer still open', slf.locator('.lg-run.mine[data-lane=plan][data-lane-open^="board:"]').count() == 1
               and slf.locator('.panel .next [data-act=delegate]').count() == 1)
         slf.click('.panel details.more > summary'); pg.wait_for_timeout(200)
         slf.click('.panel .more [data-act=done]'); pg.wait_for_timeout(600)
-        check('Done takes it off the lanes', slf.locator('.fl-rowb[data-lane-open^="board:"]').count() == 0)
+        check('Done takes it off the lanes', slf.locator('.lg-run[data-lane-open^="board:"]').count() == 0)
         slf.click('.panel details.more > summary'); pg.wait_for_timeout(200)
         slf.select_option('#backTo', 'new'); slf.click('.panel [data-act=back]'); slf.wait_for_selector('dialog form[data-form=confirm]')
         slf.click('dialog button[type=submit]'); pg.wait_for_timeout(600)
         moved = slf.evaluate("""async () => { const {connect} = await import('/shared/workshop-sdk.js'); const ws = await connect({app: 'builds'}); const e = await ws.data.get('items'); const it = e.items[0]; return [it.stage, it.reopened, it.history.map(h => h.stage)]; }""")
-        check('Move back takes a done card back to new and holds it there: in Clarify again', moved == ['new', 'new', ['new', 'decide', 'done', 'new']] and slf.locator('.fl-rowb[data-lane=clarify][data-lane-open^="board:"]').count() == 1)
+        check('Move back takes a done card back to new and holds it there: in Clarify again', moved == ['new', 'new', ['new', 'decide', 'done', 'new']] and slf.locator('.lg-run[data-lane=clarify][data-lane-open^="board:"]').count() == 1)
         details = slf.locator('.panel details.fold[data-fold=details]')
         check('Details starts closed', details.count() == 1 and details.get_attribute('open') is None)
         slf.click('.panel details.fold[data-fold=details] > summary'); pg.wait_for_timeout(200)
         check('opening Details is remembered in this browser', slf.evaluate("localStorage.getItem('builds.fold.details')") == '1')
         slf.click('#board-root .panel [data-act=close]'); pg.wait_for_timeout(500)
-        check('the drawer\'s Close closes it', slf.locator('#board-root').evaluate('el => el.hidden') and slf.locator('.fl-rowb.on').count() == 0)
+        check('the drawer\'s Close closes it', slf.locator('#board-root').evaluate('el => el.hidden') and slf.locator('.lg-run.on').count() == 0)
         slf.click('#app .tabs [data-tab=health]'); pg.wait_for_timeout(1500)
         hrows = slf.eval_on_selector_all('.htable tbody th', 'ts => ts.map(t => t.textContent)')
         check('Health lists the four lanes, with Sprints inside it', hrows == ['Shape', 'Decide', 'Build', 'Done'] and slf.locator('#sprints #sprintsBox').count() == 1)
@@ -1334,40 +1333,21 @@ def agents_checks(b, watch):
               and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
         check('the shell keeps the address, and the name and theme are the shell\'s', pg.url.endswith('#/builds') and af.locator('#app .brand').count() == 0 and af.locator('[data-theme-menu]').count() == 0)
 
-        # Builds 7.0.0: the Ledger is the default; its strip shows each station's count, and nothing open asks you to pick a run.
+        # The Ledger (the only view since Builds 8.0.0): its strip shows each station's count, and nothing open asks you to pick a run.
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
-        check('the Ledger is the default: Ledger is pressed, the strip lists the code line\'s stations, and a pick prompt shows', af.get_attribute('[data-lane-view=ledger]', 'aria-pressed') == 'true'
+        check('the Ledger has no view switch, the strip lists the code line\'s stations, and a pick prompt shows', af.locator('[data-lane-view]').count() == 0
               and af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')[:7] == ['Plan desk', 'Build bay', 'Test bench', 'UI check', 'Review', 'Fix shop', 'Loading dock']
               and af.locator('.lg-main .lg-pick').count() == 1)
-        # Builds 6.4.0: Floor, a code line and a research line of stations, stuck runs in a bin.
-        af.click('[data-lane-view=floor]'); pg.wait_for_timeout(300)
-        check('Floor is pressed, the code line has its eight stations in order', af.get_attribute('[data-lane-view=floor]', 'aria-pressed') == 'true'
-              and af.eval_on_selector_all('.fl-code .fl-name', 'els => els.map(e => e.innerText)') == ['Plan desk', 'Build bay', 'Test bench', 'UI check', 'Review', 'Fix shop', 'Loading dock', 'In transit'])
-        check('a run at Ship is at the Loading dock, a root cause at the Plan desk, a stopped run pulled off the line', af.locator('.fl-code .st-dock [data-lane-open="41610-rate-limit-headers"]').count() == 1
-              and af.locator('.fl-code .st-plan [data-lane-open="41300-export-retry-fails"]').count() == 1 and af.locator('.fl-stuck [data-lane-open="41502-csv-export"]').count() == 1)
-        check('a spike at its findings is in the research line\'s Out tray', af.locator('.fl-paper .st-out [data-lane-open="spike-cache-options"]').count() == 1)
-        af.click('.fl-code .st-plan [data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
-        check('a card on the floor opens the same panel as the lanes', af.locator('.fl-body .ln-panel .icard.gate').count() == 1)
-        if os.environ.get('LOOM_SHOTS'):
-            pg.screenshot(path='/tmp/builds-pop.png')
-            pg.evaluate("localStorage.setItem('workshop.theme','dark')"); pg.emulate_media(color_scheme='dark'); pg.wait_for_timeout(600); pg.screenshot(path='/tmp/builds-pop-dark.png')
-            af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/builds-floor-dark.png')
-            af.click('.fl-code .st-plan [data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
-            pg.evaluate("localStorage.setItem('workshop.theme','light')"); pg.emulate_media(color_scheme='light'); pg.wait_for_timeout(300)
-            af.click('.ln-panel [data-lane-close]'); af.click('.ln-drop .ln-more summary'); pg.wait_for_timeout(200); pg.screenshot(path='/tmp/builds-menu.png')
-            af.click('.ln-drop .ln-more summary'); af.click('.fl-code .st-plan [data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
-        af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
-        af.click('[data-lane-view=list]'); pg.wait_for_timeout(300)
-        check('List shows rows (no lanes since 6.7.0), and the choice is kept in this browser', af.locator('.fl-list').count() == 1 and af.locator('.ln-lanes').count() == 0
-              and 'list' in (af.evaluate("localStorage.getItem('builds.runs.view')") or ''))
+        check('a run at Ship is at the Loading dock, a root cause at the Plan desk, a stopped run pulled off the line', 'Loading dock' in af.inner_text('.lg-run[data-lane-open="41610-rate-limit-headers"]')
+              and 'Plan desk' in af.inner_text('.lg-run[data-lane-open="41300-export-retry-fails"]') and 'Pulled off the line' in af.inner_text('.lg-run[data-lane-open="41502-csv-export"]'))
 
-        # The List (Builds 6.7.0; the four lanes before): the drop box, a row per run with its lane, and the run's own card in the panel.
+        # The Ledger's runs: the drop box, a row per run with its lane, and the run's own card in the panel.
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(400)
-        check('List has the drop box and its groups in order', af.locator('#ln-drop').count() == 1
-              and af.eval_on_selector_all('.fl-rgroup h2', 'els => els.map(e => e.firstChild.textContent.trim())')[:2] == ['Needs you', 'Running'])
-        check('a run at Ship is a card in Ready, a root cause to approve in Plan', seen(af, '.fl-rowb[data-lane=ready][data-lane-open="41610-rate-limit-headers"]', 5000)
-              and af.locator('.fl-rowb[data-lane=plan][data-lane-open="41300-export-retry-fails"]').count() == 1)
-        af.click('.fl-rowb[data-lane=plan][data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
+        check('the Ledger has the drop box and its groups in order', af.locator('#ln-drop').count() == 1
+              and af.eval_on_selector_all('.lg-group h2', 'els => els.map(e => e.firstChild.textContent.trim())')[:2] == ['Needs you', 'Running'])
+        check('a run at Ship is a card in Ready, a root cause to approve in Plan', seen(af, '.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]', 5000)
+              and af.locator('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]').count() == 1)
+        af.click('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
         check('a card opens its run in the panel, with the same gate card as the Inbox and an X to close it', af.locator('.ln-panel .icard.gate').count() == 1
               and af.locator('.ln-panel [data-lane-close][aria-label="Close panel"]').count() == 1)
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
@@ -1384,11 +1364,11 @@ def agents_checks(b, watch):
 
         # Builds 6.0.0: every run is a card in the lanes, and a card's panel holds its run (its step and buttons).
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(600)
-        keys = af.eval_on_selector_all('.fl-rowb[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)')
+        keys = af.eval_on_selector_all('.lg-run[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)')
         folders = sorted(k for k in keys if not k.startswith(('board:', 'session:', 'reviews')))
         check('every open .work folder is one card in the lanes (a finished one is under Done today)', folders == sorted(['41207-fix-login-timeout', '41300-export-retry-fails', '41455-audit-log-filter', '41502-csv-export', '41610-rate-limit-headers', '41720-show-item-count', 'spike-cache-options']))
         if folders != sorted(['41207-fix-login-timeout', '41300-export-retry-fails', '41455-audit-log-filter', '41502-csv-export', '41610-rate-limit-headers', '41720-show-item-count', 'spike-cache-options']): print('    lanes have:', folders)
-        af.click('.fl-rowb[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(800)
+        af.click('.lg-run[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(800)
         check('the card\'s panel holds its run: the step to read and its buttons', seen(af, '.ln-panel .builds-run .icard.gate') and af.locator('.ln-panel [data-act=approve-start]').count() == 1)
         # Builds 6.22.0: the panel previews the file you are approving right away; Hide folds it.
         check('the panel shows the file you are approving (file.read)', seen(af, '.ln-panel .finline .doc') and 'Root cause' in af.inner_text('.ln-panel .finline'))
@@ -1398,10 +1378,10 @@ def agents_checks(b, watch):
         check('the run\'s buttons work inside the panel (Send back opens its note box there)', af.locator('.ln-panel [data-sb-toggle][aria-expanded=true]').count() == 1
               and af.locator('.ln-panel textarea').count() == 1)
         af.click('.ln-panel [data-sb-toggle]'); pg.wait_for_timeout(300)
-        check('a run at Ship is a card in Ready that says Publish (Builds 6.2.0)', af.locator('.fl-rowb.mine[data-lane=ready][data-lane-open="41610-rate-limit-headers"] .fl-act').inner_text() == 'Publish')
-        af.click('.fl-rowb[data-lane=ready][data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(500)
+        check('a run at Ship is a card in Ready that says Publish (Builds 6.2.0)', af.locator('.lg-run.mine[data-lane=ready][data-lane-open="41610-rate-limit-headers"] .lg-ract').inner_text() == 'Publish')
+        af.click('.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(500)
         check('its panel has the Publish gate and Publish all ready shows atop Needs you (6.7.0)', af.locator('.ln-panel [data-publish="41610-rate-limit-headers"]').count() == 1
-              and af.locator('.fl-rgroup[aria-label="Needs you"] h2 [data-publish-all]').count() == 1)
+              and af.locator('.lg-group[aria-label="Needs you"] [data-publish-all]').count() == 1)
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(300)
         if os.environ.get('LOOM_SHOTS'): pg.screenshot(path='/tmp/builds-lanes.png')
 
@@ -1418,7 +1398,7 @@ def agents_checks(b, watch):
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
 
         # The run page: the flow track, the main button, and a write action sent with confirm from the click.
-        if af.locator('.ln-panel').count() == 0: af.click('.fl-rowb[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(400)
+        if af.locator('.ln-panel').count() == 0: af.click('.lg-run[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(400)
         af.click('.ln-panel .ln-foot [data-open-run="41300-export-retry-fails"]')
         run = af.locator('.run-page')
         seen(af, '.run-page#item-41300')
@@ -1447,9 +1427,9 @@ def agents_checks(b, watch):
         # Prompts: a card in Clarify waiting on you, counted on the rail badge, answered in its panel (Builds 6.0.0).
         before = int(pg.inner_text('#apptabs [data-tab-app=builds] .badge') or 0)
         ask({'ask': {'id': 'per_e2e', 'session': None, 'title': 'npm test'}}); pg.wait_for_timeout(1500)
-        check('a prompt from opencode is a card in Clarify, waiting on you', seen(af, '.fl-rowb.mine[data-lane=clarify][data-lane-open="session:ses_tui0"]', 5000))
+        check('a prompt from opencode is a card in Clarify, waiting on you', seen(af, '.lg-run.mine[data-lane=clarify][data-lane-open="session:ses_tui0"]', 5000))
         check('the Agents tab\'s badge counts it (Builds 6.23.0: a tab of Tasks)', pg.inner_text('#apptabs [data-tab-app=builds] .badge') == str(before + 1))
-        af.click('.fl-rowb[data-lane=clarify][data-lane-open="session:ses_tui0"]'); pg.wait_for_timeout(500)
+        af.click('.lg-run[data-lane=clarify][data-lane-open="session:ses_tui0"]'); pg.wait_for_timeout(500)
         check('its panel shows the prompt with its answers', 'npm test' in af.inner_text('.ln-panel .ln-asks'))
         af.click('.ln-panel [data-perm=per_e2e][data-answer=once]'); pg.wait_for_timeout(1200)
         r = ask({'requests': True})
@@ -1468,32 +1448,7 @@ def agents_checks(b, watch):
         cf.click('.chat-top [data-chat-side]'); pg.wait_for_timeout(200)
         check('and opens again', cf.locator('.chat-side').is_visible() and cf.evaluate("localStorage.getItem('builds.runs.chatSide')") == 'open')
 
-        # Chat 4.0.0: the workbench beside the chat. Files lists and edits the workspace through the connector (saves only
-        # over the version it opened); the fake opencode has no terminals, so the Terminal says so; a picture pasted into
-        # the composer goes with the message; a side chat copies the chat (opencode's fork) and leaves the chat alone.
-        cf.click('.chat-top [data-bench=files]'); pg.wait_for_timeout(800)
-        check('Files opens beside the chat with the workspace\'s folders', cf.locator('.bench:not([hidden]) .files').is_visible() and seen(cf, '.ft-row[data-ft-dir]')
-              and cf.get_attribute('.chat-top [data-bench=files]', 'aria-pressed') == 'true')
-        cf.click('[data-files-new]'); cf.fill('[data-files-find]', 'notes/e2e-chat.md'); cf.press('[data-files-find]', 'Enter')
-        check('+ makes a new file and opens it in the editor', seen(cf, '.files-mon .monaco-editor', ms=30000) and 'e2e-chat.md' in cf.inner_text('.files-tabs'))
-        cf.click('.files-mon .view-lines'); pg.keyboard.type('Written in Chat'); pg.wait_for_timeout(200)
-        check('an unsaved file has a dot on its tab', cf.locator('.ftab.dirty').count() == 1)
-        pg.keyboard.press('Control+s'); pg.wait_for_timeout(1000)
-        with open(os.path.join(info['workspace'], 'notes', 'e2e-chat.md')) as fh: on_disk = fh.read()
-        check('Ctrl+S saves it in the workspace', on_disk == 'Written in Chat' and cf.locator('.ftab.dirty').count() == 0)
-        pg.keyboard.type('!'); pg.wait_for_timeout(100)
-        with open(os.path.join(info['workspace'], 'notes', 'e2e-chat.md'), 'w') as fh: fh.write('An agent wrote this')
-        future = time.time() + 5; os.utime(os.path.join(info['workspace'], 'notes', 'e2e-chat.md'), (future, future))
-        pg.keyboard.press('Control+s'); pg.wait_for_timeout(1000)
-        with open(os.path.join(info['workspace'], 'notes', 'e2e-chat.md')) as fh: on_disk = fh.read()
-        check('a save over a change made since asks instead of writing', on_disk == 'An agent wrote this' and 'changed on disk' in cf.inner_text('.files-note'))
-        cf.click('.files-note [data-fn=theirs]'); pg.wait_for_timeout(800)
-        check('Use the file on disk takes theirs', 'An agent wrote this' in cf.inner_text('.files-mon .view-lines').replace('\u00a0', ' ') and cf.locator('.ftab.dirty').count() == 0)
-        cf.click('.bench [data-bench-tab=terminal]'); pg.wait_for_timeout(2500)
-        check('the Terminal says when opencode has no terminals', 'no terminals' in cf.inner_text('.term-note'))
-        cf.click('.chat-top [data-bench=side]', force=True); pg.wait_for_timeout(300)
-        check('a side chat needs a chat first', cf.locator('.bench-tab.on[data-bench-tab=terminal]').count() == 1 and cf.get_attribute('.chat-top [data-bench=side]', 'aria-disabled') == 'true')
-        # A picture and a side chat in a chat: the session opencode's terminal started (from All sessions).
+        # A picture in a chat: the session opencode's terminal started (from All sessions).
         pg.evaluate("location.hash = '#/chat/ses_tui0'"); pg.wait_for_timeout(1500)
         cf = next(f for f in pg.frames if '/apps/chat/' in f.url)
         seen(cf, '.chat-pane textarea')
@@ -1506,17 +1461,8 @@ def agents_checks(b, watch):
         r = ask({'requests': True})
         sent = [x['body'] for x in r['bodies'] if x['route'].endswith('/prompt_async') and any(pt.get('type') == 'file' for pt in x['body'].get('parts', []))]
         check('it goes to opencode with the message, as a picture', bool(sent) and sent[-1]['parts'][1]['mime'] == 'image/png' and sent[-1]['parts'][1]['url'].startswith('data:image/png;base64,'))
-        cf.click('.chat-top [data-bench=side]'); pg.wait_for_timeout(300)
-        cf.fill('[data-side-in]', 'what does gateway do?'); cf.click('[data-side-send]'); pg.wait_for_timeout(1500)
-        r = ask({'requests': True})
-        forks = [x for x in r['requests'] if x.endswith('/fork')]
-        side_prompt = [x['route'] for x in r['bodies'] if x['route'].endswith('/prompt_async') and x['body']['parts'][0].get('text') == 'what does gateway do?']
-        check('a side chat copies the chat and asks in the copy', len(forks) == 1 and len(side_prompt) == 1 and forks[0].split('/')[2] != side_prompt[0].split('/')[2]
-              and 'Nothing here goes into the chat' in cf.inner_text('.side-about'))
-        check('the side chat stays out of the list', not any(t.startswith('Side chat') for t in cf.eval_on_selector_all('.chat-side .chat-t', 'els => els.map(e => e.innerText)')))
-
-        # Chat 4.1.0: the context meter, a suggested next prompt, Changes with a line comment sent back as one
-        # message, a second chat beside, archive, and search in messages.
+        # Chat 4.1.0: the context meter, a suggested next prompt, archive, and search in messages. Changes, Review code and
+        # the second chat left in Chat 5.0.0.
         gw_file = os.path.join(info['workspace'], 'gateway', 'headers.txt')
         with open(gw_file) as fh: gw_was = fh.read()
         with open(gw_file, 'w') as fh: fh.write(gw_was + 'limit = 100\n')
@@ -1535,41 +1481,8 @@ def agents_checks(b, watch):
         cf.click('.chat-pane textarea'); pg.keyboard.press('ArrowRight')
         check('Right arrow in the empty box takes it', cf.input_value('.chat-pane textarea') == 'Run the header tests')
         cf.fill('.chat-pane textarea', '')
-        cf.click('.chat-top [data-bench=changes]'); pg.wait_for_timeout(1200)
-        check('Changes lists the file the chat edited, diffed against the last commit', seen(cf, '.ch-file') and 'gateway/headers.txt' in cf.inner_text('.ch-file') and '+1' in cf.inner_text('.ch-file')
-              and seen(cf, '.ch-add .ch-tx') and 'limit = 100' in cf.inner_text('.ch-add .ch-tx'))
-        cf.click('.ch-add .ch-c', force=True); cf.fill('[data-ch-text]', 'Read the limit from options'); cf.click('[data-ch-add]'); pg.wait_for_timeout(200)
-        check('a line comment waits under its line, counted on the Changes button', 'Read the limit from options' in cf.inner_text('.ch-note') and '1 comment' in cf.get_attribute('.chat-top [data-bench=changes]', 'title'))
-        cf.click('[data-ch-send]'); pg.wait_for_timeout(1500)
-        r = ask({'requests': True})
-        back = [x['body']['parts'][0]['text'] for x in r['bodies'] if x['route'] == 'POST /session/ses_tui0/prompt_async' and x['body']['parts'][0].get('text', '').startswith('Please address')]
-        check('Send to chat sends every comment to the chat as one message', len(back) == 1 and '`gateway/headers.txt:2`' in back[0] and '> limit = 100' in back[0] and 'Read the limit from options' in back[0])
-        # Chat 4.2.0: Review code lists a read-only agent's findings at their lines; Fix this sends one back.
-        ask({'idle': 'ses_tui0'}); pg.wait_for_timeout(1200)
-        ask({'reply': 'SHOULD FIX | gateway/headers.txt:2 | Read the limit from settings, not a constant.\nSUMMARY | One thing to change.'})
-        cf.click('[data-rv-start]'); pg.wait_for_timeout(4500)
-        check('Review code shows its findings above the files and at their line', seen(cf, '.rv') and '1 should fix' in cf.inner_text('.rv-head') and 'One thing to change.' in cf.inner_text('.rv')
-              and seen(cf, '.ch-finding') and 'Read the limit from settings' in cf.inner_text('.ch-finding'))
-        r = ask({'requests': True})
-        scratch = [x for x in r['bodies'] if x['route'].endswith('/message') and x['route'].startswith('POST /session/') and 'Review the uncommitted changes' in x['body']['parts'][0].get('text', '')]
-        check('the review runs in a scratch session, not the chat, with the diff', len(scratch) == 1 and 'ses_tui0' not in scratch[0]['route'] and '+limit = 100' in scratch[0]['body']['parts'][0]['text'])
-        cf.click('.rv [data-rv-fix]'); pg.wait_for_timeout(1500)
-        r = ask({'requests': True})
-        fix = [x['body']['parts'][0]['text'] for x in r['bodies'] if x['route'] == 'POST /session/ses_tui0/prompt_async' and x['body']['parts'][0].get('text', '').startswith('Please fix')]
-        check('Fix this sends the finding to the chat as one message', len(fix) == 1 and 'Should fix: `gateway/headers.txt:2`' in fix[0])
-        check('a sent finding leaves the list', cf.locator('.rv .rv-f').count() == 0 and '1 sent' in cf.inner_text('.rv-head'))
-        ask({'reply': 'NONE'})
         with open(gw_file, 'w') as fh: fh.write(gw_was)
         ask({'idle': 'ses_tui0'}); pg.wait_for_timeout(500)
-        # All lists the workspace's other sessions too, so there is a chat to put beside this one.
-        all_was = cf.locator('[data-chat-all="0"]').count() == 1
-        if not all_was: cf.click('[data-chat-all="1"]'); pg.wait_for_timeout(1500)
-        cf.click('.chat-top [data-bench=split]'); pg.wait_for_timeout(300)
-        others = cf.eval_on_selector_all('[data-split-pick] option', 'els => els.map(e => e.value).filter(Boolean)')
-        check('Second chat offers the other chats, not the one in view', len(others) >= 1 and 'ses_tui0' not in others)
-        cf.select_option('[data-split-pick]', others[0]); pg.wait_for_timeout(1000)
-        check('it shows that chat beside this one, with its own box', cf.locator('.split .turn').count() >= 1 and cf.locator('[data-split-in]').count() == 1 and cf.locator('.chat-pane textarea').count() == 1)
-        if not all_was: cf.click('[data-chat-all="0"]'); pg.wait_for_timeout(1200)
         cf.eval_on_selector('.chat-side [data-chat-archive="ses_tui0"]', 'b => b.click()'); pg.wait_for_timeout(800)
         check('Archive takes a chat out of the list and counts it', cf.locator('.chat-side [data-chat-open="ses_tui0"]').count() == 0 and 'Archived (1)' in cf.inner_text('.chat-side-foot'))
         cf.fill('[data-chat-search]', 'zebra-striped'); pg.wait_for_timeout(1500)
@@ -1579,15 +1492,13 @@ def agents_checks(b, watch):
         cf.eval_on_selector('.chat-side [data-chat-unarchive="ses_tui0"]', 'b => b.click()'); pg.wait_for_timeout(800)
         cf.click('[data-chat-archived="0"]'); pg.wait_for_timeout(500)
         check('Unarchive brings it back', cf.locator('.chat-side [data-chat-open="ses_tui0"]').count() == 1)
-        cf.click('.bench [data-bench-close]'); pg.wait_for_timeout(200)
-        check('the workbench closes, and remembers it', cf.locator('.bench').is_hidden() and cf.evaluate("JSON.parse(localStorage.getItem('chat.bench')).open") is False)
         pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(300); pg.click('#apptabs [data-tab-app=builds]'); pg.wait_for_timeout(800)
 
         # Ship: the run's page has the PR box, with copy buttons, then Review instead of Push. The code review
         # (review.html) reads the diff from git through the connector. Approve and publish, after the shared git
         # confirm, records the verdict and publishes (connector 1.28.0): the pr.md branch is pushed.
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
-        if af.locator('.ln-panel [data-open-run="41610-rate-limit-headers"]').count() == 0: af.click('.fl-rowb[data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(400)
+        if af.locator('.ln-panel [data-open-run="41610-rate-limit-headers"]').count() == 0: af.click('.lg-run[data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(400)
         af.click('.ln-panel .ln-foot [data-open-run="41610-rate-limit-headers"]'); pg.wait_for_timeout(300)
         ship = af.locator('.run-page#item-41610')
         branch = 'dev/bug/41610-rate-limit-headers'
@@ -1621,8 +1532,8 @@ def agents_checks(b, watch):
         # Remove: the dialog, typing the name, and the folder gone (from the spike's page: at its findings fork, the
         # spike waits in the Inbox since flow cards v1).
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
-        if af.locator('.fl-rowb.on[data-lane-open="spike-cache-options"]').count() == 0: af.click('.fl-rowb[data-lane-open="spike-cache-options"]'); pg.wait_for_timeout(500)
-        check('a spike at its findings is a card in Ready with its path cards in its panel', af.locator('.fl-rowb[data-lane=ready][data-lane-open="spike-cache-options"]').count() == 1
+        if af.locator('.lg-run.on[data-lane-open="spike-cache-options"]').count() == 0: af.click('.lg-run[data-lane-open="spike-cache-options"]'); pg.wait_for_timeout(500)
+        check('a spike at its findings is a card in Ready with its path cards in its panel', af.locator('.lg-run[data-lane=ready][data-lane-open="spike-cache-options"]').count() == 1
               and seen(af, '.ln-panel .forks [data-spike-close]'))
         af.click('.ln-panel .ln-foot [data-open-run="spike-cache-options"]'); pg.wait_for_timeout(300)
         af.locator('.run-page#item-spike-cache-options .item-head [data-remove]').click(); pg.wait_for_timeout(300)
@@ -1677,12 +1588,12 @@ def agents_checks(b, watch):
         sp.fill('[data-draft="proj:name"]', 'Orders API'); sp.click('[data-proj-save]'); sp.wait_for_timeout(800)
         sp.click('#app .tabs [data-tab=lanes]'); sp.wait_for_timeout(300)
         check('New project saves through the connector and Lanes shows only its runs (none yet)', seen(sp, '.fchip.on[data-filter-project]') and 'Orders API' in sp.inner_text('.fchip.on[data-filter-project]')
-              and sp.locator('.fl-rowb[data-lane-open="41207-fix-login-timeout"]').count() == 0)
+              and sp.locator('.lg-run[data-lane-open="41207-fix-login-timeout"]').count() == 0)
         sp.click('[data-filter-project=all]'); sp.wait_for_timeout(300)
-        sp.click('.fl-rowb[data-lane-open="41207-fix-login-timeout"]'); sp.wait_for_timeout(400)
+        sp.click('.lg-run[data-lane-open="41207-fix-login-timeout"]'); sp.wait_for_timeout(400)
         sp.click('.ln-panel [data-move="41207-fix-login-timeout"] >> nth=0'); sp.click('[data-move-to]:has-text("Orders API")'); sp.wait_for_timeout(800)
         sp.click('.fchip:has-text("Orders API")'); sp.wait_for_timeout(300)
-        runs = [k for k in sp.eval_on_selector_all('.fl-rowb[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)') if not k.startswith(('board:', 'session:', 'reviews'))]
+        runs = [k for k in sp.eval_on_selector_all('.lg-run[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)') if not k.startswith(('board:', 'session:', 'reviews'))]
         check('a run moves to a project from its panel, and the filter shows only it', runs == ['41207-fix-login-timeout'])
         sp.click('.ln-drop .ln-more summary'); sp.click('.ln-drop [data-start-open]')
         check('Other flows opens on the flows the drop box does not start', seen(sp, '.fcards') and sp.eval_on_selector_all('.fcard', 'els => els.map(e => e.dataset.flow)') == ['request', 'epic', 'docs'])

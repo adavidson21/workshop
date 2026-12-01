@@ -1,8 +1,7 @@
-// Tests for Chat's pictures (js/images.js) and the workbench's width (js/bench.js): the parts with no DOM. Synthetic data only.
+// Tests for Chat's pictures (js/images.js): the parts with no DOM. Synthetic data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUDGET, EACH, MAX, chipsHtml, nameFor, picturesIn, roomFor } from '../js/images.js';
-import { MAX_W, MIN_W, TABS, clampWidth } from '../js/bench.js';
 
 const pic = n => ({ id: 'p' + n, name: `p${n}.png`, mime: 'image/png', data: 'A'.repeat(n), url: '' });
 
@@ -36,10 +35,3 @@ test('chips carry no picture data, only an id the page fills in', () => {
   assert.equal(chipsHtml([], 'x'), '');
 });
 
-test('the workbench: five tabs (Changes and Second chat since Chat 4.1.0), and a width that leaves the chat room', () => {
-  assert.deepEqual(TABS.map(t => t.id), ['terminal', 'files', 'changes', 'side', 'split']);
-  assert.equal(clampWidth(100), MIN_W);
-  assert.equal(clampWidth(5000), MAX_W);
-  assert.equal(clampWidth(900, 1100), 740, 'at least 360 pixels stay for the chat');
-  assert.equal(clampWidth('nope'), 520);
-});

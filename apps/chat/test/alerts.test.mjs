@@ -1,8 +1,7 @@
-// Chat 4.2.0: several chats at once (alerts.js) and Review code's messages (changes.js). Synthetic data only.
+// Chat 4.2.0: several chats at once (alerts.js). Synthetic data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALERTS_KEY, alertText, alertsState, chatEvents, chatKey, nextNeedy, stepChat } from '../js/alerts.js';
-import { findingCounts, fixMessage } from '../js/changes.js';
 
 test('chatEvents: done when a turn ends, needs when it starts waiting; nothing on the first read or for outside sessions', () => {
   const a = { session: 'a', title: 'Fix headers', busy: true };
@@ -65,16 +64,3 @@ test('alertsState: on only when not turned off and the browser allows it', () =>
   assert.equal(alertsState({ getItem() { throw new Error('blocked'); } }, N('granted')).on, true);
 });
 
-test('Review code: Fix this and Fix all send one message naming each finding; counts read by severity', () => {
-  const f = [
-    { id: 'f1', severity: 'blocker', path: 'api/auth.cs', line: 42, text: 'The token is logged.' },
-    { id: 'f2', severity: 'nit', path: 'README.md', line: null, text: 'Typo.\nSecond line.' }
-  ];
-  assert.equal(fixMessage(f.slice(0, 1)), 'Please fix this finding from a code review of your changes:\n\n1. Blocker: `api/auth.cs:42`\n   The token is logged.\n\nFix what you agree with. For anything you think is wrong, say why instead of changing it.');
-  const m = fixMessage(f);
-  assert.match(m, /^Please fix these 2 findings/);
-  assert.match(m, /2\. Nit: `README\.md`\n   Typo\.\n   Second line\./);
-  assert.equal(findingCounts(f), '1 blocker, 1 nit');
-  assert.equal(findingCounts([...f, { severity: 'should-fix' }, { severity: 'should-fix' }, { severity: 'nit' }]), '1 blocker, 2 should fix, 2 nits');
-  assert.equal(findingCounts([]), '');
-});

@@ -43,8 +43,6 @@ export const MAX_TEXT = 20000;
 export const MAX_TURNS = 100;
 export const MAX_IMAGES = 4;
 export const MAX_IMAGE_DATA = 920000;
-/** A side chat's agent unless you pick one: Tandem's read-only chat agent, else opencode's plan agent. */
-export const SIDE_AGENTS = ["chat", "plan"];
 const TITLE_MAX = 80;
 
 let chats = null; // session id -> {session, from, title, hub?, intent?, at, last, replies, hidden?, renamed?}
@@ -467,7 +465,7 @@ export async function chatOptions({ config } = {}) {
     commands: commands.slice(0, 300).map((c) => ({ name: c.name, description: String(c.description).slice(0, 300) })),
     can: { shell: !!oc.api.shell, undo: !!oc.api.revert, compact: !!oc.api.summarize, files: !!oc.api.findFiles, images: oc.kind === "v1", side: !!oc.api.fork, terminal: !!oc.api.ptyCreate,
       pdf: oc.kind === "v1", changes: !!oc.api.richMessages, suggest: !!(oc.api.promptWait && oc.api.deleteSession) && !(config && config.suggestPrompts === false),
-      review: !!(oc.api.promptWait && oc.api.createSession && oc.api.deleteSession && oc.api.richMessages), quick: !!oc.api.promptRich && oc.kind === "v1",
+      quick: !!oc.api.promptRich && oc.kind === "v1",
       fork: !!oc.api.fork, status: !!oc.api.toolStatus, effort: oc.kind === "v1" },
   };
 }
@@ -723,49 +721,6 @@ function sideOf(sid) {
   for (const c of load().values()) if (c.from === "side" && c.parent === sid && (!found || (c.at || 0) > (found.at || 0))) found = c;
   return found;
 }
-function sideAgent() {
-  for (const a of SIDE_AGENTS) if (oc.agents.has(a)) return a;
-  return null;
-}
-
-/**
- * chat.side: a question about a chat that should not land in it. The first one copies the chat so far (opencode's
- * fork) and asks there; later ones (with `side`) go to the same side chat, which keeps its own thread. Tandem's
- * read-only chat agent answers unless you pick another (opencode's plan agent when Tandem is not installed). Nothing
- * is added to the chat itself.
- */
-export async function sideChat(args, { config, now = Date.now() } = {}) {
-  needAi(config);
-  const main = known(args.session);
-  if (main.from === "side") throw httpError(400, "That is a side chat already. Ask in it, or in its chat.");
-  const t = cleanText(args.text);
-  needOc();
-  if (!oc.api.fork) throw httpError(501, "This opencode cannot start side chats.");
-  const agent = cleanAgent(args.agent != null && args.agent !== "" ? args.agent : sideAgent());
-  const model = cleanModel(args.model);
-  const images = cleanImages(args.images);
-  let side = null;
-  if (args.side) {
-    side = load().get(String(args.side));
-    if (!side || side.from !== "side" || side.parent !== main.session) throw httpError(404, "That side chat is gone. Ask again to start a new one.");
-    needIdle(side.session);
-  } else {
-    const f = await oc.api.fork(main.session);
-    const last = await (oc.api.richMessages || oc.api.messages)(f.id, 1).catch(() => []);
-    const title = titleOf(`Side chat: ${main.title || (sessions.get(main.session) || {}).title || "Chat"}`);
-    side = { session: f.id, from: "side", parent: main.session, title, at: now, last: now, replies: 0, mark: (last[last.length - 1] || {}).id || null };
-    upsertSession(f.id, { title, status: "idle" });
-    for (const c of [...load().values()]) if (c.from === "side" && c.parent === main.session) load().delete(c.session);
-    load().set(f.id, side);
-    save();
-    if (oc.api.setTitle) oc.api.setTitle(f.id, title).catch(() => {});
-    log(`side chat ${f.id} started from ${main.session}`);
-  }
-  await send(side.session, { text: t, agent, model, files: [], images });
-  touch(side, now);
-  return { side: side.session };
-}
-
 /** chat.image: one pasted image of a turn, as {mime, data} (base64), for the thread. */
 export async function chatImage({ session, message, part }, { config } = {}) {
   needAi(config);

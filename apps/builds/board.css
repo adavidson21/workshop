@@ -249,66 +249,13 @@ body[data-builds-tab=lanes][data-board-drawer="1"] #board-root .work > .panel:no
    Stations on a line; each card stacks over the station it is at, so a busy station is taller. Your two gates
    (Plan desk, Loading dock / Out tray) wear Workshop's brand color, a build bay with a queue the warning color,
    and stuck cards sit in the danger-colored bin. */
-#runs-root .ln-views { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-#runs-root .ln-views .seg-b { font: 600 13px/1 var(--sans); padding: 7px 12px; min-height: 32px; border: 0; background: var(--surface); color: var(--ink); cursor: pointer; }
-#runs-root .ln-views .seg-b.on { background: var(--ink); color: var(--surface); }
-#runs-root .ln-views .seg-b:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-body[data-builds-tab=lanes] #runs-root .page:has(.fl-body) { max-width: none; }
-#runs-root .fl-body { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-#runs-root .fl-floor { flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-#runs-root .fl-line { display: flex; flex-direction: column; }
-#runs-root .fl-lh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-#runs-root .fl-lh h2 { margin: 0; font: 700 17px/1.2 var(--serif, var(--sans)); }
-#runs-root .fl-ls { font-size: 12.5px; color: var(--muted); }
-#runs-root .fl-ln { margin-left: auto; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-#runs-root .fl-stations { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; align-items: end; }
-#runs-root .fl-station { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-#runs-root .fl-stack { display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; min-height: 36px; justify-content: flex-end; }
-#runs-root .fl-plate { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; padding: 9px 10px 10px; border: 1px solid var(--line); border-bottom: 0; border-radius: 9px 9px 0 0; background: var(--surface); }
-#runs-root .fl-plate.you { background: var(--merlot); border-color: var(--merlot); color: var(--merlot-ink); }
-#runs-root .fl-plate.busy { background: var(--warn-soft); border-color: var(--warn); }
-#runs-root .fl-name { font: 700 14.5px/1.2 var(--serif, var(--sans)); grid-column: 1; }
-#runs-root .fl-sub { font-size: 11.5px; line-height: 1.3; opacity: .85; grid-column: 1; }
-#runs-root .fl-n { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 700 20px/1 var(--serif, var(--sans)); font-variant-numeric: tabular-nums; opacity: .8; }
-#runs-root .fl-belt { position: relative; height: 16px; border-radius: 8px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 70%, var(--surface)) 0 16px, color-mix(in srgb, var(--ink) 82%, var(--surface)) 16px 32px); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
-#runs-root .fl-paper .fl-belt { height: 12px; opacity: .75; }
-#runs-root .fl-card { display: flex; flex-direction: column; gap: 2px; width: 100%; box-sizing: border-box; text-align: left; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 4%, var(--surface)); color: var(--ink); font: 500 12px/1.25 var(--sans); cursor: pointer; }
-#runs-root .fl-card:hover { box-shadow: var(--raise); }
-#runs-root .fl-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#runs-root .fl-card.mine { border: 2px solid var(--merlot); padding: 5px 7px; }
-#runs-root .fl-card.on { border: 2px solid var(--accent); padding: 5px 7px; }
-#runs-root .fl-ctop { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-#runs-root .fl-id { font: 600 11px/1.2 var(--mono, monospace); color: var(--muted); }
-#runs-root .fl-type { font: 700 10px/1 var(--sans); padding: 2px 5px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
-#runs-root .fl-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#runs-root .fl-tst { align-self: flex-start; font: 600 11px/1 var(--sans); border-radius: 5px; padding: 2px 5px; margin-top: 2px; border: 1px solid currentColor; }
-#runs-root .fl-tst.ok { color: var(--muted); }
-#runs-root .fl-tst.warn { color: var(--gate); background: var(--gate-soft); }
-#runs-root .fl-tst.bad { color: var(--stop); background: var(--stop-soft); }
-#runs-root .fl-tst.sb { color: var(--accent); background: var(--accent-soft, transparent); }
-#runs-root .fl-act { align-self: flex-start; font: 700 11px/1 var(--sans); color: var(--merlot-ink); background: var(--merlot); border-radius: 5px; padding: 3px 6px; margin-top: 2px; }
-#runs-root .fl-more { font: 600 12px/1 var(--sans); color: var(--accent); background: none; border: 1px dashed var(--line); border-radius: 7px; padding: 6px; cursor: pointer; }
-#runs-root .fl-express { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 8px; }
-#runs-root .fl-xlabel { font: 700 11.5px/1 var(--sans); color: var(--warn); }
-#runs-root .fl-xbelt { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; padding: 5px 6px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 14%, var(--surface)); min-height: 30px; }
-#runs-root .fl-xcol { display: flex; flex-direction: column; gap: 4px; }
-#runs-root .fl-stuck, #runs-root .fl-other { border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-#runs-root .fl-stuck { background: var(--danger-soft); border: 1.5px dashed var(--danger); }
-#runs-root .fl-other { background: color-mix(in srgb, var(--ink) 4%, var(--surface)); border: 1px solid var(--line); }
-#runs-root .fl-stuck h2, #runs-root .fl-other h2 { margin: 0; font: 700 14.5px/1.2 var(--serif, var(--sans)); }
-#runs-root .fl-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+
 /* Narrow windows: the line scrolls sideways instead of squeezing its stations. */
-@media (max-width: 760px) {
-  #runs-root .fl-line { overflow-x: auto; }
-  #runs-root .fl-stations, #runs-root .fl-express { min-width: 720px; }
-}
 
 /* ---------- Builds 6.5.0: epic hand-off and new lines (eng-agents Core 4.10.0) ---------- */
-#runs-root .fl-card.story { border: 2px solid var(--merlot); padding: 5px 7px; }
+
 #runs-root .fl-handoff { display: flex; flex-direction: column; gap: 10px; }
-#runs-root .fl-handbelt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px;
-  background: color-mix(in srgb, var(--merlot) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--merlot) 45%, var(--line)); }
-#runs-root .fl-hlabel { font: 700 12px/1.2 var(--sans); color: var(--merlot-text); white-space: nowrap; }
+
 #runs-root .fl-epics { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 #runs-root .fl-epic { background: var(--surface); border: 1.5px solid var(--merlot); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 #runs-root .fl-epic header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -347,41 +294,12 @@ body[data-builds-tab=lanes] #runs-root .page:has(.fl-body) { max-width: none; }
 @media (max-width: 760px) { #runs-root .fl-nl { grid-template-columns: 1fr; } }
 
 /* ---------- Builds 6.6.0: project colors, List rows, Onboard a product ---------- */
-#runs-root .fl-proj { display: inline-flex; margin-right: 4px; }
-#runs-root .fl-ctop .fl-proj + .fl-id { margin-right: auto; }
-#runs-root .fl-list { flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-#runs-root .fl-rgroup h2 { margin: 0 0 6px; font: 700 15.5px/1.2 var(--serif, var(--sans)); display: flex; gap: 8px; align-items: baseline; }
-#runs-root .fl-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
-#runs-root .fl-rows li + li { border-top: 1px solid var(--line); }
-#runs-root .fl-rowb { display: grid; grid-template-columns: 76px minmax(0, 1.4fr) minmax(140px, 1fr) 120px 90px 120px; gap: 12px; align-items: center; width: 100%; text-align: left;
-  padding: 9px 12px; border: 0; background: none; color: var(--ink); font: 500 13px/1.3 var(--sans); cursor: pointer; }
-#runs-root .fl-rowb:hover, #runs-root .fl-rowb.on { background: var(--hover); }
-#runs-root .fl-rowb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-#runs-root .fl-rowb.story .fl-rid { color: var(--merlot-text); }
-#runs-root .fl-rid { display: inline-flex; align-items: center; font: 600 12px/1 var(--mono, monospace); color: var(--muted); }
-#runs-root .fl-rtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-#runs-root .fl-rtitle .fl-type { font-weight: 700; margin-right: 4px; }
-#runs-root .fl-track { display: flex; gap: 3px; }
-#runs-root .fl-tk { flex: 1; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); }
-#runs-root .fl-tk.done { background: color-mix(in srgb, var(--merlot) 40%, var(--surface)); }
-#runs-root .fl-tk.now { background: var(--merlot); }
-#runs-root .fl-tk.stuck { background: var(--danger); }
-#runs-root .fl-rwhere, #runs-root .fl-rtime { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#runs-root .fl-rowb .fl-act { justify-self: start; margin: 0; }
+
 #runs-root .ln-onboard .ln-pnote { margin: 0 0 6px; }
 #runs-root .ln-cover .ln-pnote { margin: 0 0 6px; }
 #runs-root .ln-cover input[type=text] { display: block; width: 100%; max-width: 28rem; margin: 2px 0 8px; }
-@media (max-width: 760px) {
-  #runs-root .fl-rowb { grid-template-columns: 60px minmax(0, 1fr); }
-  #runs-root .fl-rowb .fl-track, #runs-root .fl-rowb .fl-rtime { display: none; }
-}
 
 /* ---------- Builds 6.7.0: Floor and List only; Publish all ready and the runs done today moved here ---------- */
-#runs-root .fl-lh .ln-puball { margin-left: 8px; }
-#runs-root .fl-rgroup h2 .ln-puball { margin-left: auto; }
-#runs-root .fl-shipped { display: flex; flex-direction: column; gap: 4px; margin-top: -10px; }
-#runs-root .fl-shipped .ln-donelist { list-style: none; margin: 0; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-#runs-root .fl-rowb.fl-done { grid-template-columns: 76px minmax(0, 1fr); color: var(--muted); }
 
 /* Hide on onboarding sections (Getting set up, New lines): heading left, Hide right */
 #runs-root .ghide-row { display: flex; align-items: baseline; gap: 8px; }
@@ -395,87 +313,18 @@ body[data-builds-tab=lanes] #runs-root .page:has(.fl-body) { max-width: none; }
    moving belt with a gear turning and a progress shimmer; waiting on you bumps against a striped gate; pulled off sits
    tilted. Belts only run while a card on them is working. Loops share a 2400 ms beat and start at --ph (floor-motion.js)
    so a repaint does not restart them. */
-#runs-root .fl-floor { --ph: 0ms; }
-#runs-root .fl-stage { display: flex; flex-direction: column; gap: 26px; padding: 18px 20px 20px; border-radius: 20px; border: 1px solid var(--line);
-  background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1.6px) 0 0 / 18px 18px, color-mix(in srgb, var(--ink) 3%, var(--surface)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface) 70%, transparent), var(--raise); }
-#runs-root .fl-stage .fl-lh h2 { font-size: 19px; }
-#runs-root .fl-stage .fl-stack { min-height: 54px; }
-#runs-root .fl-roll { position: absolute; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: radial-gradient(circle, var(--surface) 0 3px, color-mix(in srgb, var(--ink) 60%, var(--surface)) 3.5px 100%); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
-#runs-root .fl-roll:first-child { left: -6px; }
-#runs-root .fl-roll:last-child { right: -6px; }
-#runs-root .fl-paper .fl-roll { width: 18px; height: 18px; margin-top: -9px; }
-#runs-root .fl-card { position: relative; overflow: visible; transition: box-shadow .15s, transform .15s; }
-#runs-root .fl-card:hover { transform: translateY(-2px); }
-#runs-root .fl-card.m-idle { opacity: .88; }
-#runs-root .fl-card.m-stuck { border-color: color-mix(in srgb, var(--stop) 55%, var(--line)); }
-#runs-root .fl-gear { flex: none; vertical-align: -2px; margin-right: 4px; color: var(--accent); }
-#runs-root .fl-plate .fl-gear { width: 13px; height: 13px; color: currentColor; opacity: .8; }
-#runs-root .fl-prog { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent); }
-#runs-root .fl-prog::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: var(--accent); }
-#runs-root .fl-card.m-run { padding-bottom: 9px; }
+
 /* waiting on you (6.13.0): a calm, solid edge in the brand color; no stripes, no bump */
-#runs-root .fl-card.m-gate { border-color: var(--merlot); box-shadow: inset 3px 0 0 var(--merlot); }
-#runs-root .fl-plate { position: relative; }
 
-@media (prefers-reduced-motion: no-preference) {
-  #runs-root .fl-belt.moving { animation: flBelt .8s linear infinite; animation-delay: var(--ph); }
-  #runs-root .fl-belt.moving .fl-roll { animation: flSpin .8s linear infinite; animation-delay: var(--ph); }
-  #runs-root .fl-xbelt.moving { background-image: repeating-linear-gradient(90deg, transparent 0 22px, color-mix(in srgb, var(--warn) 22%, transparent) 22px 30px); animation: flBelt .8s linear infinite; animation-delay: var(--ph); }
-  #runs-root .fl-card.m-run { animation: flBob 1.2s ease-in-out infinite; animation-delay: var(--ph); }
-  #runs-root .fl-card.m-run:hover { animation-play-state: paused; }
-  #runs-root .fl-card.m-run .fl-gear, #runs-root .fl-plate.whirr .fl-gear { animation: flSpin 2.4s linear infinite; animation-delay: var(--ph); }
-  #runs-root .fl-prog::after { animation: flShimmer 1.2s ease-in-out infinite; animation-delay: var(--ph); }
-    #runs-root .fl-pop:not(.still) { animation: flPopIn .46s cubic-bezier(.34,1.56,.64,1); }
-  #runs-root .fl-pop:not(.still) .fl-pin { animation: flPopKid .4s .1s both ease-out; }
-}
-@keyframes flBelt { to { background-position: 32px 0; } }
-@keyframes flSpin { to { transform: rotate(360deg); } }
-@keyframes flBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes flShimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 /* waiting on you: rolls up to the gate, bumps it twice, settles */
-@keyframes flPopIn { 0% { opacity: 0; transform: scale(.12); border-radius: 40px; } 60% { opacity: 1; } 100% { transform: none; } }
-@keyframes flPopKid { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
 /* the popup: grows out of the card (plain, no tail or perforation since 6.13.0) */
-#runs-root .fl-pop { --pk: var(--accent); position: fixed; z-index: 50; left: 0; top: 0; display: flex; flex-direction: column; max-height: calc(100vh - 24px);
-  background: var(--surface); border: 1.5px solid var(--pk); border-radius: 14px; box-shadow: 0 18px 50px rgba(var(--tint), .22), 0 3px 10px rgba(0,0,0,.08); }
-#runs-root .fl-pin { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 16px 16px; }
-#runs-root .fl-pop.k-diagnose { --pk: var(--stop); }
-#runs-root .fl-pop.k-ask { --pk: var(--ln-clarify); }
-#runs-root .fl-pop.k-docs, #runs-root .fl-pop.k-epic { --pk: var(--ln-plan); }
-#runs-root .fl-pop.story { --pk: var(--merlot); }
-#runs-root .fl-pop .ln-panel { max-width: none; flex: none; border: 0; box-shadow: none; padding: 0; background: transparent; }
-#runs-root .fl-pop .ln-pt h3 { font-size: 19px; }
-#runs-root .fl-stamp { display: inline-flex; align-items: center; gap: 7px; margin: 6px 0 10px; padding: 3px 9px 3px 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 10%, var(--surface)); color: var(--pk); font: 700 11px/1.2 var(--sans); text-transform: uppercase; letter-spacing: .04em; }
-#runs-root .fl-sword { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
-#runs-root .fl-sdot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-#runs-root .fl-stamp.m-gate { color: var(--merlot-text); }
-#runs-root .fl-stamp.m-stuck { color: var(--stop); }
-#runs-root .fl-stamp.m-idle .fl-sdot { background: none; border: 1.5px solid currentColor; box-sizing: border-box; }
-@media (prefers-reduced-motion: no-preference) {
-  #runs-root .fl-stamp.m-run .fl-sdot { animation: flPulse 1.2s ease-in-out infinite; }
-  #runs-root .fl-stamp.m-gate .fl-sdot { animation: flPulse 2.4s ease-in-out infinite; }
-}
+
 @keyframes flPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
 
 /* ---------- Builds 6.15.0: needs you, calm but unmissable ----------
    On top of 6.13.0's solid edge: every card waiting on you (at a gate, pulled off with a question, a fix to push in
    transit) breathes a soft ring, and each line's header counts what needs you. No flashing, no bump.
    With reduced motion the ring stays still. */
-#runs-root .fl-card.mine { --nr: var(--merlot); box-shadow: inset 3px 0 0 var(--nr), 0 0 0 3px color-mix(in srgb, var(--nr) 20%, transparent); }
-#runs-root .fl-card.mine.m-stuck { --nr: var(--stop); }
-#runs-root .fl-need { display: inline-flex; align-items: center; gap: 6px; font: 650 12px/1 var(--sans); color: var(--merlot-text); background: color-mix(in srgb, var(--merlot) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--merlot) 35%, transparent); border-radius: 999px; padding: 4px 10px 4px 8px; }
-#runs-root .fl-ndot { width: 7px; height: 7px; border-radius: 50%; background: var(--merlot); }
-@media (prefers-reduced-motion: no-preference) {
-  #runs-root .fl-card.mine { animation: flBreathe 2.4s ease-in-out infinite; animation-delay: var(--ph); }
-  #runs-root .fl-card.mine.m-run { animation: flBob 1.2s ease-in-out infinite, flBreathe 2.4s ease-in-out infinite; animation-delay: var(--ph), var(--ph); }
-  #runs-root .fl-card.mine:hover { animation-play-state: paused; }
-  #runs-root .fl-ndot { animation: flPulse 2.4s ease-in-out infinite; animation-delay: var(--ph); color: var(--merlot-text); }
-}
-@keyframes flBreathe {
-  0%, 100% { box-shadow: inset 3px 0 0 var(--nr), 0 0 0 2px color-mix(in srgb, var(--nr) 14%, transparent); }
-  50% { box-shadow: inset 3px 0 0 var(--nr), 0 0 0 6px color-mix(in srgb, var(--nr) 26%, transparent); }
-}
 
 /* Builds 6.17.0: a card's docs (docs.js): product note and plan doc chips, Link a doc, the epic tracker's chips. */
 #runs-root .dc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
