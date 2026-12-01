@@ -87,10 +87,11 @@ Open https://workshop.alexisdavidson.org in Chrome or Edge. That's it. To look a
      curl -fsSL https://workshop.alexisdavidson.org/install.sh | bash
      ```
    It installs anything missing (Node, opencode, git), Workshop and Tandem, then starts Workshop and opens it once to sign your browser in. It takes a few minutes.
-2. **Connect an AI provider** (only for Dispatch). On Windows the installer asks. On a Mac or Linux, open a new Terminal and run `opencode auth login`. Using a model you host (Ollama, or your company's own server)? Follow [Local and self-hosted models](docs/local-models.md) first: its context window setting matters more than anything else.
+2. **Connect an AI provider** (only for coding agents). On Windows the installer asks. On a Mac or Linux, open a new Terminal and run `opencode auth login`. Using your company's model or one you host (Ollama)? See [opencode on your repos](docs/opencode.md#2-connect-a-model).
 3. **Open https://workshop.alexisdavidson.org** in the same browser and click **Connect** on the left rail.
+4. **Teach opencode your repos.** Follow [opencode on your repos](docs/opencode.md), also in Workshop: Chat, **How to use it on your repos**. It covers where each repo's `AGENTS.md`, the workspace map, `/memory`, your private preferences and company rules go.
 
-Don't want Dispatch? Run `$env:WORKSHOP_DISPATCH='0'` (PowerShell) or `export WORKSHOP_DISPATCH=0` (Terminal) before the installer.
+Don't want coding agents? Run `$env:WORKSHOP_DISPATCH='0'` (PowerShell) or `export WORKSHOP_DISPATCH=0` (Terminal) before the installer.
 
 #### Work computer
 

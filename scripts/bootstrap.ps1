@@ -53,6 +53,25 @@ $Dispatch = if ($env:WORKSHOP_DISPATCH -eq '0') { $false } elseif ($env:WORKSHOP
 $OcVersion = if ($env:OPENCODE_VERSION) { $env:OPENCODE_VERSION } else { 'latest' }
 
 function Say($text) { Write-Host "  $text" }
+# Your private preferences for the coding agents (Tandem). The same text is in bootstrap.sh.
+$personal = Join-Path $env:USERPROFILE '.config\eng-agents\personal'
+$PersonalStarter = @'
+<!--
+Your preferences for the coding agents (Tandem on opencode). Private: this file stays on this computer and is
+never part of the eng-agents repo, which is public. Write short rules as bullets under headings, for example:
+
+## How to talk to me
+- Be concise and direct. Say when you are not sure.
+
+## Code
+- Ask before adding a package.
+
+Leave company names, systems and keys out: those go on the work computer only
+(~/.config/eng-agents/overlay/AGENTS.md, and keys in environment variables).
+After editing, run the Workshop installer again (or: pwsh <eng-agents>/install.ps1) to load it.
+Text inside these comment marks is ignored.
+-->
+'@
 function Step($text) { Write-Host ""; Write-Host "> $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host ""; Write-Host "Install stopped: $text" -ForegroundColor Red; throw $text }
 
@@ -91,7 +110,7 @@ if ($env:WORKSHOP_DISPATCH -and $env:WORKSHOP_DISPATCH -notmatch '^[01]$') { Fai
 if ($OcVersion -notmatch '^[0-9A-Za-z][0-9A-Za-z.+-]{0,49}$') { Fail "`"$OcVersion`" is not an opencode version like 1.2.3." }
 
 Write-Host "Installing Workshop$(if ($Dispatch) { ' and Tandem' }) for $env:USERNAME (no admin rights needed)."
-if (-not $Dispatch) { Write-Host 'Dispatch (opencode, Tandem, AI model) is not installed. Set WORKSHOP_DISPATCH=1 and run this again to add it.' }
+if (-not $Dispatch) { Write-Host 'Coding agents (opencode, Tandem, AI model) are not installed. Set WORKSHOP_DISPATCH=1 and run this again to add them.' }
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
 # ---------------------------------------------------------------- 1. Node
@@ -249,7 +268,7 @@ else {
     $ocCmd = $ocFile
     Say 'npm could not update opencode, so the copy you have stays.'
   } else {
-    Write-Host '  npm could not install opencode. Workshop, Tasks, People and Home do not need it; Dispatch does.' -ForegroundColor Yellow
+    Write-Host '  npm could not install opencode. Workshop, Tasks, People and Notes do not need it; Chat and coding agents do.' -ForegroundColor Yellow
     Write-Host '  Carrying on without it. Install it from https://opencode.ai, or run this installer again later.' -ForegroundColor Yellow
   }
 }
@@ -260,7 +279,7 @@ else {
 Step 'git'
 $gitDir = Join-Path $Root 'git'
 $haveGit = Get-Command git -ErrorAction SilentlyContinue
-if (-not $Dispatch) { Say 'Skipped: only Dispatch needs git.' }
+if (-not $Dispatch) { Say 'Skipped: only coding agents need git.' }
 elseif ($haveGit -and ($haveGit.Source -notlike "$gitDir*")) { Say "Using your $((git --version) -replace '^git version ', 'git ')." }
 else {
   if (-not (Test-Path (Join-Path $gitDir 'cmd\git.exe'))) {
@@ -287,8 +306,15 @@ if (-not $Dispatch) { Say 'Skipped (WORKSHOP_DISPATCH=0, or work mode).' }
 elseif (-not $ocCmd) { Say 'Skipped: Tandem runs in opencode, which is not installed.' }
 else {
   $tandemArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $engDir 'install.ps1'))
-  $personal = Join-Path $env:USERPROFILE '.config\eng-agents\personal'
-  if (Test-Path $personal) { $tandemArgs += @('-Personal', $personal); Say "Using your personal layer at $personal." }
+  # Your preferences for the agents live in a private folder, never in the eng-agents repo (it is public). A new
+  # install gets a starter file there that holds only notes, so it changes nothing until you write rules in it.
+  $personalFile = Join-Path $personal 'AGENTS.md'
+  if (-not (Test-Path $personalFile)) {
+    New-Item -ItemType Directory -Force -Path $personal | Out-Null
+    Set-Content -Encoding UTF8 -Path $personalFile -Value $PersonalStarter
+    Say "Created your private preferences file: $personalFile"
+  }
+  $tandemArgs += @('-Personal', $personal); Say "Using your personal layer at $personal."
   & powershell.exe @tandemArgs
   if ($LASTEXITCODE -eq 0) {
     $tandemOk = $true
@@ -302,7 +328,7 @@ else {
       else { Say 'Could not restart opencode''s background service. Run: opencode service stop, then opencode service start' }
     }
   }
-  else { Write-Host '  Tandem did not install (see the messages above). Carrying on; Dispatch needs it, the other apps do not.' -ForegroundColor Yellow }
+  else { Write-Host '  Tandem did not install (see the messages above). Carrying on; coding agents need it, the other apps do not.' -ForegroundColor Yellow }
 }
 
 # ---------------------------------------------------------------- AI model
@@ -319,15 +345,15 @@ foreach ($v in @('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGL
 if (-not $Dispatch) { Say 'Skipped (WORKSHOP_DISPATCH=0, or work mode).' }
 elseif (-not $ocCmd) { Say 'Skipped: opencode is not installed.' }
 elseif ($hasAi) { Say 'opencode already has an AI provider.' }
-elseif ($env:WORKSHOP_SKIP_AI -or -not [Environment]::UserInteractive) { Say 'Later: run  opencode auth login  to connect an AI model. Dispatch shows how.' }
+elseif ($env:WORKSHOP_SKIP_AI -or -not [Environment]::UserInteractive) { Say 'Later: run  opencode auth login  to connect an AI model. Chat''s guide shows how.' }
 else {
   Say 'Agents need an AI model. You pick a provider and paste its API key; it stays in opencode on this computer.'
   Say 'For Claude, pick Anthropic and use a key from https://console.anthropic.com'
   $ans = Read-Host '  Connect one now? [Y/n]'
-  if ($ans -match '^(n|no)$') { Say 'Skipped. Dispatch shows how to connect one later.' }
+  if ($ans -match '^(n|no)$') { Say 'Skipped. Chat''s guide shows how to connect one later.' }
   else {
     & $ocCmd auth login
-    if ($LASTEXITCODE -ne 0) { Say 'Not connected. Run  opencode auth login  later; Dispatch shows how.' }
+    if ($LASTEXITCODE -ne 0) { Say 'Not connected. Run  opencode auth login  later; Chat''s guide shows how.' }
   }
 }
 
@@ -409,9 +435,13 @@ if ($Work) {
   Write-Host "Using a different browser? Run  workshop open --print  in a new PowerShell window and open that address there."
 } else {
   Write-Host "Workshop opened in your browser once to sign it in. Go back to $Site and click Connect."
-  Write-Host "Using a different browser for Dispatch? Run  workshop open --print  in a new PowerShell window and open that address there."
+  Write-Host "Using a different browser? Run  workshop open --print  in a new PowerShell window and open that address there."
 }
-if (-not $Dispatch) { Write-Host 'Dispatch is not installed. To add it later: set WORKSHOP_DISPATCH=1 and run this installer again.' }
-elseif ($ocCmd -and $tandemOk) { Write-Host "Your work goes in $wsPath. Change it any time in Dispatch, under opencode settings." }
-else { Write-Host "Dispatch is not set up yet (opencode or Tandem is missing). Run this installer again when you want it." -ForegroundColor Yellow }
+if (-not $Dispatch) { Write-Host 'Coding agents are not installed. To add them later: set WORKSHOP_DISPATCH=1 and run this installer again.' }
+elseif ($ocCmd -and $tandemOk) {
+  Write-Host "opencode and Tandem are ready. Your repos go in $wsPath (change it in Settings, Connections, opencode)."
+  Write-Host "Your private preferences for the agents: $personal\AGENTS.md (run this installer again after editing it)."
+  Write-Host 'Next: in Workshop, open Chat and click "How to use it on your repos" for the guide.'
+}
+else { Write-Host "Coding agents are not set up yet (opencode or Tandem is missing). Run this installer again when you want them." -ForegroundColor Yellow }
 }

@@ -3,7 +3,7 @@
    agent, which captures with rules or asks Tandem. Everything goes through the SDK: the opencode connector's chat.*
    and hub.* actions, and this app's own `handoffs` for captures (docs/handoffs.md).
 
-   Routes: #/chat (New chat), #/chat/hub/<text> asks or captures <text> with the Hub, #/chat/<session> or
+   Routes: #/chat (New chat), #/chat/guide the guide to opencode on your repos (Chat 5.1.0), #/chat/hub/<text> asks or captures <text> with the Hub, #/chat/<session> or
    #/chat/chat/<session> opens one chat (any opencode session in the workspace). Permission prompts and questions are
    answered in the chat; Builds' Inbox lists them too. Rewrite a draft left in Chat 5.0.0; #/chat/rewrite opens New chat. */
 import { placeName } from '../../../shared/sent.js';
@@ -44,10 +44,12 @@ app.addEventListener('click', e => {
 function route(path) {
   const p = String(path || '').replace(/^\/+/, '');
   if (p === 'rewrite') { chat.open(null); return; }
+  if (p === 'guide') { chat.guide(); return; }
   if (/^hub(\/|$)/.test(p)) { const text = decodeURIComponent(p.replace(/^hub\/?/, '')).trim(); chat.open(null, { hub: true }); if (text) hub.ask(text); else hub.focus(); return; }
   const sid = p.replace(/^chat\/?/, '').trim();
   chat.open(sid || null);
 }
 ws.on('route', r => route(r && r.path));
 ws.commands.register({ id: 'new', title: 'New chat' });
-ws.on('command', ({ id }) => { if (id === 'new') chat.open(null); });
+ws.commands.register({ id: 'guide', title: 'How to use opencode on your repos' });
+ws.on('command', ({ id }) => { if (id === 'new') chat.open(null); else if (id === 'guide') chat.guide(); });

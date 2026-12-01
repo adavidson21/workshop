@@ -32,6 +32,28 @@
 #   OPENCODE_VERSION=1.2.3  install that opencode version from npm instead of the newest one.
 set -euo pipefail
 
+# The starter for your private preferences file (~/.config/eng-agents/personal/AGENTS.md). Only notes, which
+# Tandem's install strips, so it adds no rules until you write some. The same text is in bootstrap.ps1.
+personal_starter() {
+  cat <<'EOF_PERSONAL'
+<!--
+Your preferences for the coding agents (Tandem on opencode). Private: this file stays on this computer and is
+never part of the eng-agents repo, which is public. Write short rules as bullets under headings, for example:
+
+## How to talk to me
+- Be concise and direct. Say when you are not sure.
+
+## Code
+- Ask before adding a package.
+
+Leave company names, systems and keys out: those go on the work computer only
+(~/.config/eng-agents/overlay/AGENTS.md, and keys in environment variables).
+After editing, run the Workshop installer again (or: pwsh <eng-agents>/install.ps1) to load it.
+Text inside these comment marks is ignored.
+-->
+EOF_PERSONAL
+}
+
 main() {
   SITE='{{SITE}}'
   case "$SITE" in http://*|https://*) ;; *) SITE='https://workshop.alexisdavidson.org' ;; esac
@@ -45,6 +67,7 @@ main() {
   DISPATCH="${WORKSHOP_DISPATCH:-}"
   if [ -z "$DISPATCH" ]; then if [ "$WORK" = "1" ]; then DISPATCH=0; else DISPATCH=1; fi; fi
   OC_VERSION="${OPENCODE_VERSION:-latest}"
+  PERSONAL_DIR="$HOME/.config/eng-agents/personal"
 
   say()  { printf '  %s\n' "$*"; }
   step() { printf '\n\033[36m> %s\033[0m\n' "$*"; }
@@ -65,7 +88,7 @@ main() {
 
   if [ "$DISPATCH" = "1" ]; then echo "Installing Workshop and Tandem for $(id -un) (no admin rights needed)."
   else echo "Installing Workshop for $(id -un) (no admin rights needed)."
-    echo "Dispatch (opencode, Tandem, AI model) is not installed. Set WORKSHOP_DISPATCH=1 and run this again to add it."; fi
+    echo "Coding agents (opencode, Tandem, AI model) are not installed. Set WORKSHOP_DISPATCH=1 and run this again to add them."; fi
   mkdir -p "$ROOT"
 
   # Download a .tar.gz and unpack its single top folder as $2.
@@ -198,7 +221,7 @@ EOF_APPS
     elif [ -x "$ROOT/opencode/bin/opencode" ]; then
       OPENCODE="$ROOT/opencode/bin/opencode"; say "npm could not update opencode, so the copy you have stays."
     else
-      printf '  \033[33mnpm could not install opencode. Workshop, Tasks, People and Home do not need it; Dispatch does.\033[0m\n'
+      printf '  \033[33mnpm could not install opencode. Workshop, Tasks, People and Notes do not need it; Chat and coding agents do.\033[0m\n'
       printf '  \033[33mCarrying on without it. Install it from https://opencode.ai, or run this installer again later.\033[0m\n'
     fi
   fi
@@ -207,7 +230,7 @@ EOF_APPS
   # Agents use git for branches, diffs and pushes. On a Mac, git comes with Apple's command line tools
   # (/usr/bin/git is only a stub until they are installed): ask macOS to install them. On Linux, say how.
   step "git"
-  if [ "$DISPATCH" != "1" ]; then say "Skipped: only Dispatch needs git."
+  if [ "$DISPATCH" != "1" ]; then say "Skipped: only coding agents need git."
   elif git --version >/dev/null 2>&1; then say "Using your $(git --version | sed 's/^git version /git /')."
   elif [ "$os" = darwin ]; then
     xcode-select --install >/dev/null 2>&1 || true
@@ -219,7 +242,7 @@ EOF_APPS
   # ------------------------------------------------------------ 4. PowerShell 7
   step "PowerShell 7"
   PWSH=""
-  if [ "$DISPATCH" != "1" ]; then say "Skipped: only Tandem (Dispatch) needs it."
+  if [ "$DISPATCH" != "1" ]; then say "Skipped: only Tandem (coding agents) needs it."
   elif command -v pwsh >/dev/null 2>&1; then PWSH="$(command -v pwsh)"; say "Using your pwsh at $PWSH."
   elif [ -x "$ROOT/pwsh/pwsh" ]; then PWSH="$ROOT/pwsh/pwsh"; say "Using Workshop's pwsh."
   else
@@ -257,9 +280,23 @@ EOF_APPS
   elif [ -z "$OPENCODE" ]; then say "Skipped: Tandem runs in opencode, which is not installed."
   else
     local targs=(-NoProfile -File "$ROOT/eng-agents/install.ps1")
-    if [ -d "$HOME/.config/eng-agents/personal" ]; then targs+=(-Personal "$HOME/.config/eng-agents/personal"); say "Using your personal layer at ~/.config/eng-agents/personal."; fi
+    # Your preferences for the agents live in a private folder, never in the eng-agents repo (it is public). A new
+    # install gets a starter file there that holds only notes, so it changes nothing until you write rules in it.
+    if [ ! -e "$PERSONAL_DIR/AGENTS.md" ]; then
+      mkdir -p "$PERSONAL_DIR"
+      personal_starter > "$PERSONAL_DIR/AGENTS.md"
+      say "Created your private preferences file: $PERSONAL_DIR/AGENTS.md"
+    fi
+    targs+=(-Personal "$PERSONAL_DIR"); say "Using your personal layer at $PERSONAL_DIR."
     if "$PWSH" "${targs[@]}"; then tandem_ok=1
-    else printf '  \033[33mTandem did not install (see the messages above). Carrying on; Dispatch needs it, the other apps do not.\033[0m\n'; fi
+      # opencode reads agents when it starts, and 2.x's background service outlives this installer: restart it so
+      # newly installed agents are found (otherwise Chat and the agents say "Agent not found").
+      if "$OPENCODE" --version 2>/dev/null | grep -Eq '(^|[^0-9.])([2-9]|[1-9][0-9])\.[0-9]+\.[0-9]+'; then
+        "$OPENCODE" service stop >/dev/null 2>&1 || true
+        if "$OPENCODE" service start >/dev/null 2>&1; then say "Restarted opencode's background service so it loads Tandem's agents."
+        else say "Could not restart opencode's background service. Run: opencode service stop, then opencode service start"; fi
+      fi
+    else printf '  \033[33mTandem did not install (see the messages above). Carrying on; coding agents need it, the other apps do not.\033[0m\n'; fi
   fi
 
   # ------------------------------------------------------------ AI model
@@ -334,11 +371,14 @@ EOF_APPS
     echo "Using a different browser? Run  workshop open --print  in a new terminal and open that address there."
   else
     echo "Workshop opened in your browser once to sign it in. Go back to $SITE and click Connect."
-    echo "Using a different browser for Dispatch? Run  workshop open --print  in a new terminal and open that address there."
+    echo "Using a different browser? Run  workshop open --print  in a new terminal and open that address there."
   fi
-  if [ "$DISPATCH" != "1" ]; then echo "Dispatch is not installed. To add it later: set WORKSHOP_DISPATCH=1 and run this installer again."
-  elif [ -n "$OPENCODE" ] && [ -n "$tandem_ok" ]; then echo "Your work goes in $WORKSPACE. Change it any time in Dispatch, under opencode settings."
-  else printf '\033[33mDispatch is not set up yet (opencode or Tandem is missing). Run this installer again when you want it.\033[0m\n'; fi
+  if [ "$DISPATCH" != "1" ]; then echo "Coding agents are not installed. To add them later: set WORKSHOP_DISPATCH=1 and run this installer again."
+  elif [ -n "$OPENCODE" ] && [ -n "$tandem_ok" ]; then
+    echo "opencode and Tandem are ready. Your repos go in $WORKSPACE (change it in Settings, Connections, opencode)."
+    echo "Your private preferences for the agents: $PERSONAL_DIR/AGENTS.md (run this installer again after editing it)."
+    echo "Next: in Workshop, open Chat and click \"How to use it on your repos\" for the guide."
+  else printf '\033[33mCoding agents are not set up yet (opencode or Tandem is missing). Run this installer again when you want them.\033[0m\n'; fi
   if [ -z "$HAS_AI" ]; then
     printf '\n\033[33mLast step: connect an AI model.\033[0m Open a new terminal window and run:\n\n    opencode auth login\n\n'
     echo "Pick a provider and paste its API key; it stays in opencode on this computer. For Claude, pick Anthropic"
