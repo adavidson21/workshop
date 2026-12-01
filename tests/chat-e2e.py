@@ -85,6 +85,15 @@ def main():
         shutil.copy(os.path.join(ROOT, 'tests', 'fixtures', 'quick-agent.md'), os.path.join(workspace, '.opencode', 'agent', 'quick.md'))
     ocport = free_port()
     env = {**os.environ, 'HOME': ochome, 'XDG_DATA_HOME': os.path.join(ochome, 'data'), 'XDG_CONFIG_HOME': os.path.join(ochome, 'config'), 'XDG_CACHE_HOME': os.path.join(ochome, 'cache')}
+    # opencode installs @opencode-ai/plugin into each config folder (its own and any .opencode) in the background on its
+    # first run, and holds new sessions until that is done. Inside opencode that install stalls for over a minute
+    # (seen from 2026-12-01; npm itself takes seconds), so the first new chat hung. A machine that ran opencode before has
+    # it already, so put it there with npm first, the way a returning user's setup looks.
+    version = subprocess.run(['opencode', '--version'], capture_output=True, text=True, env=env).stdout.strip()
+    for d in [os.path.join(ochome, 'config', 'opencode')] + ([os.path.join(workspace, '.opencode')] if AGENT else []):
+        os.makedirs(d, exist_ok=True)
+        subprocess.run(['npm', 'install', '--no-audit', '--no-fund', '--loglevel', 'error', f'@opencode-ai/plugin@{version}'], cwd=d, env=env, check=True,
+                       shell=os.name == 'nt')
     oc = subprocess.Popen(['opencode', 'serve', '--port', str(ocport), '--hostname', '127.0.0.1'], cwd=workspace, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ocurl = f'http://127.0.0.1:{ocport}'
     def oc_up():
