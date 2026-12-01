@@ -1,5 +1,7 @@
 # Chat
 
+**Chat 5.0.0** (opencode connector 1.42.0) is smaller on purpose. Gone: the workbench (Terminal, Files, Side chat, Second chat), Changes with Review code, and Rewrite a draft, with the connector's `term.*`, `files.*`, `chat.side`, `chat.changes` and `chat.review` actions and the vendored xterm.js. opencode and Claude's desktop app do those well and keep improving. Chat keeps the chat itself, the Hub, Quick answers, pictures and PDFs, archive and search. `/tui` opens a chat in opencode's own window.
+
 **Chat 4.7.0** (opencode connector 1.41.0): the first answer after Workshop starts no longer comes in bursts. The connector warms opencode and the model up in the background when it connects, and loads a local model again when you open Chat after it sat idle (docs/chat.md, Warm up).
 
 **Chat 4.6.0** (opencode connector 1.39.0) does what was left of opencode's own terminal. **Reasoning effort**: a picker beside the model, for a model that has levels (opencode's variants, such as low and high). **On each message**, on hover: **Copy**; on yours **Undo from here** (it and everything after it, with their file changes; its text comes back to the box); on an answer **Fork from here** (a new chat with everything up to there). New commands: `/fork` copies the chat, `/rename <name>` (a rename now shows in opencode too), `/copy` copies the whole chat as text, and `/status` lists opencode's MCP servers (with Connect and Disconnect), language servers and formatters. opencode's `/share` is left out on purpose: it publishes the chat on the web.

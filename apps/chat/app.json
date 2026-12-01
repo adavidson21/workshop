@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "chat",
   "name": "Chat",
-  "version": "4.8.0",
-  "description": "opencode with a better screen: live answers, Quick answers from your notes, any agent and model, /commands, @files, Review code, and a Terminal, Files and Changes beside it.",
+  "version": "5.0.0",
+  "description": "opencode with a better screen: live answers, Quick answers from your notes, any agent and model, /commands and @files. The Hub captures to your apps.",
   "icon": "icon.svg",
   "entry": "index.html",
   "order": 80,
@@ -21,12 +21,9 @@
   "aliases": [
     "ask",
     "chat",
-    "files",
     "hub",
     "opencode",
-    "side chat",
-    "tandem",
-    "terminal"
+    "tandem"
   ],
   "handoffs": {
     "sends": [
@@ -38,10 +35,6 @@
     ]
   },
   "routes": [
-    {
-      "path": "rewrite",
-      "title": "Rewrite a draft"
-    },
     {
       "path": "hub/:text",
       "title": "Ask or capture"
@@ -59,10 +52,6 @@
     {
       "id": "new",
       "title": "New chat"
-    },
-    {
-      "id": "rewrite",
-      "title": "Rewrite a draft"
     }
   ],
   "data": [
@@ -73,23 +62,15 @@
     "chat.css",
     "js/main.js",
     "js/chat.js",
-    "js/hub.js", "js/live.js", "js/morph.js",
+    "js/hub.js",
+    "js/live.js",
+    "js/morph.js",
     "js/hub-model.js",
     "js/thread.js",
-    "js/rewrite.js",
     "js/parts.js",
     "js/md.js",
     "js/sources.js",
-    "js/bench.js",
-    "js/terminal.js",
-    "js/files.js",
-    "js/side.js",
-    "js/changes.js",
     "js/alerts.js",
-    "js/split.js",
-    "js/images.js",
-    "vendor/xterm/xterm.mjs",
-    "vendor/xterm/addon-fit.mjs",
-    "vendor/xterm/xterm.css"
+    "js/images.js"
   ]
 }

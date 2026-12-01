@@ -1,11 +1,12 @@
 # Chat: opencode in Workshop
 
-The Chat app (`apps/chat`, its own rail app since Builds 4.8.0; before that Builds' Chat tab) is opencode with a better screen. Since **Chat 2.0.0** (opencode connector 1.15.0) it works like the opencode TUI and can replace opening opencode in a terminal: any agent and model, slash commands, `@` files, `!` shell commands, undo and redo, compact, every session in the workspace, and tool calls, diffs, thinking, to-dos and permission prompts right in the thread. The **Hub** agent keeps the one box that asks Tandem or captures a task, receipt or note ([hub.md](hub.md)). Since **Chat 4.0.0** (opencode connector 1.27.0) it also has the workspace basics Claude's desktop app keeps beside a conversation, in a **workbench** panel: a real **Terminal**, **Files** to browse and edit the workspace, and **Side chats** that use the chat's context without adding to it; and you can paste or drop **pictures** into a message. Plans: `claude/conversations-v1-plan.md`, `claude/chat-opencode-v1-plan.md` and `claude/chat-workbench-v1-shipped.md` in the Workshop project.
+The Chat app (`apps/chat`, its own rail app since Builds 4.8.0; before that Builds' Chat tab) is opencode with a better screen. Since **Chat 2.0.0** (opencode connector 1.15.0) it works like the opencode TUI and can replace opening opencode in a terminal: any agent and model, slash commands, `@` files, `!` shell commands, undo and redo, compact, every session in the workspace, and tool calls, diffs, thinking, to-dos and permission prompts right in the thread. The **Hub** agent keeps the one box that asks Tandem or captures a task, receipt or note ([hub.md](hub.md)). Since **Chat 4.0.0** you can paste or drop **pictures** into a message. Plans: `claude/conversations-v1-plan.md`, `claude/chat-opencode-v1-plan.md` and `claude/chat-workbench-v1-shipped.md` in the Workshop project.
+
+**Chat 5.0.0** (opencode connector 1.42.0) is smaller on purpose: the workbench (Terminal, Files, Side chat, Second chat), Changes with Review code, and Rewrite a draft are gone. opencode and Claude's desktop app do those well and keep improving; Chat keeps the chat, the Hub and Quick answers. `/tui` opens the chat in opencode's own window for anything else.
 
 ## Where things are
 
 - **Sidebar.** New chat, search (titles), the list grouped by Today, Yesterday, Previous 7 days and Older, with Rename and Remove on each row. **Chats** lists the chats you started, hub threads, and sessions you continued from All sessions. The **All** toggle beside search (All sessions) adds every top-level opencode session in the workspace (runs, PR reviews, the terminal), like the TUI's `/sessions`; open one and send a message to continue it there, which lists it under Chats. The sidebar collapses (`builds.runs.chatSide` in this browser); on a phone it is a drawer.
-- **The workbench.** Three buttons at the right of the header (Terminal, Files, Side chat) open a panel beside the chat (`js/bench.js`); its tabs switch between them, and its left edge drags to resize it. Open or closed, the tab and the width are kept in this browser. In half a screen (under 1100px) the chat list steps aside while it is open; on a phone it covers the chat. See The workbench below.
 - **The chat in view.** Turns in a centered column. Your turns show the agent they went to and any attached files. opencode's answer is one block per turn: text as Markdown (code blocks with Copy, tables, lists), **Thinking** folded, each tool call as a line you can open (output, or the diff for edits; diffs and failures open by default), to-dos as a checklist, a subagent's call with **Open** to read its session. Under it: agent, model, tokens and cost. The header has Undo, Redo (after an undo), Compact, Open in the opencode terminal, and Stop while it works, plus the context size and cost by the composer.
 - **The composer.** An **agent** picker and a **model** picker (Default model leaves it to the agent or opencode). Pickers remember your last choice in this browser and each chat keeps its own. Builds and other agent runs use Settings, opencode, **Model for agent runs** instead.
 - **New chat.** The same composer. Its agent list starts with **Hub**, which swaps in the hub's box: a capture (or go) is handled right there and is not listed; anything else becomes a chat with the hub's answer as the first turn. The top bar's Capture "ask" (`#/chat/hub/<text>`) always opens on the Hub.
@@ -16,14 +17,12 @@ The Chat app (`apps/chat`, its own rail app since Builds 4.8.0; before that Buil
 | --- | --- |
 | Enter, Shift+Enter | Send, new line |
 | Tab, Shift+Tab | Next or previous agent (as in the TUI) |
-| `/` | Commands: Chat's own (`/new`, `/undo`, `/redo`, `/compact`, `/models`, `/agents`, `/sessions`, `/export`, `/terminal [command]`, `/files [path]`, `/side <question>`, `/tui`, `/details`, `/help`) and every opencode command (yours and Tandem's). `//` sends a message that starts with `/`. `/terminal` opens the Terminal (and runs the command in it, when you give one), `/files` opens Files (and the file), `/side` asks in a side chat, `/tui` opens the chat in opencode's own terminal window |
+| `/` | Commands: Chat's own (`/new`, `/undo`, `/redo`, `/compact`, `/models`, `/agents`, `/sessions`, `/export`, `/tui`, `/details`, `/help`) and every opencode command (yours and Tandem's). `//` sends a message that starts with `/`. `/tui` opens the chat in opencode's own terminal window |
 | `@` | Workspace files (opencode's file search); picked files go with the message |
 | `!command` | A shell command run through opencode in the workspace (its shell mode) |
 | Up (empty box) | Your last message |
 | Esc twice | Stop opencode |
 | Paste or drop a picture | It goes with the message (Pictures below) |
-| Ctrl+` | Open or close the Terminal beside the chat |
-| Ctrl+S (in Files) | Save the file |
 | Alt+N | New chat (Chat 4.2.0; browsers keep Ctrl+N for a new window) |
 | Alt+Up, Alt+Down | The chat above or below in the sidebar |
 | Alt+J | The next chat that needs you |
@@ -39,40 +38,7 @@ Your message shows in the thread as soon as you send it, even before opencode ha
 5. **Workspace only.** Sessions are the workspace's; `@` files must be inside the workspace (the connector checks). Long tool output is cut (start and end kept) and workspace paths are shown relative to it.
 6. **Escape everything.** Your turns render as text; opencode's as escaped Markdown (`apps/chat/js/md.js`) with code, bold, italics, lists, tables, quotes and http(s) links only.
 
-## The workbench (Chat 4.0.0)
-
-What Claude's desktop app keeps beside a conversation, so nothing sends you out of Chat. It is one element that the chat's drawing never touches, so a running terminal or a file you are editing keeps its state while answers stream in.
-
-### Terminal
-
-Real shells in the workspace (`js/terminal.js`, the connector's `lib/pty.mjs`). **opencode runs them**, through its own terminal API (`/pty`, as its desktop app does): Workshop's agent still runs no program. The connector holds each terminal's WebSocket to opencode on this computer and passes what the shell prints to the page as `term.out` events; keys go back with `term.input`. xterm.js draws it (`apps/chat/vendor/xterm`, loaded the first time the Terminal opens).
-
-- Up to 4 terminals, as tabs (+ for a new one). The first opens by itself the first time you open the Terminal. Ctrl+Shift+C and Ctrl+Shift+V copy and paste; Ctrl+C is an interrupt, as in any terminal.
-- Terminals keep running when the page closes. Reopen Chat and they are there with the last part of what they printed (the connector keeps the last 120,000 characters of each; opencode keeps more, and a connector restart replays what it kept). A shell that exits stays readable, marked **ended**, until you close its tab. Closing a running terminal ends its shell.
-- **opencode window** in the Terminal's bar (and `/tui`) still opens the chat in opencode's own terminal window, as Open in terminal did before.
-- Opening a terminal is a change (`term.open`, `write: true`, in Activity). What you type in it is not logged, as in any terminal: the activity log never holds arguments, and a line per key would bury everything else. No terminal action is marked for agents, so Tandem's agents cannot reach them through `/api/tools`.
-- Needs opencode 1.x with terminals (1.19 has them). With an opencode that has none, the Terminal says so and offers opencode's window.
-
-### Files
-
-Browse and edit the workspace (`js/files.js`, the connector's `lib/workfiles.mjs`): a tree on the left (hide it with the button at the top left), **Go to file** (opencode's file search, as `@` uses), tabs for open files, and Monaco as the editor (`shared/monaco.js`, the same copy Builds' code review uses). **+** makes a new file: type its path and press Enter.
-
-- **Open** beside a tool call that read, wrote or edited a file, a file in a **Changed** line, and an `@` file on your message open it here.
-- **Saving only writes over the version you opened** (Ctrl+S). If an agent or another editor changed the file since, nothing is written and a bar asks: **Use the file on disk**, or **Keep mine and save**. A deleted file offers **Save it again**.
-- A file you have not changed follows the disk: open files are checked every 4 seconds while Files shows, and when an agent finishes a turn. A tab with unsaved changes has a dot; closing it asks first, and the page warns before it closes with unsaved files.
-- Paths stay in the workspace, through links too (their real path is checked), and Git's own `.git` folder is never listed, read or written. Files over 900 KB, and files that are not UTF-8 text, open with a note instead of the text. A byte order mark and line endings are kept as they are.
-- Saving is a change (`files.write`, `write: true`, in Activity). Reading and listing are not.
-
-### Side chats
-
-A question about the chat in view that should not land in it (`js/side.js`, the connector's `chat.side`). The first question copies the chat so far (opencode's fork) and asks in the copy; later ones go to the same side chat, which keeps its own thread. **Nothing is added to the chat itself.** **Start over** forgets the side chat, and the next question copies the chat as it is then. Each chat keeps one side chat, across reloads.
-
-- Tandem's read-only `chat` agent answers unless you pick another in the side chat's own picker (opencode's `plan` agent when Tandem is not installed), so a side question does not change files by accident. Its permission prompts and questions are answered in the side chat.
-- Works while the chat is busy: the copy has everything up to that moment.
-- Side chats stay out of the Chat list and All sessions. The copy is an opencode session titled "Side chat: <chat>", kept in opencode like any other.
-- `/side <question>` in the chat's composer asks one without opening the panel first.
-
-### Pictures
+## Pictures (Chat 4.0.0)
 
 Paste (Ctrl+V) or drop a PNG, JPEG, GIF or WebP on the composer (`js/images.js`), in a chat or a side chat. It shows above the box with an x to take it out, and goes with the message as a file part opencode passes to the model. Up to 4 per message.
 
@@ -92,19 +58,6 @@ In the composer's bar: how full the model's context window is (a ring and a perc
 
 After an answer, one short message you might send next shows above the box: click it, or press Right arrow in the empty box, to put it in the box (it is never sent for you). The connector's `chat.suggest` asks the chat's model in a scratch session that sees only the last exchange (your message and the answer, cut short), never the chat or the files, with Tandem's read-only `chat` agent (or opencode's `plan`), then deletes that session. One small request per answer; the same answer is never asked twice. Turn it off in Settings, opencode connector, **Suggest a next prompt in Chat**. It is off while **Local model** is on ([local-models.md](local-models.md)).
 
-### Changes
-
-A workbench tab (`js/changes.js`, the connector's `chat.changes`): the files this chat's agent edited (its edit, write and patch tool calls), each with its diff against the repo's last commit. Files outside a git repo, or new and not added yet, show all their lines as added; a file committed or undone since shows as such.
-
-- Hover a line and click **+** to comment on it (Ctrl+Enter adds it). Comments wait under their lines, counted on the Changes button, until you **Send to chat**: every comment goes to the chat as one message (file, line, the line itself and what you asked), so the agent addresses them together. Queued while the chat works.
-- Comments are kept per chat in the page, not saved.
-
-- **Review code** (Chat 4.2.0, connector 1.30.0, `chat.review`): a read-only agent (Tandem's `chat`, or opencode's `plan`) reviews everything the chat changed, in a scratch session that is deleted after, so nothing lands in the chat. It can take minutes; keep working. Findings (Blocker, Should fix, Nit) show above the files and at their lines in the diff, with **Fix this** and **Fix all** (one message to the chat naming each finding, queued while it works) and **Dismiss**. When the files change after the review, it says so and offers **Review again**. One review per chat at a time; the last one is kept until Workshop restarts. Like the `/code-review` card in Claude's desktop app; factory builds keep Builds' own code review at Publish.
-
-### Two chats side by side
-
-The workbench's **Second chat** tab (`js/split.js`): another chat beside the one in view, with its own thread, prompts and box. Pick it there, Alt-click a chat in the sidebar, or use the chat's **Open beside** button. Its messages go to its own last agent and model. **Make it the main chat** swaps it into the middle. With no other chat listed, turn on **All** to pick any session in the workspace.
-
 ### Archive and search
 
 - **Archive** (a chat's row) takes it out of the list and keeps its thread; **Archived (n)** at the bottom of the sidebar lists them, with **Unarchive**. Sending a message in an archived chat brings it back. Chat keeps up to 300 chats (archived ones count).
@@ -118,7 +71,7 @@ Attach a PDF with the paperclip, or paste or drop it on the composer, next to pi
 
 - A chat that finishes, or starts waiting on you, while you look elsewhere (another chat, another app, or the window in the background) gets a dot in the sidebar until you open it, and those chats sit in a **Needs you** group at the top.
 - **Turn on alerts** at the bottom of the sidebar: the browser asks once, then a notification comes when a chat finishes or needs you and Chat is out of sight; clicking it opens the chat. **Alerts on** turns them off again (kept in this browser). Tandem's runs and PR reviews (sessions from outside Chat) are left to Builds, which alerts for those.
-- Keys: Alt+N, Alt+Up and Alt+Down, Alt+J (Keys above). Not while typing in Files or the Terminal.
+- Keys: Alt+N, Alt+Up and Alt+Down, Alt+J (Keys above).
 
 ## Chat 4.6.0 (connector 1.39.0): the rest of opencode's terminal
 
@@ -178,18 +131,7 @@ When an answer ends with a `Sources:` list (Tandem's hub and chat agents always 
 | `chat.options` | no | | `{kind, version, agents, subagents, models, defaults, commands, can: {shell, undo, compact, files, images, side, terminal, pdf, changes, suggest, review, quick, fork, status, effort}}`. Agents are opencode's primary agents (hidden ones left out); models are those of connected providers, each with `context` (its window in tokens) when opencode knows it (1.29.0) and `variants` (its reasoning efforts) when it has any (1.39.0) |
 | `chat.start` | yes | `text`, optional `agent`, `model: {provider, id}`, `files`, `images` | `{session}`: a new session with its first message |
 | `chat.send` | yes | `session`, `text`, optional `agent`, `model`, `files`, `images` | `{ok}`. 409 while opencode is still working (Chat queues instead). Any session in the workspace; sending in one from All sessions lists it. `images`: up to 4 `{name, mime, data}` (base64; PNG, JPEG, GIF or WebP, checked against their first bytes), at most 920,000 characters together |
-| `chat.side` | yes | `session`, `text`, optional `side`, `agent`, `model`, `images` | `{side}`: asks in the chat's side chat. Without `side`, copies the chat first (opencode's fork). Default agent: Tandem's `chat`, else `plan` |
 | `chat.image` | no | `session`, `message`, `part` | `{mime, data}`: one pasted picture of a turn (`parts` mark them `image: true` with their `part`) |
-| `term.list` | no | | `{can, max, terms: [{id, title, status: "running" \| "exited", exitCode, cursor, live}]}`: the terminals Chat opened, attached again after a restart |
-| `term.open` | yes | optional `title`, `rows`, `cols` | A new terminal in the workspace (up to 4 running) |
-| `term.read` | no | `id`, optional `from` | The terminal and `{from, data}`: what it printed from `from` (as much as is kept). Positions count characters since the shell started |
-| `term.input` | no | `id`, `data` | `{ok}`: keys or pasted text (up to 64 KB). 409 once the shell exited |
-| `term.resize` | no | `id`, `rows`, `cols` | `{ok}` |
-| `term.close` | no | `id` | `{ok}`: ends the shell if it runs, and forgets the terminal |
-| `files.tree` | no | optional `dir` | `{dir, items: [{name, path, dir}], more}`: one folder, folders first (up to 2,000) |
-| `files.read` | no | `path` | `{path, mtime, size, content}`, or `binary: true` or `tooBig: true` (over 900 KB) instead of `content` |
-| `files.write` | yes | `path`, `content`, optional `mtime`, `create`, `force` | `{ok: true, path, mtime, size}`, or `{ok: false, conflict: "changed" \| "gone" \| "exists", mtime}` and nothing written |
-| `files.stat` | no | `paths` (up to 50) | `{mtimes: {path: mtime \| null}}` |
 | `chat.quick` | yes | `text`, optional `session`, `model` | `{session, sources}` (1.38.0): a quick answer from your notes, in that chat or a new one (Quick answers above). `chat.messages` says `quick: true` for such a chat. `chat.send` in a quick chat whose session has tools off answers `{ok, session, moved: true}`: the message went to a new chat |
 | `chat.command` | yes | `name`, optional `session`, `args`, `agent`, `model` | `{session}`: runs `/name args`, in a new chat when there is no session. Returns at once; an error from opencode shows on the chat |
 | `chat.shell` | yes | `command`, optional `session`, `agent`, `model` | `{session}`: `!command` through opencode, as above |
@@ -206,9 +148,6 @@ When an answer ends with a `Sources:` list (Tandem's hub and chat agents always 
 | `chat.rename` | no | `session`, `title` | `{ok, title}`: renames it in Chat's list and (1.39.0) the opencode session's title |
 | `chat.archive` | no | `session`, optional `archived` (false brings it back) | `{ok, archived}` (1.29.0). `chat.list` leaves archived chats out and counts them (`archived`); `chat.list {archived: true}` lists them |
 | `chat.search` | no | `query` (2 letters or more), optional `all` | `{items: [{session, title, from, last, archived?, snippet}]}` (1.29.0): titles and messages, up to 30 |
-| `chat.changes` | no | `session` | `{files: [{path, repo, status: modified \| added \| deleted \| clean \| binary, additions, deletions, diff, cut?}], key, at}` (1.29.0; `key`, a fingerprint of the diffs, 1.30.0) |
-| `chat.review` | no | `session`, optional `model` (`provider/model`) | Starts Review code and answers at once with its state, `running` (1.30.0). 409 while one runs for this chat, or when the chat changed nothing |
-| `chat.review.state` | no | `session` | `{status: none \| running \| done \| failed, key, at, doneAt, summary, findings: [{id, severity: blocker \| should-fix \| nit, path, line, known, text}], error, files, agent}` (1.30.0). `key` is `chat.changes`' key when it started: a different key now means the files changed since. `line` is null for the whole file; `known` is false for a path the chat did not change |
 | `chat.suggest` | no | `session` | `{text}` or `{text: null}` (1.29.0); `{off: true}` when Settings turned it off |
 | `chat.attach` | yes | `data` (base64, up to 700,000 characters), then `id`; the first piece also `name`, `mime: "application/pdf"` | `{id, bytes}` (1.29.0). `chat.start` and `chat.send` take `attachments: [{id}]` |
 

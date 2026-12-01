@@ -11,30 +11,21 @@
      (Chat's own and opencode's), @ for workspace files, ! for a shell command, Up for the last message, Esc twice
      to stop. A message sent while opencode is working waits in a queue and goes when it is done.
    - New chat: the same composer. Its agent list starts with Hub, which swaps in the hub's box (hub.js): one box that
-     asks Tandem or captures a task, receipt or note. Then Rewrite (Chat 2.2.0), which swaps in Rewrite a draft
-     (rewrite.js): the same composer with For and Reader in its bar, your drafts and their rewrites as turns.
-
-   - The workbench (Chat 4.0.0, bench.js): a panel beside the chat with a Terminal, Files to browse and edit the
-     workspace, and a Side chat for questions that should not land in the chat. Ctrl+` opens the terminal. A file a
-     tool read or changed has an Open button that shows it in Files.
+     asks Tandem or captures a task, receipt or note.
+   - Chat 5.0.0 dropped the workbench (Terminal, Files, Changes, Review code, Side chat, Second chat) and Rewrite a
+     draft: opencode and Claude's desktop app do those. /tui opens the chat in opencode's own window.
    - Pictures (Chat 4.0.0, images.js): paste or drop one into the composer and it goes with the message; pictures in
      the thread are read with chat.image and set after drawing (paint), so the HTML never carries them.
 
-   Everything goes through the opencode connector's chat.*, term.* and files.* actions; a message, a command or a
+   Everything goes through the opencode connector's chat.* actions; a message, a command or a
    click is the only thing that makes opencode act, and opencode's own permission settings decide what an agent may
    do, exactly as in the terminal. The sidebar and the chat are drawn into their own element, so typing survives
-   repaints (keepFocus); the workbench is a separate element they never redraw. */
+   repaints (keepFocus). */
 import { placeName } from '../../../shared/sent.js';
 import { esc, flowCardsHtml, flowRoute } from './hub-model.js';
 import { WRITING, groupChats, keepFocus, lastTandem, liveEchoes, matchChat, tandemTurn, youTurn } from './thread.js';
 import { BUILTINS, HELP, transcript, turnText, cycleAgent, filesIn, matchCommands, matchModels, modelFromKey, modelKey, modelLabel, money, parseInput, popupFor, promptClick, promptHtml, richRows, splitRevert, tokens } from './parts.js';
-import { startBench } from './bench.js';
-import { startTerminal } from './terminal.js';
-import { startFiles } from './files.js';
-import { startSide } from './side.js';
-import { startChanges } from './changes.js';
 import { ALERTS_KEY, alertText, alertsState, chatEvents, chatKey, nextNeedy, stepChat } from './alerts.js';
-import { startSplit } from './split.js';
 import { MAX_DOCS, addPictures, chipsHtml, docsIn, picturesIn, uploadDoc } from './images.js';
 import { morph } from './morph.js';
 import { withLive, pruneLive } from './live.js';
@@ -52,33 +43,26 @@ const PHONE = '(max-width: 820px)';
 const NEW = '__new';
 const HUB = 'hub';
 const HUB_AGENT = { name: HUB, description: 'Ask Tandem, or capture a task, receipt or note for your apps' };
-const REWRITE = 'rewrite';
-const REWRITE_AGENT = { name: REWRITE, description: 'Rewrite a draft in your voice for an audience' };
 // Quick (Chat 4.5.0, the connector's chat.quick): a fast answer from your notes, looked up in code and asked once with
-// no tools. Unlike Hub and Rewrite it works in any chat, and its follow ups stay quick until you pick another agent.
+// no tools. Unlike Hub it works in any chat, and its follow ups stay quick until you pick another agent.
 const QUICK = 'quick';
 const QUICK_AGENT = { name: QUICK, description: 'Fast answer from your notes: one model call, no tools' };
 const QUICK_RAN = new Set(['quick', 'plan']); // the agents chat.quick sends with (Tandem's quick, else plan)
-const MODES = { [HUB]: 'Hub', [REWRITE]: 'Rewrite', [QUICK]: 'Quick' }; // Chat's own modes, not opencode agents
+const MODES = { [HUB]: 'Hub', [QUICK]: 'Quick' }; // Chat's own modes, not opencode agents
 
 const ICON = {
   side: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="9.5" y1="4.5" x2="9.5" y2="19.5" stroke="currentColor" stroke-width="1.6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>',
   pen: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   x: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>',
-  // Chat 4.1.0: archive, open beside, Changes, Second chat, attach.
+  // Chat 4.1.0: archive, attach.
   box: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 7h16v3H4zM5.5 10v8.5h13V10M10 13.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
-  beside: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 5v14" stroke="currentColor" stroke-width="1.6"/></svg>',
-  changes: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M7 4v10M2 9h10M14 18h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15 4l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   clip: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7-7L13 4.5a3.3 3.3 0 014.7 4.7l-7.6 7.6a1.7 1.7 0 01-2.4-2.4l7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   up: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 19V6M6 11l6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
   stop: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>',
   undo: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10a6 6 0 010 12h-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   redo: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M15 14l5-5-5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H10a6 6 0 000 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   compact: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M8 4l4 4 4-4M8 20l4-4 4 4M4 12h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  term: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 10l3 2.5L7 15M12.5 15H17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  files: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M6 3.5h8l4 4V20a.5.5 0 01-.5.5h-11A.5.5 0 016 20z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5V8h4M9 12.5h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  side: '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M4 5.5h10a2 2 0 012 2V13a2 2 0 01-2 2H9l-3.5 3v-3H4a2 2 0 01-2-2V7.5a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M18.5 9.5H20a2 2 0 012 2V17a2 2 0 01-2 2h-1.5v2.5L15.5 19H12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
   caret: '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 
@@ -88,12 +72,11 @@ function loadSide() { try { return localStorage.getItem(SIDE_KEY) === 'closed'; 
 function saveSide(closed) { try { localStorage.setItem(SIDE_KEY, closed ? 'closed' : 'open'); } catch (e) { /* blocked */ } }
 const phone = () => typeof matchMedia === 'function' && matchMedia(PHONE).matches;
 
-export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHtml = () => '', noteOf = async () => {}, aiReady = () => ({ ready: false, why: '' }) } = {}) {
+export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', noteOf = async () => {}, aiReady = () => ({ ready: false, why: '' }) } = {}) {
   const el = document.createElement('section');
   el.className = 'chat';
   el.setAttribute('aria-label', 'Chat');
-  // The sidebar and the chat are drawn into `core` (display: contents, so they stay cells of .chat's grid); the
-  // workbench beside them is its own element, never redrawn.
+  // The sidebar and the chat are drawn into `core` (display: contents, so they stay cells of .chat's grid).
   const core = document.createElement('div');
   core.className = 'chat-core';
   el.appendChild(core);
@@ -117,7 +100,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   const pics = {}; // draft key -> pictures pasted into the composer (images.js)
   const imgs = new Map(); // picture id or session|message|part -> data URL, for <img> in the thread and composer
   const imgLoading = new Set();
-  const wasBusy = {}; // session -> busy at the last read, to tell Files when a turn ends
   const docs = {}; // draft key -> PDFs for the message (Chat 4.1.0): {id, name, size, state: uploading | ready | failed, done, att}
   const suggest = {}; // session -> a suggested next message ('' none), once its last answer is in (Chat 4.1.0)
   // Live answers (Chat 4.5.0, live.js): the text opencode is writing, from the connector's chat.text events, shown
@@ -130,14 +112,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   const unread = new Set();
   let archivedCount = 0, showArchived = false, archivedItems = [], hits = null, hitsFor = '', searchTimer = 0;
   let listTimer = 0, convTimer = 0, fileTimer = 0, noteTimer = 0;
-  // flash() is defined below; the workbench's tools call it later, never while starting.
-  const terminal = startTerminal(ws, { onTui: () => builtin('tui', '') });
-  const workFiles = startFiles(ws, { flash: text => flash(text) }); // not `files`: that is a message's @files below
-  const side = startSide(ws, { agents: () => (options && options.agents) || [], model: () => modelNow(), paint, keep: p => imgs.set(p.id, p.url), flash: text => flash(text) });
-  const changes = startChanges(ws, { send: text => sendFrom(text), busy: () => working(), flash: text => flash(text), onCount: () => draw(), model: () => modelNow(), canReview: () => !options || !options.can || options.can.review !== false });
-  const split = startSplit(ws, { chats: () => listed(), current: () => sel, onMain: sid => select(sid), paint, flash: text => flash(text) });
-  const bench = startBench({ tools: { terminal, files: workFiles, changes, side, split }, onChange: st => { el.classList.toggle('bench-open', st.open); el.style.setProperty('--bench-w', st.width + 'px'); if (lastHtml != null) { lastHtml = null; draw(); } } });
-  el.appendChild(bench.el);
 
   /* ---------- data ---------- */
   const key = () => sel || NEW;
@@ -153,17 +127,16 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   const echoTurns = sid => (echo[sid] || []).map(e => ({ id: '', role: 'you', text: e.text, agent: e.agent, parts: e.files.map(f => ({ type: 'file', name: f })).concat((e.pics || []).map(id => ({ type: 'file', name: 'picture', image: true, local: id }))) }));
   /* Working: opencode says so, or a message is on its way to it. */
   const working = () => !!(sel && ((conv && conv.busy) || echoing(sel)));
-  /** The agents the picker offers here: New chat adds Hub and, with Rewrite a draft on hand, Rewrite at the top. */
+  /** The agents the picker offers here: New chat adds Hub at the top. */
   const agentChoices = () => {
     const quick = canQuick() ? [QUICK_AGENT] : [];
-    return sel ? [...quick, ...agents()] : [HUB_AGENT, ...quick, ...(rewrite ? [REWRITE_AGENT] : []), ...agents()];
+    return sel ? [...quick, ...agents()] : [HUB_AGENT, ...quick, ...agents()];
   };
   function agentNow() {
     const want = sel ? (sessPick[sel] || {}).agent : pick.agent;
     const names = agentChoices().map(a => a.name);
     if (want && (names.includes(want) || !options)) return want;
     if (!sel && pick.agent === HUB) return HUB;
-    if (!sel && rewrite && pick.agent === REWRITE) return REWRITE;
     return names.includes('build') ? 'build' : names.find(n => !MODES[n]) || (sel ? '' : HUB);
   }
   const modelNow = () => (sel ? ((sessPick[sel] || {}).model ?? pick.model) : pick.model) || '';
@@ -189,9 +162,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     if (!(kind === 'agent' && MODES[value] && value !== QUICK && sel)) { pick = { ...pick, [kind]: value }; writeJson(PICK_KEY, pick); }
   }
   const hubMode = () => !sel && agentNow() === HUB;
-  const rewriteMode = () => !sel && !!rewrite && agentNow() === REWRITE;
-  /* New chat is for chatting: Rewrite stays picked only until you ask for a New chat. */
-  function leaveRewrite() { if (pick.agent === REWRITE) { pick = { ...pick, agent: '' }; writeJson(PICK_KEY, pick); } }
 
   async function loadOptions() {
     if (!aiReady().ready) return;
@@ -213,7 +183,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     } catch (e) { listErr = e.message || "Couldn't list your chats."; }
     if (sel && hub) { const it = itemOf(sel); if (it && it.hub) hub.ensure(it); }
     if (!options && !optErr) loadOptions();
-    split.refresh();
     draw();
     if (visible) listTimer = setTimeout(loadList, LIST_MS);
   }
@@ -229,10 +198,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
       conv = r; err = r.error || '';
       if (live[want]) live[want] = pruneLive(live[want], r.turns, !!r.busy);
       if (echo[want]) echo[want] = liveEchoes(echo[want], r.turns, { busy: !!r.busy });
-      if (wasBusy[want] && !r.busy) { workFiles.changed(); changes.changed(); }
-      wasBusy[want] = !!r.busy;
-      side.setSession(want, r);
-      changes.setSession(want);
       if (!r.busy && !r.waiting && suggest[want] === undefined && lastTandem(r.turns || []) && options && options.can && options.can.suggest) askSuggestion(want);
       const row = itemOf(want); // keep the sidebar's spinner and dot in step without waiting for the list
       if (row) { row.busy = !!r.busy; row.waiting = !!r.waiting; watch([row]); }
@@ -303,8 +268,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     sel = session || null; conv = null; err = ''; renaming = null; pop = null; help = false; status = null; afterOpen = false;
     if (sel) unread.delete(sel);
     if (phone()) drawer = false;
-    side.setSession(sel, itemOf(sel));
-    changes.setSession(sel);
     if (sel && hub) { const it = itemOf(sel); if (it && it.hub) hub.ensure(it); }
     draw();
     if (sel) loadConv();
@@ -358,7 +321,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     }, 350);
   }
   function focusBox() {
-    if (rewriteMode()) { rewrite.focus(); return; }
     const box = hubMode() ? hubEl && hubEl.querySelector('.cap-in') : el.querySelector(`[data-keep="chat:${key()}"]`);
     if (box && !box.disabled) box.focus();
   }
@@ -463,14 +425,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     if (name === 'models') return openPop('model');
     if (name === 'agents') return openPop('agent');
     if (name === 'sessions') { all = true; writeJson(ALL_KEY, all); if (closed) { closed = false; saveSide(false); } if (phone()) drawer = true; draw(); return loadList(); }
-    if (name === 'terminal') { bench.open('terminal'); if (args) terminal.run(args); return; }
-    if (name === 'files') { bench.open('files'); if (args) workFiles.open(args.replace(/^@/, '')); return; }
-    if (name === 'side') {
-      if (!sel) { err = 'Open a chat first. A side chat asks about the chat in view.'; draw(); return; }
-      bench.open('side', { focus: !args });
-      if (args) side.ask(args);
-      return;
-    }
     if (name === 'tui') {
       try { await ws.connectors.call(OC, 'terminal', sel ? { session: sel } : {}); flash("Opened in opencode's own window."); }
       catch (e) { ws.toast(e.message || "Couldn't open a terminal window.", { kind: 'error' }); }
@@ -667,17 +621,14 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
       return `<li class="chat-row renaming"><input class="chat-rename" data-keep="chat-rename" data-chat-rename-box value="${esc(renameText)}" aria-label="Name this chat" maxlength="80"></li>`;
     }
     const outside = c.from === 'opencode';
-    const beside = split.session() === c.session;
-    // Alt-click (Option-click) opens a chat beside this one (Chat 4.1.0), as in Claude's desktop app.
-    return `<li class="chat-row${c.session === sel ? ' on' : ''}${outside ? ' outside' : ''}${beside ? ' beside' : ''}"><button type="button" class="chat-item${c.session === sel ? ' on' : ''}" data-chat-open="${esc(c.session)}"${c.session === sel ? ' aria-current="true"' : ''} title="Alt-click opens it beside this chat">` +
+    return `<li class="chat-row${c.session === sel ? ' on' : ''}${outside ? ' outside' : ''}"><button type="button" class="chat-item${c.session === sel ? ' on' : ''}" data-chat-open="${esc(c.session)}"${c.session === sel ? ' aria-current="true"' : ''}>` +
       `<span class="chat-t">${c.busy ? '<span class="spin" aria-hidden="true"></span>' : ''}${esc(c.title)}</span>` +
       (snippet ? `<span class="chat-snip">${esc(snippet)}</span>` : '') +
       (c.waiting ? '<span class="chat-dot" title="opencode is asking you something"><span class="sr">Needs you</span></span>'
         : unread.has(c.session) && !c.busy ? '<span class="chat-dot done" title="Finished while you were away"><span class="sr">Done</span></span>' : '') + '</button>' +
       `<span class="chat-acts">` +
       (archived ? `<button type="button" class="chat-act" data-chat-unarchive="${esc(c.session)}" title="Unarchive" aria-label="Unarchive ${esc(c.title)}">${ICON.box}</button>`
-        : `<button type="button" class="chat-act" data-chat-beside="${esc(c.session)}" title="Open beside this chat" aria-label="Open ${esc(c.title)} beside">${ICON.beside}</button>` +
-          `<button type="button" class="chat-act" data-chat-rename="${esc(c.session)}" title="Rename" aria-label="Rename ${esc(c.title)}">${ICON.pen}</button>` +
+        : `<button type="button" class="chat-act" data-chat-rename="${esc(c.session)}" title="Rename" aria-label="Rename ${esc(c.title)}">${ICON.pen}</button>` +
           (outside ? '' : `<button type="button" class="chat-act" data-chat-archive="${esc(c.session)}" title="Archive: out of the list, kept with its thread" aria-label="Archive ${esc(c.title)}">${ICON.box}</button>`)) +
       (outside ? '' : `<button type="button" class="chat-act" data-chat-remove="${esc(c.session)}" title="Remove from Chat. The opencode session is kept." aria-label="Remove ${esc(c.title)}">${ICON.x}</button>`) + '</span></li>';
   }
@@ -708,17 +659,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
       ? `<button type="button" class="chat-icon" data-chat-side title="Open sidebar" aria-label="Open sidebar">${ICON.side}</button>` +
         (sel ? `<button type="button" class="chat-icon" data-chat-new title="New chat" aria-label="New chat">${ICON.plus}</button>` : '')
       : '';
-    return `<header class="chat-top">${sideBtn}<h2>${esc(title)}</h2>${extra}${benchBtns()}</header>`;
-  }
-  /* The workbench's three buttons (Chat 4.0.0), at the right of every pane's header. */
-  function benchBtns() {
-    const st = bench ? bench.state() : { open: false };
-    const b = (tab, icon, title, off = '') => {
-      const on = st.open && st.tab === tab;
-      return `<button type="button" class="chat-icon bench-btn${on ? ' on' : ''}" data-bench="${tab}" title="${off || title}" aria-label="${title}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>${icon}</button>`;
-    };
-    const n = changes.count();
-    return `<span class="row bench-btns">${b('terminal', ICON.term, 'Terminal (Ctrl+`)')}${b('files', ICON.files, 'Files')}${b('changes', ICON.changes, n ? `Changes (${n} comment${n === 1 ? '' : 's'})` : 'Changes: what this chat changed', sel ? '' : 'Changes: open a chat first')}${b('side', ICON.side, 'Side chat', sel ? '' : 'Side chat: open a chat first')}${b('split', ICON.beside, 'Second chat: another chat beside this one')}</span>`;
+    return `<header class="chat-top">${sideBtn}<h2>${esc(title)}</h2>${extra}</header>`;
   }
   function picksHtml() {
     const a = agentNow();
@@ -777,7 +718,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   }
   async function takeDocs(files) {
     const k = key();
-    if (!files.length || hubMode() || rewriteMode()) return;
+    if (!files.length || hubMode()) return;
     if (options && options.can && options.can.pdf === false) { flash("This opencode can't take PDFs from Chat."); return; }
     const list = docs[k] = docs[k] || [];
     for (const f of files) {
@@ -839,7 +780,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     return `<div class="chat-after">${deeper}<button type="button" class="btn ghost chat-after-btn${afterOpen ? ' on' : ''}" data-chat-after aria-expanded="${afterOpen}">Start work...</button>${menu}</div>`;
   }
   function paneHtml() {
-    if (!sel && rewriteMode()) return `<div class="chat-pane chat-home is-rw">${topHtml('Rewrite a draft')}<div class="chat-rw" data-rw-home></div></div>`;
     if (!sel && echoing(NEW)) {
       return `<div class="chat-pane">${topHtml('New chat')}<div class="chat-scroll" data-chat-follow><div class="chat-col"><div class="turns">` +
         richRows(echoTurns(NEW), { busy: true, activity: 'Starting' }) + '</div></div></div>' + composeHtml() + '</div>';
@@ -880,26 +820,8 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     if (err) rows += `<p class="hub-error">${esc(err)}</p>`;
     return `<div class="chat-pane">${head}<div class="chat-scroll" data-chat-follow><div class="chat-col">${helpHtml()}${statusHtml()}<div class="turns">${rows}</div></div></div>${composeHtml()}</div>`;
   }
-  /* Put Rewrite a draft's element in its pane, redrawing it when the picker it shows changed. `force`: it was just
-     moved, so draw it now and put focus back where it was. */
-  let rwBar = null, rwSeen = false;
-  function mountRewrite(force = false, focus = null) {
-    if (!rewrite || !el.isConnected) return;
-    const home = el.querySelector('[data-rw-home]');
-    if (!home) { rwBar = null; return; }
-    const moved = !home.contains(rewrite.el);
-    if (moved) home.appendChild(rewrite.el);
-    const now = picksHtml() + popHtml();
-    if (!rwSeen) { rwSeen = true; rwBar = now; rewrite.shown(); }
-    else if (moved || force || now !== rwBar) { rwBar = now; rewrite.paint(); }
-    if (focus) {
-      const box = rewrite.el.querySelector(`[data-keep="${focus.key}"]`);
-      if (box) { box.focus(); if (focus.range) try { box.setSelectionRange(focus.range[0], focus.range[1]); } catch (e) { /* not a text field */ } }
-    }
-  }
   /* Put the hub's element in the New chat pane, keeping focus and the caret if it was being typed in. */
   function mountHub() {
-    mountRewrite();
     if (!hubEl || !el.isConnected) return;
     const home = el.querySelector('[data-hub-home]');
     if (!home || home.contains(hubEl)) return;
@@ -928,14 +850,11 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     const a = document.activeElement, inHub = hubEl && a && hubEl.contains(a) ? a : null;
     const range = inHub && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
     const popFocus = a && el.contains(a) && a.hasAttribute && a.hasAttribute('data-pop-i') ? a.getAttribute('data-pop-i') : null;
-    const inRw = rewrite && a && rewrite.el.contains(a) && a.getAttribute('data-keep') ? { key: a.getAttribute('data-keep'), range: typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null } : null;
     const back = keepFocus(el);
     if (hubEl && el.contains(hubEl)) hubEl.remove();
-    if (rewrite && el.contains(rewrite.el)) rewrite.el.remove();
     morph(core, html); // in place, so a selection, hover and pictures survive an answer streaming in (Chat 4.5.0)
     lastHtml = html; lastFirst = core.firstChild;
     back();
-    mountRewrite(true, inRw);
     if (popFocus != null) { const b = el.querySelector(`[data-pop-i="${popFocus}"]`); if (b) b.focus(); }
     mountHub();
     if (inHub && hubEl.contains(inHub)) { inHub.focus(); if (range) try { inHub.setSelectionRange(range[0], range[1]); } catch (e) { /* not a text field */ } }
@@ -969,7 +888,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   }
   async function takePictures(files) {
     const k = key();
-    if (!files.length || hubMode() || rewriteMode()) return;
+    if (!files.length || hubMode()) return;
     if (options && options.can && options.can.images === false) { flash("This opencode can't take pictures from Chat."); return; }
     const list = pics[k] = pics[k] || [];
     const errors = await addPictures(list, files);
@@ -1046,12 +965,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
         setPick('agent', cycleAgent(agentChoices(), agentNow(), e.shiftKey));
         draw(); focusBox();
       } else if (e.key === 'Escape' && pop) { e.preventDefault(); pop = null; draw(); focusBox(); }
-    } else if (t.matches('[data-rw-input]')) {
-      if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
-        e.preventDefault();
-        setPick('agent', cycleAgent(agentChoices(), agentNow(), e.shiftKey));
-        draw(); focusBox();
-      } else if (e.key === 'Escape' && pop) { e.preventDefault(); pop = null; draw(); focusBox(); }
     } else if (t.matches('[data-pop-q]') || t.matches('[data-pop-i]')) {
       if (popKeys(e)) { e.preventDefault(); if (t.matches('[data-pop-i]')) { const b = el.querySelector('.pop-it.on'); if (b) b.focus(); } }
     } else if (t.matches('[data-chat-rename-box]')) {
@@ -1071,12 +984,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     // A button in a hub chat's first answer (a flow card, Save as note, a suggested action, a choice).
     if (hub && b.closest('.hub-intro') && hub.click(b)) return;
     const d = b.dataset;
-    // The workbench handles its own clicks (bench.js and its tools); from it, the chat only opens files, pictures,
-    // subagent sessions and Sources, and copies code.
-    if (bench.el.contains(b) && d.openFile == null && d.imgView == null && d.copy == null && d.chatOpen == null && d.srcNote == null && d.srcWrong == null && d.srcPage == null) return;
-    if (d.chatOpen != null && (e.altKey || e.metaKey && e.shiftKey)) { split.open(d.chatOpen); bench.open('split', { focus: false }); }
-    else if (d.chatOpen != null) select(d.chatOpen);
-    else if (d.chatBeside != null) { split.open(d.chatBeside); bench.open('split', { focus: false }); draw(); }
+    if (d.chatOpen != null) select(d.chatOpen);
     else if (d.chatArchive != null) archive(d.chatArchive, true);
     else if (d.chatUnarchive != null) archive(d.chatUnarchive, false);
     else if (d.chatArchived != null) { showArchived = d.chatArchived === '1'; draw(); loadList(); }
@@ -1089,7 +997,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
       input.click();
     }
     else if (d.docX != null) { const k = key(); docs[k] = (docs[k] || []).filter(x => x.id !== d.docX); draw(); focusBox(); }
-    else if (d.chatNew != null) { leaveRewrite(); select(null); loadOptions(); }
+    else if (d.chatNew != null) { select(null); loadOptions(); }
     else if (d.chatSide != null) toggleSide();
     else if (d.chatSend != null) send();
     else if (d.chatStop != null) stop();
@@ -1121,9 +1029,6 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
       const r = promptClick(d, (conv && conv.prompts) || [], { answers, custom });
       if (r && r.answer) answer(r.answer); else if (r && r.redraw) draw();
     }
-    // The workbench (Chat 4.0.0): its buttons in the header, a file to open in Files, a picture to look at.
-    else if (d.bench != null) { if (d.bench === 'side' && !sel) { ws.toast('Open a chat first. A side chat asks about the chat in view.', { kind: 'warn' }); return; } bench.toggle(d.bench); }
-    else if (d.openFile != null) { bench.open('files', { focus: false }); workFiles.open(d.openFile); }
     else if (d.imgView != null) viewPicture(b.querySelector('img'));
     else if (d.picX != null) { const k = key(); pics[k] = (pics[k] || []).filter(p => p.id !== d.picX); draw(); focusBox(); }
     // A Sources chip (sources.js, Workshop docs/knowledge.md): open where the fact is kept.
@@ -1154,21 +1059,12 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     if (!visible) return;
     const k = chatKey(e);
     if (!k) return;
-    if (e.target && e.target.closest && e.target.closest('.monaco-editor, .xterm')) return; // the editor and terminal keep their keys
     e.preventDefault();
-    if (k === 'new') { leaveRewrite(); select(null); return; }
+    if (k === 'new') { select(null); return; }
     const to = k === 'jump' ? nextNeedy(order(), sel, needsYou) : stepChat(order(), sel, k === 'prev' ? -1 : 1);
     if (k === 'jump' && !to) { flash('No chat needs you right now.'); return; }
     if (to && to !== sel) select(to);
   });
-  // Ctrl+` opens or closes the terminal, as in most editors.
-  document.addEventListener('keydown', e => {
-    if (!visible || !e.ctrlKey || e.altKey || e.metaKey || (e.key !== '`' && e.code !== 'Backquote')) return;
-    e.preventDefault();
-    bench.toggle('terminal');
-    if (!bench.state().open) focusBox();
-  });
-  if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (workFiles.unsaved().length) { e.preventDefault(); e.returnValue = ''; } });
 
   /* Chat 4.7.0 (connector 1.41.0): a local model that sat idle is unloaded by its server; ask the connector to load it
      again as Chat comes into view or you start typing, so the answer does not wait for that. At most once a minute. */
@@ -1180,9 +1076,7 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
   };
   ws.on('visible', p => { inView = !!(p && p.visible); if (inView) warm(); });
   el.addEventListener('focusin', warm);
-  if (rewrite) rewrite.setBar({ picks: picksHtml, pop: popHtml });
   draw();
-  bench.start();
   return {
     el,
     /* main.js calls this when Chat comes into view or leaves it. */
@@ -1195,9 +1089,9 @@ export function startChat(ws, { hub = null, hubEl = null, rewrite = null, asksHt
     },
     mountHub,
     /* Open one chat (#/chat/<session>, an Inbox Open); null: New chat. `hub`: New chat with the hub's box. */
-    open(session, { hub: wantHub = false, rewrite: wantRewrite = false } = {}) {
-      if (!session && (wantHub || wantRewrite)) { pick = { ...pick, agent: wantRewrite && rewrite ? REWRITE : HUB }; writeJson(PICK_KEY, pick); }
-      else if (!session) leaveRewrite();
+    open(session, { hub: wantHub = false } = {}) {
+      if (!session && wantHub) { pick = { ...pick, agent: HUB }; writeJson(PICK_KEY, pick); }
+      else if (!session && pick.agent === 'rewrite') { pick = { ...pick, agent: '' }; writeJson(PICK_KEY, pick); }
       select(session); loadList();
     },
     /* A question from the hub (Chat 4.5.0): a quick answer in a new chat. False when this opencode has no Quick. */

@@ -167,11 +167,10 @@ test('project sheet: create sends only what was typed; edit sends only what chan
   assert.doesNotMatch(projectSheetHtml(), /Folder/, 'no folders in 2.0');
 });
 
-test('view prefs: the project filter and Ledger, Floor or List (7.0.0); bad storage gives the defaults; the 1.x sidebar key is removed', () => {
+test('view prefs: the project filter and the Ledger (Floor and List gone in 8.0.0); bad storage gives the defaults; the 1.x sidebar key is removed', () => {
   assert.deepEqual(cleanView({ project: 'orders-api', folders: [1] }), { v: 2, project: 'orders-api', lanes: 'ledger', hideSetup: false });
-  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { v: 2, project: 'all', lanes: 'list', hideSetup: false });
-  assert.equal(cleanView({ lanes: 'floor' }).lanes, 'ledger', 'a Floor stored before 7.0.0 was only the old default: Ledger now');
-  assert.equal(cleanView({ v: 2, lanes: 'floor' }).lanes, 'floor', 'Floor picked since 7.0.0 is kept');
+  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { v: 2, project: 'all', lanes: 'ledger', hideSetup: false }, 'a stored List opens the Ledger');
+  assert.equal(cleanView({ v: 2, lanes: 'floor' }).lanes, 'ledger', 'a stored Floor opens the Ledger');
   assert.equal(cleanView({ hideSetup: true }).hideSetup, true, 'Hide on setup is remembered');
   assert.equal(cleanView({ hideSetup: 'yes' }).hideSetup, false);
   assert.equal(cleanView({ lanes: 'grid' }).lanes, 'ledger', 'anything else is the Ledger');

@@ -17,7 +17,7 @@ import { pickable, boardFeed } from '../board.js';
 import { projectFilterHtml, inProject, projectFilter, projectChip } from './projects.js';
 import { reviewsHtml } from './pr-reviews.js';
 import { noticedHtml, noticedCount } from './noticed.js';
-import { floorHtml, epicPanelHtml, rowsHtml, onboardPickHtml, coverPickHtml } from './floor.js';
+import { epicPanelHtml, onboardPickHtml, coverPickHtml } from './floor.js';
 import { ledgerHtml } from './ledger.js';
 import { liveHtml } from './live.js';
 import { docsFor, docsRowHtml, docPickHtml } from './docs.js';
@@ -355,22 +355,10 @@ export function lanesHtml() {
   const top = (S.digestHtml ? S.digestHtml(h) : '') + (onboardTop ? onboardTop() : '') + adoNoticeHtml();
   if (noticed) return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${noticedHtml()}</div>`;
   if (teach) return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${teachHtml()}</div>`;
-  // Builds 7.0.0: Ledger (default) is runs, the open run's timeline and its details under a thin floor strip
-  // (ledger.js). Floor (6.4.0) draws the same cards as stations on a line; List (6.7.0) is rows with a station track.
-  const view = laneView();
-  const views = `<div class="seg ln-views" role="group" aria-label="View">${LANE_VIEWS.map(([k, label]) =>
-    `<button type="button" class="seg-b${k === view ? ' on' : ''}" data-lane-view="${k}" aria-pressed="${k === view}">${label}</button>`).join('')}</div>`;
-  const body = view === 'list' ? rowsHtml(data, sel, panel) : view === 'floor' ? floorHtml(data, sel, panel) : ledgerHtml(data, sel, panel);
-  return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}${views}</div>${dropMoreHtml()}${projectFilterHtml(workItems())}${body}</div>`;
+  // Builds 8.0.0: the Ledger (ledger.js) is the one view: runs, the open run's timeline and its details under a thin
+  // floor strip. Floor and List are gone.
+  return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${projectFilterHtml(workItems())}${ledgerHtml(data, sel, panel)}</div>`;
 }
-/** The Agents tab's views (Builds 7.0.0): Ledger is the default. */
-export const LANE_VIEWS = [['ledger', 'Ledger'], ['floor', 'Floor'], ['list', 'List']];
-/** Ledger, Floor or List, kept in this browser with the project filter (local.js). Ledger is the default; 6.6's 'rows'
-    reads as List. */
-export const laneView = () => {
-  const v = S.view && S.view.lanes;
-  return v === 'list' || v === 'rows' ? 'list' : v === 'floor' ? 'floor' : 'ledger';
-};
 /** The tab bar's count on Lanes: cards waiting on you. */
 export function lanesCount() { return lanesData('all').counts.mine + teachBlocking(); }
 /** The run open in the lanes' panel, for wantedFiles (its gate's file is read inline). */

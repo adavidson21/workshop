@@ -9,7 +9,6 @@ import { appendText, errText, httpJson, oc, parseProviders, permissions, questio
 import { loadState } from "./opencode-connect.mjs";
 import { broadcastLive } from "./live.mjs";
 import { v1Turn } from "./chat-parts.mjs";
-import { ptyEvent } from "./pty.mjs";
 import { chatChanged, chatText } from "./chat-live.mjs";
 
 /** A model's reasoning effort levels (opencode's variants, such as low, medium, high), when it has any (connector 1.39.0). */
@@ -377,10 +376,6 @@ export function makeV1(url) {
           upsertSession(sid, { command: `/${p.name}${p.arguments ? " " + p.arguments : ""}` });
           linkFrom(sid, () => folderForArgs(p.arguments), `/${p.name} ${p.arguments || ""}`.trim());
           break;
-        case "pty.exited":
-        case "pty.deleted":
-          ptyEvent(ev.type, p);
-          return false;
         case "server.instance.disposed":
         case "global.disposed":
           later(() => loadState().then(broadcastLive, () => {}), 500);

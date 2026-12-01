@@ -26,7 +26,6 @@ import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel } from './fa
 import { confirmOutside } from '../../../../shared/outside.js';
 import { useApps } from '../../../../shared/capture.js';
 import { loadView, saveView, pruneView } from './local.js';
-import { captureFloor, playFloor, placePop } from './floor-motion.js';
 import { pickLive } from './live.js';
 import { notebookRoute } from './doc.js';
 import { digestCard, digestHtml } from './digest.js';
@@ -604,7 +603,6 @@ const ENTERS = [
   ['.menu', el => el.getAttribute('style')],
   ['.pickup'],
   ['.guide'],
-  ['.fl-pop', el => el.getAttribute('data-pop-for')],
 ];
 // Replace the page, keeping focus and the caret in whatever the user was typing in.
 let lastHtml = null, lastFirst = null;
@@ -625,16 +623,12 @@ function paint() {
   const sel = key && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   const draftTop = key ? a.scrollTop : 0;
   const shown = ENTERS.map(([q, id]) => { const el = app.querySelector(q); return el ? (id ? id(el) : true) : null; });
-  const flip = captureFloor(app);
   app.innerHTML = html;
   lastHtml = html; lastFirst = app.firstChild;
   // Board and Health show the board half's page under the tab bar (board.js); a run's page hides it.
   buildsTab(S.ui.run ? 'run' : S.ui.tab);
   // Entry animations play once: an element that was already on screen keeps still through repaints.
   ENTERS.forEach(([q, id], i) => { const el = app.querySelector(q); if (el && shown[i] !== null && shown[i] === (id ? id(el) : true)) el.classList.add('still'); });
-  // The floor (Builds 6.12.0): cards slide to their new station, loops stay in phase, the open card's popup sits by it.
-  playFloor(app, flip);
-  placePop(app, true);
   pollLive();
   loadFiles();
   if (keyWanted) tryKey();
@@ -678,8 +672,6 @@ function schedule() {
 }
 document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
 // The floor's popup follows its card when the page scrolls or the window changes size.
-window.addEventListener('scroll', () => placePop(app, false), { passive: true, capture: true });
-window.addEventListener('resize', () => placePop(app, false));
 document.addEventListener('pointerup', () => {
   pointerDown = false;
   if (deferred) { deferred = false; setTimeout(schedule, 0); }
@@ -1179,7 +1171,6 @@ listen('click', ev => {
   if (tb) { setTab(tb.getAttribute('data-tab')); return; }
   // Lanes (lanes.js): open or close a card's panel, filter, start from the drop box.
   // The floor's popup (Builds 6.12.0): a click anywhere outside it (and not on another card) closes it, then goes on.
-  if (ui().laneSel && app.querySelector('.fl-pop') && !t.closest('.fl-pop, [data-lane-open], .modal, .menu, .toasts')) { ui().laneSel = null; setBoardDrawer(''); schedule(); }
   const lo = t.closest('[data-lane-open]');
   if (lo) {
     const k = lo.getAttribute('data-lane-open');
@@ -1191,9 +1182,6 @@ listen('click', ev => {
   if (t.closest('[data-lane-close]')) { ui().laneSel = null; setBoardDrawer(''); paint(); return; }
   const lf = t.closest('[data-lane-filter]');
   if (lf) { ui().laneFilter = lf.getAttribute('data-lane-filter'); paint(); return; }
-  // Ledger, Floor or List (Builds 7.0.0), kept with the project filter; a station's +N more.
-  const lv = t.closest('[data-lane-view]');
-  if (lv) { const v = lv.getAttribute('data-lane-view'); S.view.lanes = v === 'list' || v === 'floor' ? v : 'ledger'; saveViewNow(); paint(); return; }
   // Onboard a product from Builds (6.6.0): the picker lists your products from Settings; a pick runs product.onboard.
   if (t.closest('[data-onboard-toggle]')) { ui().onboardPick = !ui().onboardPick; if (ui().onboardPick) { ui().coverPick = false; readProducts(); } paint(); return; }
   // Add regression tests (6.8.0): the same product list; a pick runs tests.cover with the optional area.
@@ -1221,8 +1209,6 @@ listen('click', ev => {
   if (dLink) { const f = dLink.getAttribute('data-doc-folder'); const path = dLink.getAttribute('data-doc-link'); act(() => setDocLink(f, path, true), () => { ui().docPick = null; if (ui().drafts) ui().drafts['docs:q'] = ''; toast('Linked. The doc shows this card in Notes.'); }, 'doc:' + f); return; }
   const dUn = t.closest('[data-doc-unlink]');
   if (dUn) { const f = dUn.getAttribute('data-doc-folder'); act(() => setDocLink(f, dUn.getAttribute('data-doc-unlink'), false), () => toast('Unlinked'), 'doc:' + f); return; }
-  const fmore = t.closest('[data-floor-more]');
-  if (fmore) { const k = fmore.getAttribute('data-floor-more'); ui().floorOpen = { ...(ui().floorOpen || {}), [k]: !(ui().floorOpen || {})[k] }; paint(); return; }
   if (t.closest('[data-lane-start]')) { dropGo(); return; }
   // Noticed (Builds 6.1.0): start as a Quick change, send to Tasks, or dismiss.
   const obsStart = t.closest('[data-obs-start]');
@@ -1619,7 +1605,6 @@ listen('change', ev => {
 document.addEventListener('keydown', ev => {
   const overlay = ui().menu || ui().remove || ui().file || ui().settings || ui().start || ui().repo || ui().repos || ui().project || ui().projects || ui().move;
   if (ev.key === 'Escape' && overlay) { closeOverlays(); paint(); return; }
-  if (ev.key === 'Escape' && ui().laneSel && app.querySelector('.fl-pop')) { const k = ui().laneSel; ui().laneSel = null; paint(); const c = [...app.querySelectorAll('[data-lane-open]')].find(el => el.getAttribute('data-lane-open') === k); if (c) c.focus(); return; }
   // Go through them: keys for the row in view, unless you are typing.
   if (!ui().walk || overlay || ui().tab !== 'inbox' || ui().run || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const tg = ev.target;
@@ -1679,7 +1664,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) fetc
 var liveBusy = false; // eslint-disable-line no-var -- paint() may call pollLive before this line runs
 function openLiveSession() {
   const k = ui().laneSel || '';
-  if (!k || S.ui.tab !== 'lanes' || !app.querySelector('.fl-pop, .ln-panel')) return null;
+  if (!k || S.ui.tab !== 'lanes' || !app.querySelector('.ln-panel')) return null;
   if (k.startsWith('session:')) return { sid: k.slice(8), busy: true };
   const it = itemForFolder(k);
   const ses = it ? itemSession(it) : null;
