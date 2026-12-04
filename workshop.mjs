@@ -1569,9 +1569,10 @@ function listenOnce() {
 /** Where Claude desktop keeps its MCP servers, per platform. */
 export function claudeDesktopConfig(env = process.env, platform = process.platform) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
-  if (platform === 'win32') return path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json');
-  return path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'Claude', 'claude_desktop_config.json');
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  if (platform === 'darwin') return P.join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+  if (platform === 'win32') return P.join(env.APPDATA || P.join(home, 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json');
+  return P.join(env.XDG_CONFIG_HOME || P.join(home, '.config'), 'Claude', 'claude_desktop_config.json');
 }
 
 /** The command that starts the server, with full paths (desktop apps do not see the shell's PATH). */

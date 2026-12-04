@@ -229,6 +229,7 @@ test('setup: Claude desktop config keeps other servers; skills copy to opencode'
     fs.writeFileSync(file, '{bad');
     await assert.rejects(addToClaudeDesktop(file, {}), /not valid JSON/);
     assert.match(claudeDesktopConfig({ HOME: '/h' }, 'darwin'), /Library\/Application Support\/Claude\/claude_desktop_config\.json$/);
+    assert.equal(claudeDesktopConfig({ USERPROFILE: 'C:\\Users\\a', APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }, 'win32'), 'C:\\Users\\a\\AppData\\Roaming\\Claude\\claude_desktop_config.json');
 
     const skills = copySkillsTo(path.join(f.home, 'oc-skills'));
     assert.deepEqual(skills.map(s => path.basename(s)).sort(), ['workshop-one-on-one-prep', 'workshop-standup', 'workshop-weekly-status']);
