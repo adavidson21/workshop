@@ -6,14 +6,18 @@
 //   <server>__<tool>          every tool on the MCP servers you added (the mcp connector): read-only tools run;
 //                             any other tool call waits in Approvals
 //   workshop__approval_status where a change you asked for stands, and its result once approved
+//   workshop__<tool>          the manager tools (agent/lib/manager-tools.mjs, docs/manager-mcp.md): tasks, people,
+//                             roadmaps, notes, knowledge; only the areas switched on (workshop mcp access)
 //
 // Same key and rules as /api/tools: the agent token, no web pages, nothing an agent can confirm itself.
+
+import { allowedTools, readAccess, runTool, ToolError } from './manager-tools.mjs';
 
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const clean = s => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
 
 /** The tools, with what each maps to. Built fresh for every list and call (connectors come and go). */
-export async function catalog(connectors) {
+export async function catalog(connectors, manager) {
   const out = [];
   const seen = new Set();
   const add = t => { if (t.name.length <= 64 && !seen.has(t.name)) { seen.add(t.name); out.push(t); } };
@@ -37,6 +41,11 @@ export async function catalog(connectors) {
       });
     }
   }
+  if (manager) {
+    for (const t of allowedTools(readAccess(manager.home))) {
+      add({ name: `workshop__${t.name}`, kind: 'manager', tool: t.name, readOnly: !t.write, description: t.description, inputSchema: t.inputSchema });
+    }
+  }
   add({
     name: 'workshop__approval_status', kind: 'status', readOnly: true,
     description: 'Where a change you asked for stands: waiting, approved (with its result), rejected (with the note) or failed.',
@@ -54,14 +63,20 @@ function asked(r) {
   return text(r);
 }
 
-async function callTool(name, args, { connectors, approvals }) {
-  const t = (await catalog(connectors)).find(x => x.name === name);
+async function callTool(name, args, { connectors, approvals, manager }) {
+  const t = (await catalog(connectors, manager)).find(x => x.name === name);
   if (!t) return text(`There is no tool ${name}.`, true);
   try {
     if (t.kind === 'status') {
       const r = approvals.get(String(args && args.id || ''));
       if (!r) return text(`There is no approval ${args && args.id}.`, true);
       return text({ id: r.id, status: r.status, title: r.title, ...(r.result !== undefined ? { result: r.result } : {}), ...(r.error ? { error: r.error } : {}), ...(r.note ? { note: r.note } : {}) });
+    }
+    if (t.kind === 'manager') {
+      try { return text(await runTool(t.tool, args || {}, { ...manager, access: readAccess(manager.home) })); } catch (e) {
+        if (e instanceof ToolError) return text(e.message, true);
+        throw e;
+      }
     }
     if (t.kind === 'connector') {
       const r = await connectors.callForAgent(t.connector, t.action, { args: args || {} });
@@ -88,12 +103,12 @@ async function one(m, deps) {
         protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'workshop', version: deps.version },
-        instructions: 'Workshop on this computer: your outside connections (Cloudflare, Google Play, MCP servers). Reads run at once. Anything that changes something outside waits for the person to approve it in Workshop; you get an approval id to check with workshop__approval_status. Never ask for or handle tokens.'
+        instructions: 'Workshop on this computer: the manager\'s own record (workshop__brief, tasks, people, 1:1s, roadmaps, notes, knowledge) and your outside connections (Cloudflare, Google Play, MCP servers). Reads run at once. Anything that changes something outside waits for the person to approve it in Workshop; you get an approval id to check with workshop__approval_status. Never ask for or handle tokens.'
       });
     }
     case 'ping': return ok({});
     case 'tools/list': {
-      const tools = (await catalog(deps.connectors)).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: t.readOnly, openWorldHint: t.kind !== 'status' } }));
+      const tools = (await catalog(deps.connectors, deps.manager)).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: { readOnlyHint: t.readOnly, openWorldHint: t.kind !== 'status' && t.kind !== 'manager' } }));
       return ok({ tools });
     }
     case 'tools/call': {

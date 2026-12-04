@@ -4,7 +4,7 @@
 [![release](https://img.shields.io/github/v/release/adavidson21/workshop)](https://github.com/adavidson21/workshop/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A local-first workspace for engineering managers: tasks, 1:1s, roadmaps, notes and AI coding agents in one window, with no accounts and no server holding your data.**
+**An engineering manager's private record, kept on your own computer and usable from Claude: tasks, 1:1 notes, people, roadmaps, notes and your product knowledge, with no accounts and no server holding your data.**
 
 **Live:** [workshop.alexisdavidson.org](https://workshop.alexisdavidson.org) runs in the browser with nothing to install.
 
@@ -12,7 +12,19 @@
 
 ## Why
 
-An engineering manager's day is split across a tracker, a notes app, a doc for 1:1s, a roadmap slide and now a terminal running coding agents. Workshop puts them side by side with one look, one capture shortcut and one "what needs me" list, and keeps the data on the manager's own computer so it can be used on a locked-down work laptop.
+AI apps like Claude desktop, Claude Code and opencode now handle the chat and the coding agents. What they don't have is what a manager knows: what you owe people, what came up in last week's 1:1, who shipped what this quarter, where the roadmap stands and how your products work. That record is private, so it shouldn't live in a shared HR tool or someone else's cloud.
+
+Workshop keeps it as plain files on your computer, gives you focused apps to keep it up to date, and serves it to Claude as an MCP server with skills for 1:1 prep, weekly status and standup. Claude does the talking; Workshop remembers.
+
+## Use it from Claude
+
+Install Workshop (below), then:
+
+- **Claude Code:** `/plugin marketplace add adavidson21/workshop`, then `/plugin install workshop@workshop`. You get the tools and three skills: `one-on-one-prep`, `weekly-status` and `standup`.
+- **Claude desktop:** run `workshop mcp setup`, then restart Claude desktop.
+- **opencode:** already connected through Workshop's agent (eng-agents' installer); `workshop mcp setup` adds the skills.
+
+Then ask things like "prep my 1:1 with Sam", "draft my weekly status" or "add a task to follow up with Priya on Friday". People data (receipts, 1:1 notes, goals) is off for Claude until you run `workshop mcp access people on`, and concerns never leave People. Design and the full tool list: [docs/manager-mcp.md](docs/manager-mcp.md).
 
 ## How it's built
 
@@ -25,6 +37,7 @@ flowchart LR
   shell -->|"paired, 127.0.0.1"| agent["Workshop agent<br/>Node, standard library only"]
   agent --> files[("Plain files<br/>in your data folder")]
   agent --> conn["Connectors<br/>Azure DevOps, GitHub,<br/>opencode, Cloudflare, MCP"]
+  claude["Claude desktop,<br/>Claude Code, opencode"] -->|"MCP: workshop mcp serve"| files
   conn --> tandem["Tandem coding agents<br/>(eng-agents)"]
 ```
 

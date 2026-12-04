@@ -1,0 +1,12 @@
+{
+  "name": "workshop",
+  "owner": { "name": "Alexis Davidson" },
+  "metadata": { "description": "Workshop: an engineering manager's private, local record, for Claude." },
+  "plugins": [
+    {
+      "name": "workshop",
+      "source": "./plugin",
+      "description": "Your Workshop tasks, people and 1:1s, roadmaps, notes and knowledge base as tools, plus skills for 1:1 prep, weekly status and standup. Data stays on your computer."
+    }
+  ]
+}

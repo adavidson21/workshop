@@ -461,8 +461,22 @@ document.getElementById('allow').addEventListener('click', function () {
     sendJson(res, 200, { result }, {});
   }
 
+  // The manager tools' data access: the same store and files, telling open windows about each write as a PUT does.
+  const managerDeps = {
+    home,
+    store: {
+      get: (app, c) => store.get(app, c),
+      put: async (app, c, body) => { const saved = await store.put(app, c, body); events.send('data', { app, collection: c, rev: saved.rev, updatedAt: saved.updatedAt, client: null }); return saved; }
+    },
+    files: {
+      list: (app, f) => files.list(app, f),
+      read: (app, f) => files.read(app, f),
+      put: async (app, f, body) => { const saved = await files.put(app, f, body); events.send('file', { app, path: f, mtime: saved.mtime, client: null }); return saved; }
+    }
+  };
+
   /**
-   * /api/mcp: Workshop as an MCP server for opencode (docs/agent-api.md, MCP for agents). The same key and rules as
+   * /api/mcp: Workshop as an MCP server for opencode (docs/agent-api.md, MCP for agents), with the manager tools. The same key and rules as
    * /api/tools: the agent token (as X-Workshop-Agent-Token, or Authorization: Bearer), never from a web page.
    */
   async function handleMcpRequest(req, res) {
@@ -472,7 +486,7 @@ document.getElementById('allow').addEventListener('click', function () {
     if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST', 'Content-Type': 'application/json' }); res.end(JSON.stringify({ code: 'method_not_allowed', error: 'Use POST. Workshop answers in JSON; it has no event stream.' })); return; }
     let body;
     try { body = await readJsonBody(req, MB); } catch { sendJson(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not valid JSON.' } }, {}); return; }
-    const r = await handleMcp(body, { connectors, approvals, version: VERSION });
+    const r = await handleMcp(body, { connectors, approvals, version: VERSION, manager: managerDeps });
     if (r.body === null) { res.writeHead(202); res.end(); return; }
     sendJson(res, r.status, r.body, {});
   }

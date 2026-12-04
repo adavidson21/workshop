@@ -463,6 +463,7 @@ A write a connector marks `agent: "ask"`, asked for by an agent through `/api/to
 - `<connector>__<action>`: every connector action agents may use. Reads run (`readOnlyHint: true`); writes marked `agent: "ask"` answer with an approval id.
 - `<server>__<tool>`: every tool on the MCP servers you added. Read-only ones run; the rest answer with an approval id.
 - `workshop__approval_status` (`{id}`): where a request stands, and its result once approved.
+- `workshop__<tool>`: the manager tools ([manager-mcp.md](manager-mcp.md)): `brief`, `tasks_list`, `people_list`, `person`, `one_on_one_notes`, `roadmaps_list`, `roadmap`, `notes_search`, `note_read`, `knowledge`, and the local writes `task_add`, `task_done`, `note_append`, `receipt_log`. Only the areas switched on in `<home>/ai-access.json` (`workshop mcp access`) are listed; People is off by default. Writes tell open windows as a `PUT` does (`data` and `file` events). The same tools, without the prefix, are served on stdio by `workshop mcp serve`.
 
 A failure is a tool result with `isError: true` and the reason in words.
 
