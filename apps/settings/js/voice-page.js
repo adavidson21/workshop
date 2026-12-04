@@ -1,8 +1,7 @@
 /* Settings, Writing (docs/writing.md): three pages, Voice, Audiences and Rules.
-   Voice: samples per audience, Build my style guide and the style guide (editable). Rewrite a draft left
-   Chat in Chat 5.0.0; answers it saved before then in Chat's `writing-feedback` collection are still applied here
-   (shared/voice.js, applyPending). Audiences: caps, rules, shared rules, banned words.
-   Rules: what it learned, by status. Saves Settings' `writing` collection meta (voice-model.js); the AI steps go
+   Voice: samples per audience, Build my style guide and the style guide (editable). Audiences: caps, rules, shared
+   rules, banned words. Rules: what Rewrite a draft learned before it left (Chat 5.0.0), by status. All of it goes
+   into voice.md for Tandem's writer. Saves Settings' `writing` collection meta (voice-model.js); the AI steps go
    through the opencode connector's voice.run and voice.result (read-only agent, needs Hub on). */
 import { placeName } from '../../../shared/sent.js';
 import * as V from './voice-model.js';
@@ -14,7 +13,7 @@ const POLL_MS = 2000, WAIT_MS = 20 * 60 * 1000; // 20 minutes: a local model on 
 
 export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   let env = null, val = V.defaults();
-  let busy = '';                 // 'style' | 'rewrite' | 'learn' while an AI step runs
+  let busy = '';                 // 'style' while the style guide is being built
   let showSamples = '';          // audience id whose samples are listed
 
   const voiceEl = pageEl('writing-voice'), audEl = pageEl('writing-audiences'), rulesEl = pageEl('writing-rules');
@@ -28,14 +27,6 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
     if (env && env.schema !== V.SCHEMA) env = null;
     val = V.fromEnvelope(env).value;
     paint();
-    await applyChat();
-  }
-  // Answers from Chat's Rewrite a draft not applied yet: samples, rules and learned changes.
-  async function applyChat() {
-    let fb = null;
-    try { fb = await ws.data.get(V.FEEDBACK, { app: 'chat' }); } catch { return; }
-    const items = fb && Array.isArray(fb.items) ? fb.items : [];
-    if (V.applyPending(val, items) !== val) await save(v => V.applyPending(v, items));
   }
   async function save(change, msg) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -115,7 +106,7 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
   function paintStyle() {
     const n = V.totalSamples(val);
     styleSec.innerHTML = `<h2>Style guide</h2>
-      <p class="sub">A one-page description of how you write, made from your samples. Every rewrite reads it, and Tandem's writer uses it when it writes as you (saved as <span class="mono">settings/voice.md</span>). Fix anything that is wrong and save.</p>
+      <p class="sub">A one-page description of how you write, made from your samples. Tandem's writer uses it when it writes as you (saved as <span class="mono">settings/voice.md</span>). Fix anything that is wrong and save.</p>
       <div class="acts left"><button type="button" class="btn${val.style ? '' : ' primary'}" data-build${!n || busy ? ' disabled' : ''}>${busy === 'style' ? 'Building...' : val.style ? 'Rebuild from samples' : 'Build my style guide'}</button>
         ${n ? '' : '<span class="cfg-help">Add samples first.</span>'}</div>
       <form class="wv-style-form">
@@ -142,7 +133,7 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
       <form class="wv-shared-form">
         <div class="cfg-row"><label>Rules, one per line</label><textarea class="cfg-input" rows="5" data-shared>${esc(val.shared.join('\n'))}</textarea></div>
         <div class="cfg-row"><label>Banned words, one per line</label><textarea class="cfg-input" rows="5" data-banned>${esc(val.banned.join('\n'))}</textarea></div>
-        <p class="cfg-help">Every rewrite is also checked for em dashes, banned words and length. Anything found shows as a warning; the text is never changed for you.</p>
+        <p class="cfg-help">Tandem's writer reads these as part of voice.md.</p>
         <div class="acts left"><button class="btn">Save</button></div>
       </form>`;
   }
@@ -157,10 +148,15 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
           <span class="pill-tag">${esc(name(r.audience))}</span>${r.reader ? `<span class="pill-tag">${esc(r.reader)}</span>` : ''}
           ${acts.map(([s, l]) => `<button type="button" class="btn ghost small" data-set="${s}">${l}</button>`).join('')}</li>`).join('')}</ul>` : '<p class="state">None</p>'}`;
     };
-    rulesSec.innerHTML = `<h2>What it learned</h2>
-      <p class="sub">From your feedback on rewrites. A reason you give for not using a draft becomes active right away. A change it sees in your edits is proposed first and becomes active the second time it shows up. Only active and pinned rules are used.</p>
-      ${group('proposed', 'Proposed', 'Seen once in your edits.', [['active', 'Approve'], ['rejected', 'Reject']])}
-      ${group('active', 'Active', 'Used in every rewrite for its audience.', [['pinned', 'Pin'], ['rejected', 'Reject']])}
+    if (!val.rules.length) {
+      rulesSec.innerHTML = `<h2>Learned rules</h2>
+        <p class="sub">No learned rules. Put rules you want Tandem's writer to follow under Audiences.</p>`;
+      return;
+    }
+    rulesSec.innerHTML = `<h2>Learned rules</h2>
+      <p class="sub">What Rewrite a draft learned from your feedback before it left Workshop. Active and pinned rules go into voice.md for Tandem's writer.</p>
+      ${group('proposed', 'Proposed', 'Seen once in your edits. Not used until you approve it.', [['active', 'Approve'], ['rejected', 'Reject']])}
+      ${group('active', 'Active', 'Used for its audience.', [['pinned', 'Pin'], ['rejected', 'Reject']])}
       ${group('pinned', 'Pinned', 'Always kept.', [['active', 'Unpin']])}
       ${group('rejected', 'Rejected', 'Kept so it is not proposed again.', [['proposed', 'Restore'], ['delete', 'Delete']])}`;
   }
@@ -228,7 +224,6 @@ export async function mountWriting({ ws, toast, pageEl, sleep = ms => new Promis
     if (busy) return;
     try { const fresh = await ws.data.get(V.COLLECTION); if (fresh && fresh.schema === V.SCHEMA && (!env || fresh.rev !== env.rev)) { env = fresh; val = V.fromEnvelope(env).value; paint(); } } catch { /* keep */ }
   });
-  ws.data.subscribe(V.FEEDBACK, () => { if (!busy) applyChat(); }, { app: 'chat' });
   await load();
   return { reload: load };
 }

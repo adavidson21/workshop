@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import { BUILTINS, attHtml, cycleAgent, diffHtml, filesIn, matchCommands, matchModels, modelFromKey, modelKey, modelLabel, parseInput, partsHtml, popupFor, promptClick, promptHtml, questionAnswers, richRows, splitRevert, tokens, toolHtml, workspacePath } from '../js/parts.js';
 import { inline, mdHtml } from '../js/md.js';
 
-test('the composer reads !shell, /commands (Chat\'s own and opencode\'s) and plain text', () => {
+test('the composer reads /commands (Chat\'s own and opencode\'s) and plain text; ! is plain text since Chat 6.0.0', () => {
   assert.deepEqual(parseInput('  '), { kind: 'empty' });
-  assert.deepEqual(parseInput('!git status'), { kind: 'shell', command: 'git status' });
-  assert.deepEqual(parseInput('!'), { kind: 'empty' });
+  assert.deepEqual(parseInput('!git status'), { kind: 'text', text: '!git status' });
+  assert.deepEqual(parseInput('/status'), { kind: 'command', name: 'status', args: '' }, "opencode's own /status (Tandem's)");
   assert.deepEqual(parseInput('/undo'), { kind: 'builtin', name: 'undo', args: '' });
   assert.deepEqual(parseInput('/spike how does auth\nwork'), { kind: 'command', name: 'spike', args: 'how does auth\nwork' });
   assert.deepEqual(parseInput('//etc/hosts is odd'), { kind: 'text', text: '/etc/hosts is odd' });
   assert.deepEqual(parseInput('fix the build'), { kind: 'text', text: 'fix the build' });
   assert.ok(BUILTINS.some(b => b.name === 'compact'));
+  assert.ok(!BUILTINS.some(b => b.name === 'fork' || b.name === 'status'));
 });
 
 test('popups: / at the start, @ after a space; commands match by prefix first; picked files still in the text', () => {

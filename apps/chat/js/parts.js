@@ -16,10 +16,8 @@ export const BUILTINS = [
   { name: 'undo', description: 'Undo the last message and its file changes' },
   { name: 'redo', description: 'Bring back what undo took back' },
   { name: 'compact', description: 'Summarize this chat to free up context' },
-  { name: 'fork', description: 'Copy this chat into a new one, to try another way' },
   { name: 'rename', description: 'Rename this chat: /rename <name>' },
   { name: 'copy', description: 'Copy the whole chat as text' },
-  { name: 'status', description: "opencode's MCP servers, language servers and formatters" },
   { name: 'models', description: 'Pick a model' },
   { name: 'agents', description: 'Pick an agent' },
   { name: 'sessions', description: 'Show every opencode session' },
@@ -32,7 +30,6 @@ const BUILTIN = new Set(BUILTINS.map(b => b.name));
 
 /**
  * What the composer's text asks for:
- * - {kind: 'shell', command} for !command
  * - {kind: 'builtin', name, args} for one of BUILTINS
  * - {kind: 'command', name, args} for any other /name
  * - {kind: 'text', text} otherwise. A leading // sends a message that starts with /.
@@ -40,7 +37,6 @@ const BUILTIN = new Set(BUILTINS.map(b => b.name));
 export function parseInput(raw) {
   const text = String(raw == null ? '' : raw).trim();
   if (!text) return { kind: 'empty' };
-  if (text.startsWith('!')) { const command = text.slice(1).trim(); return command ? { kind: 'shell', command } : { kind: 'empty' }; }
   if (text.startsWith('//')) return { kind: 'text', text: text.slice(1) };
   const m = /^\/([A-Za-z0-9._:-]+)(?:\s+([\s\S]*))?$/.exec(text);
   if (m) {
@@ -217,12 +213,12 @@ export function metaHtml(turn) {
 }
 
 /** Turns as HTML rows. Consecutive answers from opencode (one per step) share one block and one meta line. */
-/* Actions on one message (Chat 4.6.0), shown on hover: Copy on every message; Undo from here on yours and Fork from
-   here on answers, which change or copy the chat and so wait until opencode is idle. */
+/* Actions on one message (Chat 4.6.0), shown on hover: Copy on every message; Undo from here on yours, which changes
+   the chat and so waits until opencode is idle. Fork from here left in Chat 6.0.0. */
 function actsHtml(kind, id, busy) {
   if (!id) return '';
   const b = (attr, label, title) => `<button type="button" class="lnk" ${attr}="${esc(id)}" title="${title}">${label}</button>`;
-  return `<span class="turn-acts">${b('data-turn-copy', 'Copy', 'Copy this message')}${busy ? '' : kind === 'you' ? b('data-turn-undo', 'Undo from here', 'Undo this message and everything after it, with their file changes. Its text comes back to the box.') : b('data-turn-fork', 'Fork from here', 'A new chat with everything up to here')}</span>`;
+  return `<span class="turn-acts">${b('data-turn-copy', 'Copy', 'Copy this message')}${busy || kind !== 'you' ? '' : b('data-turn-undo', 'Undo from here', 'Undo this message and everything after it, with their file changes. Its text comes back to the box.')}</span>`;
 }
 
 /** The text of a message, or of an answer and the steps after it up to your next message, for Copy. */
@@ -344,7 +340,7 @@ export function splitRevert(turns, revertId) {
 
 export const HELP = [
   ['Enter', 'Send'], ['Shift+Enter', 'New line'], ['Tab, Shift+Tab', 'Switch agent'], ['/', 'Commands (yours and opencode\'s)'],
-  ['@', 'Attach a workspace file'], ['!', 'Run a shell command in the workspace'], ['Up', 'Last message (empty box)'], ['Esc twice', 'Stop opencode'],
+  ['@', 'Attach a workspace file'], ['Up', 'Last message (empty box)'], ['Esc twice', 'Stop opencode'],
   ['Paste or drop a picture', 'Send it with the message'], 
   ['Alt+N', 'New chat'], ['Alt+Up, Alt+Down', 'The chat above or below'], ['Alt+J', 'Next chat that needs you']
 ];

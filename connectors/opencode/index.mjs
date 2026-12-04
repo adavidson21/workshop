@@ -74,10 +74,9 @@ async function publishOne(it) {
 import { DAY, MAX_NOTES_BYTES, MAX_PACKET_BYTES, draftOneOnOne, oneOnOneResult, resetOneOnOnes, tidyOneOnOne, tidyResult } from "./lib/one-on-one.mjs";
 import { HUB_ID, MAX_MESSAGE, hubResult, resetHub, runHub } from "./lib/hub.mjs";
 import { MAX_PROMPT as VOICE_MAX, KINDS as VOICE_KINDS, resetVoice, runVoice, voiceResult } from "./lib/voice.mjs";
-import { MAX_FILES as CHAT_FILES, MAX_IMAGES, MAX_IMAGE_DATA, MAX_TEXT as CHAT_MAX, archiveChat, chatFiles, chatImage, chatMessages, chatOptions, commandChat, compactChat, listChats, quickChat, redoChat, removeChat, renameChat, forkChat, chatStatus, chatMcp, resetChats, resetSearch, searchChats, sendChat, shellChat, startChat, undoChat } from "./lib/chat.mjs";
+import { MAX_FILES as CHAT_FILES, MAX_IMAGES, MAX_IMAGE_DATA, MAX_TEXT as CHAT_MAX, archiveChat, chatFiles, chatImage, chatMessages, chatOptions, commandChat, compactChat, listChats, quickChat, redoChat, removeChat, renameChat, resetChats, resetSearch, searchChats, sendChat, startChat, undoChat } from "./lib/chat.mjs";
 import { resetChatLive } from "./lib/chat-live.mjs";
 import { MAX_ATTACHMENTS, MAX_PIECE, attachPiece } from "./lib/chat-attach.mjs";
-import { chatSuggest, resetSuggest } from "./lib/chat-more.mjs";
 import { MAX_FILE, PM_FOLDER, approveFolder, startHandoff, startRefine, startScope, startShape, startSlice, startTriage, writePmFile } from "./lib/builds.mjs";
 import { listDocs, writeWorkFile } from "./lib/docs.mjs";
 import { WORK_RESET_PHRASE, resetWork } from "./lib/reset.mjs";
@@ -271,9 +270,7 @@ export const configSchema = {
     suggestPrompts: {
       type: "boolean",
       title: "Suggest a next prompt in Chat",
-      description: "After each answer, Chat shows one short message you might send next (Right arrow takes it). The chat's model writes it from the last exchange only, in a scratch session that is deleted right after, so each answer costs one small extra request. Off while Local model is on.",
-      default: true,
-      "x-workshop-hosted": true,
+      description: "No longer used: Chat stopped suggesting a next prompt in 1.43.0. Kept so saved settings stay valid.",
     },
     hub: {
       type: "boolean",
@@ -330,7 +327,6 @@ function resetAll() {
   resetChats();
   resetSearch();
   resetWarm();
-  resetSuggest();
   resetVoice();
   resetChatLive();
   resetObservations();
@@ -460,8 +456,6 @@ const chatSession = str("opencode session id (empty: a new chat)", { maxLength: 
 const chatPick = {
   agent: str("Agent (empty: opencode's default)", { maxLength: 64, pattern: "^[A-Za-z0-9._-]*$" }),
   model: { type: "object", title: "Model (empty: the agent's or opencode's default)", additionalProperties: false, required: ["provider", "id"], properties: { provider: str("Provider id", { minLength: 1, maxLength: 200 }), id: str("Model id", { minLength: 1, maxLength: 200 }) } },
-  // Reasoning effort (1.39.0): one of the model's variants (chat.options models[].variants).
-  variant: str("Reasoning effort (empty: the model's default)", { maxLength: 40, pattern: "^[A-Za-z0-9._-]*$" }),
   files: { type: "array", title: "Workspace files to attach (@path)", maxItems: CHAT_FILES, items: str("File path in the workspace", { minLength: 1, maxLength: 500 }) },
   // Pasted images (Chat 4.0.0): base64, checked against their type in lib/chat.mjs.
   images: { type: "array", title: "Pasted images", maxItems: MAX_IMAGES, items: obj(["mime", "data"], { name: str("File name", { maxLength: 120 }), mime: { type: "string", title: "Type", enum: ["image/png", "image/jpeg", "image/gif", "image/webp"] }, data: str("The image, base64", { minLength: 4, maxLength: MAX_IMAGE_DATA }) }) },
@@ -970,7 +964,7 @@ const actions = {
     },
   },
   "voice.run": {
-    title: "Writing: run one voice step (style guide, rewrite or learn) with the read-only plan agent",
+    title: "Writing: run one AI step (build the style guide, or Notes' Clean up) with the read-only plan agent",
     write: true,
     argsSchema: obj(["kind", "prompt"], {
       kind: { type: "string", title: "Step", enum: VOICE_KINDS },
@@ -1036,15 +1030,6 @@ const actions = {
       return commandChat(args, { config: ctxRef && ctxRef.config });
     },
   },
-  "chat.shell": {
-    title: "Run a shell command through opencode in the workspace (!command)",
-    write: true,
-    argsSchema: obj(["command"], { session: chatSession, command: str("Command", { minLength: 1, maxLength: 4000 }), agent: chatPick.agent, model: chatPick.model }),
-    async run(args) {
-      needReady();
-      return shellChat(args, { config: ctxRef && ctxRef.config });
-    },
-  },
   "chat.undo": {
     title: "Undo the last message in a chat, or one of yours and all after it, with their file changes (opencode revert)",
     write: true,
@@ -1099,7 +1084,7 @@ const actions = {
       return listChats({ config: ctxRef && ctxRef.config, hubs: !!(args && args.hubs), all: !!(args && args.all), archived: !!(args && args.archived) });
     },
   },
-  // Chat 4.1.0 (connector 1.29.0): archive, search in messages, Changes, suggested prompt, PDFs.
+  // Chat 4.1.0 (connector 1.29.0): archive, search in messages, PDFs.
   "chat.archive": {
     title: "Archive a chat (out of the list, thread kept), or bring it back",
     write: false,
@@ -1130,15 +1115,6 @@ const actions = {
       return { ok: true };
     },
   },
-  "chat.suggest": {
-    title: "A suggested next message for a chat, from its last exchange only (Settings can turn it off)",
-    write: false,
-    argsSchema: obj(["session"], { session }),
-    async run(args) {
-      needReady();
-      return chatSuggest(args, { config: ctxRef && ctxRef.config, local: !!(opt && opt.local) });
-    },
-  },
   "chat.attach": {
     title: "Attach a PDF to the next message, one piece at a time",
     write: true,
@@ -1164,34 +1140,6 @@ const actions = {
     async run(args) {
       needReady();
       return removeChat(args, { config: ctxRef && ctxRef.config });
-    },
-  },
-  // 1.39.0 (Chat 4.6.0): copy a chat (opencode's /fork), opencode's /status, MCP servers on and off.
-  "chat.fork": {
-    title: "Copy a chat into a new one (opencode fork), whole or up to one message",
-    write: false,
-    argsSchema: obj(["session"], { session, message: str("Copy up to and including this message (empty: the whole chat)", { maxLength: 200, pattern: "^[A-Za-z0-9_-]*$" }) }),
-    async run(args) {
-      needReady();
-      return forkChat(args, { config: ctxRef && ctxRef.config });
-    },
-  },
-  "chat.status": {
-    title: "opencode's MCP servers, language servers and formatters (its /status)",
-    write: false,
-    argsSchema: obj([], {}),
-    async run() {
-      needReady();
-      return chatStatus({ config: ctxRef && ctxRef.config });
-    },
-  },
-  "chat.mcp": {
-    title: "Connect or disconnect one of opencode's MCP servers",
-    write: true,
-    argsSchema: obj(["name", "on"], { name: str("MCP server name", { minLength: 1, maxLength: 120 }), on: { type: "boolean", title: "Connect (true) or disconnect (false)" } }),
-    async run(args) {
-      needReady();
-      return chatMcp(args, { config: ctxRef && ctxRef.config });
     },
   },
   "chat.rename": {

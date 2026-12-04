@@ -88,7 +88,7 @@ Every send runs in opencode on your computer, in the workspace folder (the conne
 | Where you send from | What runs | Like opencode in a terminal? |
 | --- | --- | --- |
 | Chat, Default agent or any agent you pick | Your message, that agent | Yes: full tools, so skills are used when they fit |
-| Chat, a slash command or `!shell` | That command | Yes |
+| Chat, a slash command | That command | Yes |
 | Agents (Builds) drop box, Start, Approve, Send back, Publish; Tasks' Send to agents and Start as feature or bug; Chat's hub act; Settings' Onboard, Add regression tests, Draft from sources, repo guide | A Tandem command (`/start`, `/spike`, `/do-task`...) | Yes, as if you typed that command. Model: Agents' run model when set, else opencode's |
 | Chat, Hub (a question) or Quick | One model call with your notes, tools off | No: no tools, so no skills. **Go deeper** asks again with tools |
 | Chat, Rewrite; Settings, Writing voice; Notes, Clean up | One prompt to the read-only `plan` agent (Clean up: tools off) | No, by design: a draft cannot make the agent edit files |

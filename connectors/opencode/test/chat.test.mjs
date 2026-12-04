@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { AGENT, KEEP, MAX_IMAGE_DATA, chatFiles, chatImage, chatMessages, chatOptions, cleanImages, commandChat, compactChat, listChats, noteIntent, recordHub, redoChat, removeChat, renameChat, resetChats, sendChat, shellChat, startChat, undoChat } from "../lib/chat.mjs";
+import { AGENT, KEEP, MAX_IMAGE_DATA, chatFiles, chatImage, chatMessages, chatOptions, cleanImages, commandChat, compactChat, listChats, noteIntent, recordHub, redoChat, removeChat, renameChat, resetChats, sendChat, startChat, undoChat } from "../lib/chat.mjs";
 import { oc, permissions, questions, sessions, upsertSession } from "../lib/opencode-state.mjs";
 import { configure } from "../lib/context.mjs";
 
@@ -135,12 +135,11 @@ test("rename changes the title in the list only, and needs a name", async () => 
   assert.throws(() => renameChat({ session: "nope", title: "x" }, { config: on }), (e) => /not a chat/.test(e.message));
 });
 
-test("slash commands, !shell, undo, redo and compact act on the chat and wait for nothing", async () => {
+test("slash commands, undo, redo and compact act on the chat and wait for nothing", async () => {
   const calls = [];
   let resolveCmd;
   Object.assign(oc.api, {
     commandRich: (id, o) => { calls.push(["command", id, o]); return new Promise((r) => { resolveCmd = r; }); },
-    shell: async (id, o) => { calls.push(["shell", id, o]); return { ok: true }; },
     sessionInfo: async (id) => ({ id, title: "x", parent: null, revert: info.revert }),
     richMessages: async () => [{ id: "msg_1", role: "user", text: "one" }, { id: "msg_2", role: "assistant", text: "a", model: { provider: "p", id: "m" } }, { id: "msg_3", role: "user", text: "two" }, { id: "msg_4", role: "assistant", text: "b" }],
     revert: async (id, mid) => { calls.push(["revert", id, mid]); info.revert = mid; },
@@ -158,8 +157,6 @@ test("slash commands, !shell, undo, redo and compact act on the chat and wait fo
   resolveCmd({ ok: false, status: 400, data: { message: "bad template" } });
   await new Promise((r) => setTimeout(r, 0));
   assert.match(sessions.get("ses_1").error, /bad template/, "a failed command shows on the chat");
-  await shellChat({ session: "ses_1", command: "git status" }, { config: on });
-  assert.deepEqual(calls[1], ["shell", "ses_1", { command: "git status", agent: null, model: null }]);
   upsertSession("ses_1", { status: "idle" });
   assert.deepEqual(await undoChat({ session: "ses_1" }, { config: on }), { ok: true, text: "two" });
   await undoChat({ session: "ses_1" }, { config: on });
@@ -178,14 +175,13 @@ test("options list primary agents apart from subagents, plus models and commands
     modelList: async () => ({ models: [{ provider: "anthropic", providerName: "Anthropic", id: "m1", name: "M1" }], defaults: { anthropic: "m1" } }),
     commandList: async () => [{ name: "spike", description: "Investigate" }],
     findFiles: async (q) => [`src/${q}.cs`],
-    shell: async () => ({}),
   });
   const o = await chatOptions({ config: on });
   assert.deepEqual(o.agents.map((a) => a.name), ["build", "plan"]);
   assert.deepEqual(o.subagents.map((a) => a.name), ["general"]);
   assert.equal(o.models[0].id, "m1");
   assert.deepEqual(o.commands, [{ name: "spike", description: "Investigate" }]);
-  assert.equal(o.can.shell, true);
+  assert.equal(o.can.shell, undefined, "no !shell since 1.43.0");
   assert.deepEqual(await chatFiles({ query: "app" }, { config: on }), { files: ["src/app.cs"] });
   oc.connected = false;
   await assert.rejects(chatOptions({ config: on }), (e) => e.code === "unavailable", "opencode not connected");

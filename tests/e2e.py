@@ -1461,12 +1461,11 @@ def agents_checks(b, watch):
         r = ask({'requests': True})
         sent = [x['body'] for x in r['bodies'] if x['route'].endswith('/prompt_async') and any(pt.get('type') == 'file' for pt in x['body'].get('parts', []))]
         check('it goes to opencode with the message, as a picture', bool(sent) and sent[-1]['parts'][1]['mime'] == 'image/png' and sent[-1]['parts'][1]['url'].startswith('data:image/png;base64,'))
-        # Chat 4.1.0: the context meter, a suggested next prompt, archive, and search in messages. Changes, Review code and
-        # the second chat left in Chat 5.0.0.
+        # Chat 4.1.0: the context meter, archive, and search in messages. Changes, Review code and the second chat left
+        # in Chat 5.0.0; the suggested next prompt in Chat 6.0.0.
         gw_file = os.path.join(info['workspace'], 'gateway', 'headers.txt')
         with open(gw_file) as fh: gw_was = fh.read()
         with open(gw_file, 'w') as fh: fh.write(gw_was + 'limit = 100\n')
-        ask({'reply': 'Run the header tests'})
         ask({'messages': {'session': 'ses_tui0', 'list': [
             {'info': {'id': 'msg_u1', 'role': 'user', 'time': {'created': 1}}, 'parts': [{'type': 'text', 'text': 'Add the rate limit header'}]},
             {'info': {'id': 'msg_a1', 'role': 'assistant', 'time': {'created': 2, 'completed': 3}, 'providerID': 'anthropic', 'modelID': 'claude-x',
@@ -1477,10 +1476,7 @@ def agents_checks(b, watch):
         cf.click('.chat-side [data-chat-open="ses_tui0"]'); pg.wait_for_timeout(1500)
         check('the context meter says how full the model\'s window is, with Compact past 75%', seen(cf, '.chat-meter') and cf.inner_text('.chat-meter').strip() == '77%'
               and 'warn' in cf.get_attribute('.chat-meter', 'class') and cf.locator('.chat-compact').count() == 1)
-        check('a suggested next prompt shows above the box', seen(cf, '.chat-suggest') and 'Run the header tests' in cf.inner_text('.chat-suggest'))
-        cf.click('.chat-pane textarea'); pg.keyboard.press('ArrowRight')
-        check('Right arrow in the empty box takes it', cf.input_value('.chat-pane textarea') == 'Run the header tests')
-        cf.fill('.chat-pane textarea', '')
+        check('no suggested next prompt above the box (Chat 6.0.0)', cf.locator('.chat-suggest').count() == 0)
         with open(gw_file, 'w') as fh: fh.write(gw_was)
         ask({'idle': 'ses_tui0'}); pg.wait_for_timeout(500)
         cf.eval_on_selector('.chat-side [data-chat-archive="ses_tui0"]', 'b => b.click()'); pg.wait_for_timeout(800)

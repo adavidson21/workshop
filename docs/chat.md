@@ -4,6 +4,8 @@ The Chat app (`apps/chat`, its own rail app since Builds 4.8.0; before that Buil
 
 **Chat 5.0.0** (opencode connector 1.42.0) is smaller on purpose: the workbench (Terminal, Files, Side chat, Second chat), Changes with Review code, and Rewrite a draft are gone. opencode and Claude's desktop app do those well and keep improving; Chat keeps the chat, the Hub and Quick answers. `/tui` opens the chat in opencode's own window for anything else.
 
+**Chat 6.0.0** (opencode connector 1.43.0) drops the rest of the opencode copies: `!` shell commands, reasoning effort, `/fork` and Fork from here, `/status` with MCP servers, and the suggested next prompt (one extra model call per answer, which a local model pays for in waiting). opencode itself does all of these; `/tui` opens it. `/status` now goes to opencode as a command, so Tandem's `/status` works in Chat.
+
 ## Where things are
 
 - **Sidebar.** New chat, search (titles), the list grouped by Today, Yesterday, Previous 7 days and Older, with Rename and Remove on each row. **Chats** lists the chats you started, hub threads, and sessions you continued from All sessions. The **All** toggle beside search (All sessions) adds every top-level opencode session in the workspace (runs, PR reviews, the terminal), like the TUI's `/sessions`; open one and send a message to continue it there, which lists it under Chats. The sidebar collapses (`builds.runs.chatSide` in this browser); on a phone it is a drawer.
@@ -19,7 +21,6 @@ The Chat app (`apps/chat`, its own rail app since Builds 4.8.0; before that Buil
 | Tab, Shift+Tab | Next or previous agent (as in the TUI) |
 | `/` | Commands: Chat's own (`/new`, `/undo`, `/redo`, `/compact`, `/models`, `/agents`, `/sessions`, `/export`, `/tui`, `/details`, `/help`) and every opencode command (yours and Tandem's). `//` sends a message that starts with `/`. `/tui` opens the chat in opencode's own terminal window |
 | `@` | Workspace files (opencode's file search); picked files go with the message |
-| `!command` | A shell command run through opencode in the workspace (its shell mode) |
 | Up (empty box) | Your last message |
 | Esc twice | Stop opencode |
 | Paste or drop a picture | It goes with the message (Pictures below) |
@@ -40,11 +41,11 @@ Your message shows in the thread as soon as you send it, even before opencode ha
 
 ## Pictures (Chat 4.0.0)
 
-Paste (Ctrl+V) or drop a PNG, JPEG, GIF or WebP on the composer (`js/images.js`), in a chat or a side chat. It shows above the box with an x to take it out, and goes with the message as a file part opencode passes to the model. Up to 4 per message.
+Paste (Ctrl+V) or drop a PNG, JPEG, GIF or WebP on the composer (`js/images.js`), in a chat. It shows above the box with an x to take it out, and goes with the message as a file part opencode passes to the model. Up to 4 per message.
 
 - Workshop's agent takes 1 MB per request, so a big picture is shrunk in the page first: at most 2000 pixels on its long side, then smaller or as a JPEG until it fits (about 880 KB of base64 for all of a message's pictures). A paste that also carries text (copying from a document) pastes the text.
 - Pictures show in the thread; click one to see it full size. The turns never carry them: the page asks for each one once with `chat.image`.
-- Pictures go with a message, not a `/command` or `!shell` line. With an opencode 2.x background service, Chat says it cannot send them.
+- Pictures go with a message, not a `/command` line. With an opencode 2.x background service, Chat says it cannot send them.
 
 ## Chat 4.1.0 (connector 1.29.0)
 
@@ -53,10 +54,6 @@ More of what Claude's desktop app has, from a review of the gaps (Workshop proje
 ### Context meter
 
 In the composer's bar: how full the model's context window is (a ring and a percent), from opencode's own token counts for the last answer and the model's window size from opencode's provider list. Its tooltip has the numbers and the cost so far. Past 75% it turns amber and offers **Compact** (`/compact`); past 90%, red. A model whose window opencode does not know shows the token count instead.
-
-### Suggested next prompt
-
-After an answer, one short message you might send next shows above the box: click it, or press Right arrow in the empty box, to put it in the box (it is never sent for you). The connector's `chat.suggest` asks the chat's model in a scratch session that sees only the last exchange (your message and the answer, cut short), never the chat or the files, with Tandem's read-only `chat` agent (or opencode's `plan`), then deletes that session. One small request per answer; the same answer is never asked twice. Turn it off in Settings, opencode connector, **Suggest a next prompt in Chat**. It is off while **Local model** is on ([local-models.md](local-models.md)).
 
 ### Archive and search
 
@@ -73,22 +70,13 @@ Attach a PDF with the paperclip, or paste or drop it on the composer, next to pi
 - **Turn on alerts** at the bottom of the sidebar: the browser asks once, then a notification comes when a chat finishes or needs you and Chat is out of sight; clicking it opens the chat. **Alerts on** turns them off again (kept in this browser). Tandem's runs and PR reviews (sessions from outside Chat) are left to Builds, which alerts for those.
 - Keys: Alt+N, Alt+Up and Alt+Down, Alt+J (Keys above).
 
-## Chat 4.6.0 (connector 1.39.0): the rest of opencode's terminal
+## Chat 4.6.0 (connector 1.39.0): on each message
 
-What the TUI does that Chat did not, now in Chat:
+- **Copy** on every message, and `/copy` for the whole chat as Markdown (Save as note stays `/export`).
+- **Undo from here** on one of your messages: `chat.undo` with `message` (it and everything after it, with their file changes; its text comes back to the box). Redo brings it back, as for `/undo`.
+- `/rename <name>`, or `/rename` alone to edit the name in the sidebar. A rename changes the opencode session's title too.
 
-| opencode TUI | Chat |
-| --- | --- |
-| Variant (reasoning effort) cycle | A picker beside the model, shown when the model has variants (`chat.options` `models[].variants`). `chat.start` and `chat.send` take `variant` |
-| `/fork`, fork from a message | `/fork`, and **Fork from here** on an answer: `chat.fork` |
-| Revert to a message | **Undo from here** on one of your messages: `chat.undo` with `message`. Redo brings it back, as for `/undo` |
-| Copy a message | **Copy** on every message |
-| `/copy`, `/export` | `/copy` (the whole chat as Markdown); Save as note stays `/export` |
-| `/rename` | `/rename <name>`, or `/rename` alone to edit the name in the sidebar. A rename now changes the opencode session's title too |
-| `/status`, `/mcp` | `/status`: MCP servers with Connect and Disconnect, language servers, formatters (`chat.status`, `chat.mcp`) |
-| `/share` | Left out on purpose: it publishes the chat on opencode's site |
-
-`tests/chat-e2e.py` checks the effort reaching the model, Fork from here, Undo from here and `/status` with real opencode.
+Reasoning effort, `/fork` with Fork from here, and `/status` with MCP servers came in 4.6.0 and left in Chat 6.0.0. `tests/chat-e2e.py` checks Undo from here with real opencode.
 
 ## Chat 4.7.0 (connector 1.41.0): warm up
 
@@ -128,17 +116,13 @@ When an answer ends with a `Sources:` list (Tandem's hub and chat agents always 
 
 | Action | Write | Args | Result |
 | --- | --- | --- | --- |
-| `chat.options` | no | | `{kind, version, agents, subagents, models, defaults, commands, can: {shell, undo, compact, files, images, side, terminal, pdf, changes, suggest, review, quick, fork, status, effort}}`. Agents are opencode's primary agents (hidden ones left out); models are those of connected providers, each with `context` (its window in tokens) when opencode knows it (1.29.0) and `variants` (its reasoning efforts) when it has any (1.39.0) |
+| `chat.options` | no | | `{kind, version, agents, subagents, models, defaults, commands, can: {undo, compact, files, images, pdf, quick}}`. Agents are opencode's primary agents (hidden ones left out); models are those of connected providers, each with `context` (its window in tokens) when opencode knows it (1.29.0) |
 | `chat.start` | yes | `text`, optional `agent`, `model: {provider, id}`, `files`, `images` | `{session}`: a new session with its first message |
 | `chat.send` | yes | `session`, `text`, optional `agent`, `model`, `files`, `images` | `{ok}`. 409 while opencode is still working (Chat queues instead). Any session in the workspace; sending in one from All sessions lists it. `images`: up to 4 `{name, mime, data}` (base64; PNG, JPEG, GIF or WebP, checked against their first bytes), at most 920,000 characters together |
 | `chat.image` | no | `session`, `message`, `part` | `{mime, data}`: one pasted picture of a turn (`parts` mark them `image: true` with their `part`) |
 | `chat.quick` | yes | `text`, optional `session`, `model` | `{session, sources}` (1.38.0): a quick answer from your notes, in that chat or a new one (Quick answers above). `chat.messages` says `quick: true` for such a chat. `chat.send` in a quick chat whose session has tools off answers `{ok, session, moved: true}`: the message went to a new chat |
 | `chat.command` | yes | `name`, optional `session`, `args`, `agent`, `model` | `{session}`: runs `/name args`, in a new chat when there is no session. Returns at once; an error from opencode shows on the chat |
-| `chat.shell` | yes | `command`, optional `session`, `agent`, `model` | `{session}`: `!command` through opencode, as above |
 | `chat.undo` | yes | `session`, optional `message` | `{ok, text}`: reverts the last message not yet undone (and its file changes), or (1.39.0) one of your messages and everything after it; `text` is that message |
-| `chat.fork` | no | `session`, optional `message` | `{ok, session, title}` (1.39.0): a new chat copied from this one, whole or up to and including `message` (opencode's fork). Titled "... (copy)" |
-| `chat.status` | no | | `{version, mcp: [{name, status, error?}], lsp: [{name, status, root}], formatters: [{name, on, extensions}]}` (1.39.0): opencode's `/mcp`, `/lsp` and `/formatter` |
-| `chat.mcp` | yes | `name`, `on` | `chat.status`'s result after connecting or disconnecting that MCP server (1.39.0) |
 | `chat.redo` | yes | `session` | `{ok}`: brings back what undo took back |
 | `chat.compact` | yes | `session`, optional `model` | `{ok}`: opencode summarizes the session (the chat's last model when none is given) |
 | `chat.files` | no | `query` | `{files}`: up to 50 workspace paths for `@` |
@@ -148,7 +132,6 @@ When an answer ends with a `Sources:` list (Tandem's hub and chat agents always 
 | `chat.rename` | no | `session`, `title` | `{ok, title}`: renames it in Chat's list and (1.39.0) the opencode session's title |
 | `chat.archive` | no | `session`, optional `archived` (false brings it back) | `{ok, archived}` (1.29.0). `chat.list` leaves archived chats out and counts them (`archived`); `chat.list {archived: true}` lists them |
 | `chat.search` | no | `query` (2 letters or more), optional `all` | `{items: [{session, title, from, last, archived?, snippet}]}` (1.29.0): titles and messages, up to 30 |
-| `chat.suggest` | no | `session` | `{text}` or `{text: null}` (1.29.0); `{off: true}` when Settings turned it off |
 | `chat.attach` | yes | `data` (base64, up to 700,000 characters), then `id`; the first piece also `name`, `mime: "application/pdf"` | `{id, bytes}` (1.29.0). `chat.start` and `chat.send` take `attachments: [{id}]` |
 
 Stop is the connector's `abort` action, and **opencode window** (`/tui`) its `terminal` action. Live answers (1.38.0): `chat.text` `{session, part, text}` and `chat.changed` `{session}`, for chats a page read in the last two minutes (Live answers above). Events for the Terminal, on `/api/events` as `connector` events: `term.out` `{id, at, data}` (at most 8,000 characters each; a page that sees `at` past what it has calls `term.read`), `term.exit` `{id, exitCode}` and `term.gone` `{id}`. The list lives in the data folder, `<dataDir>/chat/chats.json` (mode 0600, newest 100), so it stays with your data if Workshop is removed. Connector 1.18.0 copies it there once from `<Workshop home>/data/_connectors/opencode/chats.json` and keeps the old file. Each hub entry keeps its intent once `hub.result` reads the route (older entries: read from the request's `route.json`), so captures and go stay out of the list. The turns stay in opencode.

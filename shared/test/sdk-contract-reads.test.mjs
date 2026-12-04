@@ -40,10 +40,11 @@ test('a retired app\'s data is readable only by the app that took it over', () =
   assert.equal(canReadData('tasks', 'oneonones', 'people'), false);
 });
 
-test('a pair read: Settings reads Chat\'s writing feedback; no other app does', () => {
-  assert.equal(canReadData('settings', 'chat', 'writing-feedback'), true);
+test('no pair reads since Rewrite a draft left: not even Settings reads Chat\'s old writing feedback', () => {
+  assert.equal(canReadData('settings', 'chat', 'writing-feedback'), false, 'Rewrite a draft is gone (1.26.0)');
   assert.equal(canReadData('roadmaps', 'chat', 'writing-feedback'), false);
   assert.equal(canReadData('settings', 'chat', 'sessions'), false);
   assert.equal(canReadData('chat', 'settings', 'writing'), true, 'Chat reads your voice from Settings');
-  assert.throws(() => { PAIR_READS.chat.other = []; });
+  assert.deepEqual(Object.keys(PAIR_READS), []);
+  assert.throws(() => { PAIR_READS.chat = {}; });
 });

@@ -1,5 +1,7 @@
 # Chat
 
+**Chat 6.0.0** (opencode connector 1.43.0) drops the rest of the opencode copies: `!` shell commands, the reasoning effort picker, `/fork` and Fork from here, `/status` with MCP servers, and the suggested next prompt (an extra model call after every answer). opencode does these itself; `/tui` opens it. `/status` now reaches opencode as a command (Tandem's `/status`). Chat no longer owns the `writing-feedback` collection.
+
 **Chat 5.0.0** (opencode connector 1.42.0) is smaller on purpose. Gone: the workbench (Terminal, Files, Side chat, Second chat), Changes with Review code, and Rewrite a draft, with the connector's `term.*`, `files.*`, `chat.side`, `chat.changes` and `chat.review` actions and the vendored xterm.js. opencode and Claude's desktop app do those well and keep improving. Chat keeps the chat itself, the Hub, Quick answers, pictures and PDFs, archive and search. `/tui` opens a chat in opencode's own window.
 
 **Chat 4.7.0** (opencode connector 1.41.0): the first answer after Workshop starts no longer comes in bursts. The connector warms opencode and the model up in the background when it connects, and loads a local model again when you open Chat after it sat idle (docs/chat.md, Warm up).
