@@ -1,7 +1,7 @@
 // opencode connector: Writing voice (Settings, Writing; docs/writing.md). Workshop only, not in the eng-agents
 // live server.
 //
-// voice.run sends one prompt that Settings built (style guide, samples, rules, the draft) to opencode in a new
+// voice.run sends one prompt that Settings or Notes built (a style guide from samples, or a document to clean up) to opencode in a new
 // session, with the read-only "plan" agent when opencode has one, so a draft that happens to contain
 // instructions cannot make the agent edit files or run commands. voice.result reads the reply back: the last
 // assistant message of that session. Nothing is written to disk here; the samples and rules are Settings' data.
@@ -13,8 +13,9 @@ import { oc, sessions, upsertSession } from "./opencode-state.mjs";
 export const MAX_PROMPT = 60000; // characters
 // "cleanup" (1.35.0): Notes' Clean up this document (apps/notes/js/cleanup.js builds the prompt). Same read-only
 // agent, same one prompt in, one reply out: no tools to call, which a small local model handles best.
-export const KINDS = ["style", "rewrite", "learn", "cleanup"];
-const TITLES = { style: "Writing: build style guide", rewrite: "Writing: rewrite a draft", learn: "Writing: learn from an edit", cleanup: "Notes: clean up a document" };
+// "rewrite" and "learn" served Rewrite a draft, which left Chat in 5.0.0; they left this list in 1.43.0.
+export const KINDS = ["style", "cleanup"];
+const TITLES = { style: "Writing: build style guide", cleanup: "Notes: clean up a document" };
 const MAX_REPLY = 40000;
 export const READ_ONLY_AGENT = "plan";
 export const NO_TOOLS = { "*": false };

@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { BASE_TOKENS, checkLocalModels, commandSizes, fitMessage, isLocal, localSetting, privateUrl, probeLocalServers, promptFit } from '../lib/local-model.mjs';
 import { configure, opt, shutdown } from '../lib/context.mjs';
-import { chatSuggest } from '../lib/chat-more.mjs';
 
 test('localSetting: only on and off are kept, anything else is auto', () => {
   assert.equal(localSetting('on'), 'on');
@@ -119,10 +118,6 @@ test('configure: Local model caps builds at once to 1; off keeps the setting', (
     assert.equal(opt.autoMaxRuns, 4);
     shutdown();
   } finally { fs.rmSync(ws, { recursive: true, force: true }); }
-});
-
-test('chat.suggest is off for a local model, without asking opencode', async () => {
-  assert.deepEqual(await chatSuggest({ session: 's1' }, { config: {}, local: true }), { text: null, off: true });
 });
 
 test('commandFit: a command whose prompt cannot fit the model for agent runs is over; unknown model or sizes give no check', async () => {

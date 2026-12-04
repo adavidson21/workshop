@@ -8,12 +8,14 @@
    - opencode is always on here: Chat works whenever the opencode connector is on and ready (Chat 2.2.0 dropped the
      separate AI switch). Turn the connector off in Settings to stop it.
    - The composer: an agent picker (Tab and Shift+Tab cycle it, like the TUI) and a model picker, / for commands
-     (Chat's own and opencode's), @ for workspace files, ! for a shell command, Up for the last message, Esc twice
+     (Chat's own and opencode's), @ for workspace files, Up for the last message, Esc twice
      to stop. A message sent while opencode is working waits in a queue and goes when it is done.
    - New chat: the same composer. Its agent list starts with Hub, which swaps in the hub's box (hub.js): one box that
      asks Tandem or captures a task, receipt or note.
    - Chat 5.0.0 dropped the workbench (Terminal, Files, Changes, Review code, Side chat, Second chat) and Rewrite a
      draft: opencode and Claude's desktop app do those. /tui opens the chat in opencode's own window.
+   - Chat 6.0.0 dropped the rest of the opencode copies: ! shell commands, reasoning effort, Fork, /status with MCP
+     servers, and the suggested next prompt (an extra model call per answer). opencode itself does those.
    - Pictures (Chat 4.0.0, images.js): paste or drop one into the composer and it goes with the message; pictures in
      the thread are read with chat.image and set after drawing (paint), so the HTML never carries them.
 
@@ -36,7 +38,6 @@ const OC = 'opencode';
 const LIST_MS = 10000;
 const BUSY_MS = 1000;
 const QUIET_MS = 3000; // the poll while the connector streams the chat to this page (Chat 4.5.0): its events do the work
-const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const SIDE_KEY = 'builds.runs.chatSide';
 const PICK_KEY = 'chat.pick';
 const ALL_KEY = 'chat.all';
@@ -89,7 +90,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   let pick = { agent: '', model: '', ...readJson(PICK_KEY, {}) };
   let pop = null; // {kind: 'slash' | 'file' | 'agent' | 'model', items, i, q}
   let help = false, escAt = 0, note = '';
-  let status = null; // /status (Chat 4.6.0): opencode's MCP servers, language servers and formatters, while shown
   const sessPick = {}; // session -> {agent, model}
   const drafts = {};
   const picked = {}; // draft key -> Set of @files picked from the popup
@@ -105,7 +105,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   const imgs = new Map(); // picture id or session|message|part -> data URL, for <img> in the thread and composer
   const imgLoading = new Set();
   const docs = {}; // draft key -> PDFs for the message (Chat 4.1.0): {id, name, size, state: uploading | ready | failed, done, att}
-  const suggest = {}; // session -> a suggested next message ('' none), once its last answer is in (Chat 4.1.0)
   // Live answers (Chat 4.5.0, live.js): the text opencode is writing, from the connector's chat.text events, shown
   // before the next read; chat.changed reads the chat at once. streamAt: the last event, so the poll can slow down.
   const live = {}; // session -> Map(part id -> text so far)
@@ -144,23 +143,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     return names.includes('build') ? 'build' : names.find(n => !MODES[n]) || (sel ? '' : HUB);
   }
   const modelNow = () => (sel ? ((sessPick[sel] || {}).model ?? pick.model) : pick.model) || '';
-  /* Reasoning effort (Chat 4.6.0): the variants of the model in use (the picked one, else the chat's last), like
-     opencode's variant cycle. Empty when the model has none, and then no picker shows. */
-  function effortModel() {
-    const k = modelNow();
-    if (k) return k;
-    const t = ((conv && sel && conv.session === sel && conv.turns) || []).filter(x => x.role !== 'you' && x.model).pop();
-    return t ? `${t.model.provider}/${t.model.id}` : '';
-  }
-  function efforts() {
-    const m = modelFromKey(effortModel());
-    const found = m && ((options && options.models) || []).find(x => x.provider === m.provider && x.id === m.id);
-    return (found && found.variants) || [];
-  }
-  function effortNow() {
-    const want = (sel ? ((sessPick[sel] || {}).effort ?? pick.effort) : pick.effort) || '';
-    return efforts().includes(want) ? want : '';
-  }
   function setPick(kind, value) {
     if (sel) sessPick[sel] = { agent: agentNow(), model: modelNow(), ...(sessPick[sel] || {}), [kind]: value };
     if (!(kind === 'agent' && MODES[value] && value !== QUICK && sel)) { pick = { ...pick, [kind]: value }; writeJson(PICK_KEY, pick); }
@@ -202,7 +184,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       conv = r; err = r.error || '';
       if (live[want]) live[want] = pruneLive(live[want], r.turns, !!r.busy);
       if (echo[want]) echo[want] = liveEchoes(echo[want], r.turns, { busy: !!r.busy });
-      if (!r.busy && !r.waiting && suggest[want] === undefined && lastTandem(r.turns || []) && options && options.can && options.can.suggest) askSuggestion(want);
       const row = itemOf(want); // keep the sidebar's spinner and dot in step without waiting for the list
       if (row) { row.busy = !!r.busy; row.waiting = !!r.waiting; watch([row]); }
       if (!sessPick[want]) sessPick[want] = { agent: r.quick && (!r.agent || QUICK_RAN.has(r.agent)) ? QUICK : r.agent || (r.from === 'hub' ? 'chat' : pick.agent === HUB ? '' : pick.agent), model: r.model ? modelKey(r.model) : pick.model };
@@ -269,37 +250,13 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   const needsYou = sid => { const c = itemOf(sid); return !!(c && (c.waiting || (unread.has(sid) && !c.busy))); };
   function select(session) {
     if (!session && hub) hub.clearDone();
-    sel = session || null; conv = null; err = ''; renaming = null; pop = null; help = false; status = null; afterOpen = false; guide = null;
+    sel = session || null; conv = null; err = ''; renaming = null; pop = null; help = false; afterOpen = false; guide = null;
     if (sel) unread.delete(sel);
     if (phone()) drawer = false;
     if (sel && hub) { const it = itemOf(sel); if (it && it.hub) hub.ensure(it); }
     draw();
     if (sel) loadConv();
     focusBox();
-  }
-  /* A suggested next message (Chat 4.1.0): asked once per answer, shown above the box, taken with Right arrow. */
-  async function askSuggestion(sid) {
-    suggest[sid] = '';
-    try { const r = await ws.connectors.call(OC, 'chat.suggest', { session: sid }); suggest[sid] = (r && r.text) || ''; }
-    catch (e) { suggest[sid] = ''; }
-    if (sel === sid) draw();
-  }
-  function takeSuggestion() {
-    const s = sel && suggest[sel];
-    if (!s) return false;
-    drafts[sel] = s;
-    draw();
-    const box = el.querySelector(`[data-keep="chat:${sel}"]`);
-    if (box) { box.focus(); box.setSelectionRange(s.length, s.length); }
-    return true;
-  }
-  /* Changes' comments (Chat 4.1.0) go to the chat in view as one message, queued while it works. */
-  async function sendFrom(text) {
-    if (!sel) { flash('Open a chat first.'); return false; }
-    const job = { parsed: { kind: 'text', text }, files: [], pics: [], docs: [], text, ...pickArgs() };
-    if ((conv && (conv.busy || conv.waiting)) || echoing(sel)) { (queue[sel] = queue[sel] || []).push(job); draw(); return true; }
-    await run(sel, job);
-    return true;
   }
   /* Archive (Chat 4.1.0): out of the list with the thread kept; back with Unarchive or its next message. */
   async function archive(session, archived = true) {
@@ -338,8 +295,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   const confirm = { confirm: true };
   function pickArgs() {
     const a = agentNow(), m = modelFromKey(modelNow());
-    const v = a === QUICK ? '' : effortNow();
-    return { ...(a && !MODES[a] ? { agent: a } : {}), ...(m ? { model: m } : {}), ...(v ? { variant: v } : {}), ...(a === QUICK ? { quick: true } : {}) };
+    return { ...(a && !MODES[a] ? { agent: a } : {}), ...(m ? { model: m } : {}), ...(a === QUICK ? { quick: true } : {}) };
   }
   async function send() {
     const k = key();
@@ -351,7 +307,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     const files = parsed.kind === 'text' ? filesIn(text, picked[k]) : [];
     const list = pics[k] || [];
     const dl = docs[k] || [];
-    if ((list.length || dl.length) && parsed.kind !== 'text') { err = 'Pictures and PDFs go with a message, not with a / command or ! shell command.'; draw(); return; }
+    if ((list.length || dl.length) && parsed.kind !== 'text') { err = 'Pictures and PDFs go with a message, not with a / command.'; draw(); return; }
     if ((list.length || dl.length || files.length) && parsed.kind === 'text' && agentNow() === QUICK) { err = 'Quick answers take words only. Pick another agent (Tab) to send pictures, PDFs or @ files.'; draw(); return; }
     if (dl.some(d => d.state === 'uploading')) { err = 'Wait for the PDF to finish attaching.'; draw(); return; }
     const ready = dl.filter(d => d.state === 'ready');
@@ -365,26 +321,23 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     await run(sel, job);
   }
   async function run(session, job) {
-    const { parsed, files, agent, model, variant } = job;
+    const { parsed, files, agent, model } = job;
     const list = job.pics || [];
     const pickOf = { ...(agent ? { agent } : {}), ...(model ? { model } : {}) };
-    const effort = variant ? { variant } : {}; // a message's reasoning effort (Chat 4.6.0); commands and !shell have none
     const images = list.length ? { images: list.map(({ name, mime, data }) => ({ name, mime, data })) } : {};
     const dl = job.docs || [];
     if (dl.length) images.attachments = dl.map(d => ({ id: d.att }));
     for (const p of list) imgs.set(p.id, p.url);
     const ek = session || NEW;
-    if (session) delete suggest[session];
     const mine = { text: parsed.kind === 'text' ? parsed.text : job.text, files: files.concat(dl.map(d => d.name)), pics: list.map(p => p.id), agent: agent || null, base: !session ? 0 : conv ? (conv.turns || []).length : null, at: Date.now() };
     echo[ek] = [...(echo[ek] || []), mine];
     sending = true; err = ''; draw();
     try {
       let r = null;
-      if (parsed.kind === 'shell') r = await ws.connectors.call(OC, 'chat.shell', { ...(session ? { session } : {}), command: parsed.command, ...pickOf }, confirm);
-      else if (parsed.kind === 'command') r = await ws.connectors.call(OC, 'chat.command', { ...(session ? { session } : {}), name: parsed.name, args: parsed.args, ...pickOf }, confirm);
+      if (parsed.kind === 'command') r = await ws.connectors.call(OC, 'chat.command', { ...(session ? { session } : {}), name: parsed.name, args: parsed.args, ...pickOf }, confirm);
       else if (job.quick) r = await ws.connectors.call(OC, 'chat.quick', { ...(session ? { session } : {}), text: parsed.text, ...(model ? { model } : {}) }, confirm);
       else if (session) {
-        const sent = await ws.connectors.call(OC, 'chat.send', { session, text: parsed.text, ...pickOf, ...effort, ...(files.length ? { files } : {}), ...images }, confirm);
+        const sent = await ws.connectors.call(OC, 'chat.send', { session, text: parsed.text, ...pickOf, ...(files.length ? { files } : {}), ...images }, confirm);
         // A quick chat with tools off sends another agent's message to a new chat (connector 1.38.0): open it.
         if (sent && sent.moved && sent.session) {
           echo[session] = (echo[session] || []).filter(x => x !== mine);
@@ -394,10 +347,10 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
           sending = false; select(sent.session); loadList(); return;
         }
       }
-      else r = await ws.connectors.call(OC, 'chat.start', { text: parsed.text, ...pickOf, ...effort, ...(files.length ? { files } : {}), ...images }, confirm);
+      else r = await ws.connectors.call(OC, 'chat.start', { text: parsed.text, ...pickOf, ...(files.length ? { files } : {}), ...images }, confirm);
       const sid = session || (r && r.session);
       if (!session && sid) {
-        sessPick[sid] = { agent: job.quick ? QUICK : agent || '', model: model ? modelKey(model) : '', ...(variant ? { effort: variant } : {}) };
+        sessPick[sid] = { agent: job.quick ? QUICK : agent || '', model: model ? modelKey(model) : '' };
         pending.set(sid, { session: sid, from: 'you', title: job.text.replace(/\s+/g, ' ').slice(0, 80), at: Date.now(), last: Date.now(), busy: true });
         echo[sid] = (echo[NEW] || []).filter(e => e === mine); echo[NEW] = (echo[NEW] || []).filter(e => e !== mine);
         sending = false;
@@ -434,7 +387,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       catch (e) { ws.toast(e.message || "Couldn't open a terminal window.", { kind: 'error' }); }
       return;
     }
-    if (name === 'status') return showStatus();
     if (!needChat()) return;
     if (name === 'rename') {
       if (args) { renaming = sel; renameText = args; return rename(); }
@@ -446,7 +398,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       return;
     }
     if (name === 'copy') return copyText(transcript((conv && conv.turns) || [], titleOf(sel)), 'Copied the chat.');
-    if (name === 'fork') return fork('');
     if (name === 'export') return noteOf(titleOf(sel), lastTandem((conv && conv.turns) || []) || ((hub && hub.intro(sel)) || {}).answer || '');
     try {
       if (name === 'undo') {
@@ -459,19 +410,11 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     loadConv();
     focusBox();
   }
-  /* Chat 4.6.0: what opencode's TUI does on a message and with /fork and /status. */
+  /* Chat 4.6.0: what opencode's TUI does on a message: Copy, and Undo from here. */
   function copyText(text, done = 'Copied.') {
     if (!text) { ws.toast('Nothing to copy yet.', { kind: 'warn' }); return; }
     if (!navigator.clipboard) { ws.toast("This browser won't let Chat copy.", { kind: 'warn' }); return; }
     navigator.clipboard.writeText(text).then(() => ws.toast(done, { kind: 'success' }), () => ws.toast("Couldn't copy.", { kind: 'error' }));
-  }
-  async function fork(message) {
-    if (!sel) return;
-    try {
-      const r = await ws.connectors.call(OC, 'chat.fork', { session: sel, ...(message ? { message } : {}) });
-      if (r && r.session) { pending.set(r.session, { session: r.session, from: 'you', title: r.title || 'Chat', at: Date.now(), last: Date.now() }); select(r.session); flash(message ? 'A new chat with everything up to there.' : 'A copy of the chat. The first one is unchanged.'); }
-    } catch (e) { ws.toast(e.message || "Couldn't copy the chat.", { kind: 'error' }); }
-    loadList();
   }
   async function undoFrom(message) {
     if (!sel) return;
@@ -482,27 +425,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     draw();
     loadConv();
     focusBox();
-  }
-  async function showStatus(st) {
-    try { status = st || await ws.connectors.call(OC, 'chat.status', {}); }
-    catch (e) { ws.toast(e.message || "Couldn't read opencode's status.", { kind: 'error' }); return; }
-    help = false;
-    draw();
-  }
-  async function mcpSwitch(name, on) {
-    try { await showStatus(await ws.connectors.call(OC, 'chat.mcp', { name, on }, confirm)); }
-    catch (e) { ws.toast(e.message || `Couldn't ${on ? 'connect' : 'disconnect'} ${name}.`, { kind: 'error' }); }
-  }
-  function statusHtml() {
-    if (!status) return '';
-    const word = { connected: 'Connected', disabled: 'Off', failed: 'Failed', needs_auth: 'Needs sign in', needs_client_registration: 'Needs setup' };
-    const mcp = (status.mcp || []).map(m => `<li><b>${esc(m.name)}</b> <span class="st st-${esc(m.status)}">${esc(word[m.status] || m.status)}</span>${m.error ? ` <span class="pop-d">${esc(m.error)}</span>` : ''} ` +
-      `<button type="button" class="lnk" data-mcp="${esc(m.name)}" data-mcp-on="${m.status === 'connected' ? '0' : '1'}">${m.status === 'connected' ? 'Disconnect' : 'Connect'}</button></li>`).join('');
-    const lsp = (status.lsp || []).map(l => `<li><b>${esc(l.name)}</b> <span class="st st-${esc(l.status)}">${esc(l.status === 'connected' ? 'Running' : l.status)}</span>${l.root ? ` <span class="pop-d">${esc(l.root)}</span>` : ''}</li>`).join('');
-    const fmt = (status.formatters || []).filter(f => f.on).map(f => `<li><b>${esc(f.name)}</b> <span class="pop-d">${esc((f.extensions || []).join(' '))}</span></li>`).join('');
-    const sec = (h, list, none) => `<h3>${h}</h3>${list ? `<ul class="chat-status-l">${list}</ul>` : `<p class="pop-d">${none}</p>`}`;
-    return `<div class="chat-help chat-status" role="region" aria-label="opencode status"><p class="row"><b>opencode${status.version ? ` ${esc(status.version)}` : ''}</b> <button type="button" class="lnk" data-builtin="status">Refresh</button> <button type="button" class="lnk" data-status-close>Close</button></p>` +
-      sec('MCP servers', mcp, 'None set up. Add them in opencode.json.') + sec('Language servers', lsp, 'None running yet. opencode starts one when it reads a file it knows.') + sec('Formatters', fmt, 'None on.') + '</div>';
   }
   async function stop() {
     if (!sel) return;
@@ -549,10 +471,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       const list = agentChoices();
       pop = { kind, items: list.map(a => ({ value: a.name, label: MODES[a.name] || a.name, desc: a.description || '' })), i: Math.max(0, list.findIndex(a => a.name === agentNow())), q: '' };
     } else if (kind === 'model') pop = { kind, items: modelItems(''), i: 0, q: '' };
-    else if (kind === 'effort') {
-      const list = [{ value: '', label: 'Default effort', desc: "The model's own" }].concat(efforts().map(v => ({ value: v, label: cap(v), desc: '' })));
-      pop = { kind, items: list, i: Math.max(0, list.findIndex(x => x.value === effortNow())), q: '' };
-    }
     draw();
     const q = el.querySelector('[data-pop-q]');
     if (q) q.focus(); else { const b = el.querySelector('[data-pop-i].on') || el.querySelector('[data-pop-i]'); if (b) b.focus(); }
@@ -594,7 +512,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     const k = key();
     if (kind === 'agent') { setPick('agent', it.value); draw(); return focusBox(); }
     if (kind === 'model') { setPick('model', it.value); draw(); return focusBox(); }
-    if (kind === 'effort') { setPick('effort', it.value); draw(); return focusBox(); }
     if (kind === 'slash') {
       if (BUILTINS.some(b => b.name === it.value)) { drafts[k] = ''; draw(); return builtin(it.value, ''); }
       drafts[k] = `/${it.value} `;
@@ -611,9 +528,9 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   }
   function popHtml() {
     if (!pop) return '';
-    const title = { slash: 'Commands', file: 'Files', agent: 'Agent', model: 'Model', effort: 'Reasoning effort' }[pop.kind];
+    const title = { slash: 'Commands', file: 'Files', agent: 'Agent', model: 'Model' }[pop.kind];
     const search = pop.kind === 'model' ? `<input class="pop-q" data-keep="chat-pop-q" data-pop-q placeholder="Search models" aria-label="Search models" value="${esc(pop.q)}">` : '';
-    const cur = pop.kind === 'agent' ? agentNow() : pop.kind === 'model' ? modelNow() : pop.kind === 'effort' ? effortNow() : null;
+    const cur = pop.kind === 'agent' ? agentNow() : pop.kind === 'model' ? modelNow() : null;
     const rows = pop.items.map((it, i) => `<li><button type="button" class="pop-it${i === pop.i ? ' on' : ''}${cur != null && it.value === cur ? ' cur' : ''}" data-pop-i="${i}" role="option" aria-selected="${i === pop.i}"><span class="pop-l">${esc(it.label)}</span>${it.desc ? `<span class="pop-d">${esc(it.desc)}</span>` : ''}</button></li>`).join('');
     const empty = !pop.items.length ? '<p class="pop-none">Nothing matches.</p>' : '';
     return `<div class="pop" data-pop><p class="pop-t">${title}</p>${search}<ul role="listbox" aria-label="${title}">${rows}</ul>${empty}</div>`;
@@ -669,28 +586,24 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     const a = agentNow();
     const models = (options && options.models) || [];
     return `<button type="button" class="pick pick-agent${MODES[a] ? ' hub' : ''}" data-pick="agent" title="${esc(a === HUB ? 'Hub: captures to your apps, or a Quick answer for a question (Tab switches)' : a === QUICK ? 'Quick: one model call from your notes, no tools or skills (Tab switches)' : `${a || "opencode's default agent"}: tools, skills and AGENTS.md as in opencode in a terminal, in your workspace folder (Tab switches)`)}" aria-haspopup="listbox"><span>${esc(MODES[a] || a || 'Default agent')}</span>${ICON.caret}</button>` +
-      (MODES[a] && a !== QUICK ? '' : `<button type="button" class="pick" data-pick="model" title="Model" aria-haspopup="listbox"><span>${esc(modelLabel(modelNow(), models))}</span>${ICON.caret}</button>`) +
-      (MODES[a] || !efforts().length ? '' : `<button type="button" class="pick" data-pick="effort" title="Reasoning effort" aria-haspopup="listbox"><span>${esc(effortNow() ? cap(effortNow()) : 'Default effort')}</span>${ICON.caret}</button>`);
+      (MODES[a] && a !== QUICK ? '' : `<button type="button" class="pick" data-pick="model" title="Model" aria-haspopup="listbox"><span>${esc(modelLabel(modelNow(), models))}</span>${ICON.caret}</button>`);
   }
   function composeHtml() {
     const k = key();
     const off = !aiReady().ready;
     const busy = working();
     const draft = drafts[k] || '';
-    const shell = /^\s*!/.test(draft);
     const q = sel ? (queue[sel] || []).length : 0;
     const ctx = meterHtml();
-    const tip = sel && !busy && !draft && suggest[sel] && !off ? `<button type="button" class="chat-suggest" data-chat-suggest title="Right arrow in the empty box takes it"><span class="dim">Suggested:</span> ${esc(suggest[sel])} <kbd>→</kbd></button>` : '';
     const hint = off ? esc(aiReady().why || 'opencode is not connected.')
       : note ? esc(note)
       : escAt && busy && Date.now() - escAt < 1500 ? 'Press Esc again to stop.'
-      : shell ? 'Shell: runs in the workspace through opencode.'
       : q ? `${q} message${q === 1 ? '' : 's'} queued. ${q === 1 ? 'It goes' : 'They go'} when opencode is done.`
-      : sel ? '' : 'Enter sends · Tab agent · / commands · @ files · ! shell';
+      : sel ? '' : 'Enter sends · Tab agent · / commands · @ files';
     const action = busy && !draft.trim()
       ? `<button type="button" class="chat-send stop" data-chat-stop title="Stop (Esc twice)" aria-label="Stop">${ICON.stop}</button>`
       : `<button type="button" class="chat-send" data-chat-send title="${busy ? 'Queue' : 'Send'}" aria-label="${busy ? 'Queue' : 'Send'}"${off || sending ? ' disabled' : ''}>${ICON.up}</button>`;
-    return `<div class="chat-compose"><div class="chat-col pop-anchor">${popHtml()}${tip}<div class="chat-box${shell ? ' shell' : ''}" data-chat-drop>` + chipsHtml(pics[k], 'data-pic-x') + docChipsHtml(docs[k]) +
+    return `<div class="chat-compose"><div class="chat-col pop-anchor">${popHtml()}<div class="chat-box" data-chat-drop>` + chipsHtml(pics[k], 'data-pic-x') + docChipsHtml(docs[k]) +
       `<textarea rows="1" data-keep="chat:${esc(k)}" placeholder="${off ? 'opencode is not connected' : sel ? 'Message opencode' : 'Ask anything, or / for commands'}" aria-label="Message to opencode"${off ? ' disabled' : ''}>${esc(draft)}</textarea>` +
       `<div class="chat-bar"><button type="button" class="chat-icon chat-attach" data-chat-attach title="Attach pictures or PDFs (or paste and drop them)" aria-label="Attach pictures or PDFs"${off ? ' disabled' : ''}>${ICON.clip}</button>${picksHtml()}<span class="grow"></span>${ctx}${action}</div></div>` +
       `<p class="chat-hint" aria-live="polite">${hint}</p></div></div>`;
@@ -813,7 +726,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
       return `<div class="chat-pane chat-home${hubOn ? ' is-hub' : ''}">${topHtml('New chat')}<div class="chat-scroll"><div class="chat-col chat-start">` +
         `<h3 class="chat-hello">${hubOn ? 'What do you want to ask or capture?' : 'What are we working on?'}</h3>` +
         `<p class="chat-guide-link"><button type="button" class="lnk" data-chat-guide>New to opencode? How to use it on your repos</button></p>` +
-        helpHtml() + statusHtml() + errs + '</div></div>' + (hubOn ? hubCompose : '<div class="chat-hub" data-hub-home hidden></div>' + composeHtml()) + '</div>';
+        helpHtml() + errs + '</div></div>' + (hubOn ? hubCompose : '<div class="chat-hub" data-hub-home hidden></div>' + composeHtml()) + '</div>';
     }
     const busy = working();
     const c = itemOf(sel) || conv || {};
@@ -838,7 +751,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     else if (conv && conv.waiting) rows += asksHtml(sel) || `<p class="hub-meta">opencode is asking you something. Answer it in ${placeName('builds')}' Inbox.</p>`;
     if (conv && !busy && later.length && lastTandem(later)) rows += afterHtml();
     if (err) rows += `<p class="hub-error">${esc(err)}</p>`;
-    return `<div class="chat-pane">${head}<div class="chat-scroll" data-chat-follow><div class="chat-col">${helpHtml()}${statusHtml()}<div class="turns">${rows}</div></div></div>${composeHtml()}</div>`;
+    return `<div class="chat-pane">${head}<div class="chat-scroll" data-chat-follow><div class="chat-col">${helpHtml()}<div class="turns">${rows}</div></div></div>${composeHtml()}</div>`;
   }
   /* Put the hub's element in the New chat pane, keeping focus and the caret if it was being typed in. */
   function mountHub() {
@@ -970,7 +883,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
         draw(); focusBox(); return;
       }
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); return; }
-      if (e.key === 'ArrowRight' && !t.value && sel && suggest[sel]) { e.preventDefault(); takeSuggestion(); return; }
       if (e.key === 'ArrowUp' && !t.value && history.length) { e.preventDefault(); drafts[key()] = history[history.length - 1]; draw(); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -995,7 +907,7 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
   el.addEventListener('focusout', e => {
     if (e.target.matches && e.target.matches('[data-chat-rename-box]') && renaming) setTimeout(() => { if (renaming) rename(); }, 0);
     // A picker closes when focus leaves it.
-    if (pop && (pop.kind === 'agent' || pop.kind === 'model' || pop.kind === 'effort')) setTimeout(() => { const a = document.activeElement; if (pop && !(a && a.closest && a.closest('[data-pop]'))) { pop = null; draw(); } }, 0);
+    if (pop && (pop.kind === 'agent' || pop.kind === 'model')) setTimeout(() => { const a = document.activeElement; if (pop && !(a && a.closest && a.closest('[data-pop]'))) { pop = null; draw(); } }, 0);
   });
   el.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('[data-pop-i]')) e.preventDefault(); });
   el.addEventListener('click', e => {
@@ -1012,7 +924,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     else if (d.chatUnarchive != null) archive(d.chatUnarchive, false);
     else if (d.chatArchived != null) { showArchived = d.chatArchived === '1'; draw(); loadList(); }
     else if (d.chatAlerts != null) toggleAlerts();
-    else if (d.chatSuggest != null) takeSuggestion();
     else if (d.chatAttach != null) {
       const input = document.createElement('input');
       input.type = 'file'; input.multiple = true; input.accept = 'image/png,image/jpeg,image/gif,image/webp,application/pdf';
@@ -1041,9 +952,6 @@ export function startChat(ws, { hub = null, hubEl = null, asksHtml = () => '', n
     else if (d.tool != null) { if (open.has(d.tool)) open.delete(d.tool); else open.add(d.tool); draw(); }
     else if (d.turnCopy != null) copyText(turnText((conv && conv.turns) || [], d.turnCopy));
     else if (d.turnUndo != null) undoFrom(d.turnUndo);
-    else if (d.turnFork != null) fork(d.turnFork);
-    else if (d.mcp != null) mcpSwitch(d.mcp, d.mcpOn === '1');
-    else if (d.statusClose != null) { status = null; draw(); }
     else if (d.copy != null) {
       const code = b.parentElement && b.parentElement.querySelector('code');
       if (code && navigator.clipboard) navigator.clipboard.writeText(code.textContent).then(() => ws.toast('Copied.', { kind: 'success' }), () => {});

@@ -21,19 +21,19 @@ beforeEach(() => {
 const rejects = (p, code, re) => assert.rejects(p, (e) => e.code === code && (!re || re.test(e.message)));
 
 test("there is no AI switch: it runs with the old hub setting missing (1.17.0)", async () => {
-  assert.ok((await runVoice({ kind: "rewrite", prompt: "x" }, { config: {} })).session);
+  assert.ok((await runVoice({ kind: "style", prompt: "x" }, { config: {} })).session);
 });
 
 test("a run uses the read-only plan agent and returns the last reply once idle", async () => {
-  const r = await runVoice({ kind: "rewrite", prompt: "  Rewrite this  " }, on);
+  const r = await runVoice({ kind: "style", prompt: "  Build my guide  " }, on);
   assert.deepEqual(r, { session: "ses_1" });
-  assert.deepEqual(prompts, [{ id: "ses_1", text: "Rewrite this", agent: "plan" }]);
+  assert.deepEqual(prompts, [{ id: "ses_1", text: "Build my guide", agent: "plan" }]);
   assert.deepEqual(await voiceResult({ session: "ses_1" }, on), { state: "running", chars: 0 });
   upsertSession("ses_1", { text: "Short" });
   assert.deepEqual(await voiceResult({ session: "ses_1" }, on), { state: "running", chars: 5 });
   upsertSession("ses_1", { status: "idle" });
-  turns.ses_1 = [{ role: "user", text: "Rewrite this" }, { role: "assistant", text: "first" }, { role: "assistant", text: "Shorter draft." }];
-  assert.deepEqual(await voiceResult({ session: "ses_1" }, on), { state: "done", text: "Shorter draft." });
+  turns.ses_1 = [{ role: "user", text: "Build my guide" }, { role: "assistant", text: "first" }, { role: "assistant", text: "Short sentences." }];
+  assert.deepEqual(await voiceResult({ session: "ses_1" }, on), { state: "done", text: "Short sentences." });
 });
 
 test("agent choice: plan, then chat, then opencode's default", () => {
@@ -48,7 +48,8 @@ test("bad input and unknown runs are refused; a run with no reply fails", async 
   await rejects(runVoice({ kind: "style", prompt: "   " }, on), "bad_request");
   await rejects(runVoice({ kind: "style", prompt: "x".repeat(MAX_PROMPT + 1) }, on), "bad_request");
   await rejects(voiceResult({ session: "ses_9" }, on), "not_found");
-  await runVoice({ kind: "learn", prompt: "x" }, on);
+  await rejects(runVoice({ kind: "rewrite", prompt: "x" }, on), "bad_request", /./); // Rewrite a draft is gone (1.43.0)
+  await runVoice({ kind: "style", prompt: "x" }, on);
   upsertSession("ses_1", { status: "idle" });
   assert.equal((await voiceResult({ session: "ses_1" }, on)).state, "failed");
   upsertSession("ses_1", { error: "boom" });

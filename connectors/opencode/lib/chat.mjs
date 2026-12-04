@@ -2,16 +2,15 @@
 // eng-agents live server.
 //
 // Since connector 1.15.0 Chat works like the opencode TUI: any agent (build, plan, Tandem's agents), any model of a
-// connected provider, slash commands, !shell, @file, undo and redo, compact, and every session in the workspace,
+// connected provider, slash commands, @file, undo and redo, compact, and every session in the workspace,
 // with tool calls, diffs and permission prompts shown in the thread. opencode's own permission settings decide what
 // an agent may do, exactly as in the terminal. Chat only ever acts on a message you send or a button you click.
 //
 // Three kinds of conversation in the list:
-// - "you": a chat started from Chat (chat.start, chat.command, chat.shell without a session).
+// - "you": a chat started from Chat (chat.start, or chat.command without a session).
 // - "hub": a hub message's session (hub.run) that you follow up on.
 // - "oc": any other opencode session in the workspace that you opened from All sessions and sent a message in.
-// And one kept out of it: "side", a side chat (chat.side, connector 1.27.0): a copy of a chat so far (opencode's
-// fork) for questions that should not land in that chat. One per chat; its turns are shown from the copy point on.
+// And one kept out of it: "side", a side chat from before connector 1.42.0, still in older chat lists and never shown.
 //
 // A message can carry pasted images (connector 1.27.0): PNG, JPEG, GIF or WebP, sent to opencode as data URLs, at
 // most MAX_IMAGES and MAX_IMAGE_DATA base64 characters together (the agent takes 1 MB per request; Chat shrinks
@@ -139,13 +138,6 @@ function needOc() {
   if (!oc.connected || !oc.api) throw httpError(503, "opencode is not connected.");
 }
 const AGENT_RE = /^[A-Za-z0-9._-]{1,64}$/;
-/** Reasoning effort (connector 1.39.0): one of the model's variants, by name; opencode checks it against the model. */
-function cleanVariant(v) {
-  if (v == null || v === "") return null;
-  const s = String(v);
-  if (!/^[A-Za-z0-9._-]{1,40}$/.test(s)) throw httpError(400, "Bad reasoning effort.");
-  return s;
-}
 function cleanAgent(agent) {
   if (agent == null || agent === "") return null;
   const a = String(agent);
@@ -264,18 +256,18 @@ function errOf(r) {
   return m ? String(m).slice(0, 300) : `HTTP ${r ? r.status : "?"}`;
 }
 
-async function send(session, { text, agent, model, files, images, attachments, tools, system, variant }) {
+async function send(session, { text, agent, model, files, images, attachments, tools, system }) {
   const extra = attachments || [];
   if (((images && images.length) || extra.length) && oc.kind !== "v1") throw httpError(501, "This opencode cannot take pasted images or PDFs from Chat.");
   // PDFs (connector 1.29.0) go the way pictures do: a file part with a data: URL.
-  if (oc.api.promptRich) await oc.api.promptRich(session, { text, agent, model, files, tools, system, variant, images: (images || []).concat(extra.map(({ mime, name, data }) => ({ mime, name, data }))) });
+  if (oc.api.promptRich) await oc.api.promptRich(session, { text, agent, model, files, tools, system, images: (images || []).concat(extra.map(({ mime, name, data }) => ({ mime, name, data }))) });
   else await oc.api.prompt(session, text, agent);
   dropAttachments(extra);
   markBusy(session, "Reading your message");
 }
 function opts(args, { forHub = false } = {}) {
   const agent = cleanAgent(args.agent != null && args.agent !== "" ? args.agent : forHub ? AGENT : null);
-  return { agent, model: cleanModel(args.model), variant: cleanVariant(args.variant), files: cleanFiles(args.files), images: cleanImages(args.images), attachments: readAttachments(args.attachments) };
+  return { agent, model: cleanModel(args.model), files: cleanFiles(args.files), images: cleanImages(args.images), attachments: readAttachments(args.attachments) };
 }
 async function newSession(title, now) {
   const created = await oc.api.createSession(titleOf(title));
@@ -379,23 +371,6 @@ export async function commandChat(args, { config, now = Date.now() } = {}) {
   return { session: sid };
 }
 
-/** !command: a shell command run through opencode in the workspace (the TUI's shell mode). */
-export async function shellChat(args, { config, now = Date.now() } = {}) {
-  needAi(config);
-  const command = String(args.command || "").trim();
-  if (!command) throw httpError(400, "Type a command first.");
-  if (command.length > 4000) throw httpError(400, "The command is over 4000 characters.");
-  needOc();
-  if (!oc.api.shell) throw httpError(501, "This opencode cannot run shell commands from Chat.");
-  const o = { agent: cleanAgent(args.agent), model: cleanModel(args.model) };
-  let sid;
-  if (args.session) { const c = known(args.session); needIdle(c.session); sid = c.session; touch(adopt(c, now), now); }
-  else sid = await newSession(`!${command}`, now);
-  markBusy(sid, `$ ${command.split(/\r?\n/)[0].slice(0, 120)}`);
-  later(sid, oc.api.shell(sid, { command, ...o }));
-  return { session: sid };
-}
-
 /** /undo: takes back the last message and the file changes after it (opencode's revert). */
 export async function undoChat({ session, message }, { config } = {}) {
   needAi(config);
@@ -463,10 +438,8 @@ export async function chatOptions({ config } = {}) {
     models: models.models.slice(0, 500),
     defaults: models.defaults,
     commands: commands.slice(0, 300).map((c) => ({ name: c.name, description: String(c.description).slice(0, 300) })),
-    can: { shell: !!oc.api.shell, undo: !!oc.api.revert, compact: !!oc.api.summarize, files: !!oc.api.findFiles, images: oc.kind === "v1", side: !!oc.api.fork, terminal: !!oc.api.ptyCreate,
-      pdf: oc.kind === "v1", changes: !!oc.api.richMessages, suggest: !!(oc.api.promptWait && oc.api.deleteSession) && !(config && config.suggestPrompts === false),
-      quick: !!oc.api.promptRich && oc.kind === "v1",
-      fork: !!oc.api.fork, status: !!oc.api.toolStatus, effort: oc.kind === "v1" },
+    can: { undo: !!oc.api.revert, compact: !!oc.api.summarize, files: !!oc.api.findFiles, images: oc.kind === "v1", pdf: oc.kind === "v1",
+      quick: !!oc.api.promptRich && oc.kind === "v1" },
   };
 }
 
@@ -498,13 +471,6 @@ export async function chatMessages({ session }, { config } = {}) {
     while (i < turns.length && turns[i].role === "assistant") i++;
     turns = turns.slice(i);
   }
-  // A side chat shows only what was asked in it: the copied chat is its context, not its thread.
-  let copied = 0;
-  if (c.from === "side") {
-    const i = c.mark ? turns.findIndex((m) => m.id === c.mark) : -1;
-    if (i >= 0) { copied = i + 1; turns = turns.slice(i + 1); }
-  }
-  const side = c.from === "side" ? null : sideOf(c.session);
   const info = oc.api.sessionInfo ? await oc.api.sessionInfo(c.session).catch(() => null) : null;
   const s = sessions.get(c.session);
   const shown = turns.filter((m) => m.text || (m.parts && m.parts.length) || m.error).slice(-MAX_TURNS);
@@ -531,8 +497,6 @@ export async function chatMessages({ session }, { config } = {}) {
     agent,
     model,
     totals: { cost, context },
-    ...(c.from === "side" ? { main: c.parent, copied } : {}),
-    ...(side ? { side: side.session } : {}),
     ...(s && s.error ? { error: s.error } : {}),
     turns: shown.map((m) => ({
       id: m.id || "",
@@ -662,65 +626,6 @@ export function renameChat({ session, title }, { config, now = Date.now() } = {}
   return { ok: true, title: c.title };
 }
 
-/* ---------- fork and status (connector 1.39.0, Chat 4.6.0) ---------- */
-
-/**
- * chat.fork: a new chat that starts as a copy of this one, like opencode's /fork. With `message`, only up to and
- * including that message (Fork from here); the rest is left out. The chat itself is not changed.
- */
-export async function forkChat({ session, message }, { config, now = Date.now() } = {}) {
-  needAi(config);
-  const c = known(session);
-  needOc();
-  if (!oc.api.fork) throw httpError(501, "This opencode cannot copy a chat.");
-  let before = null;
-  if (message) {
-    const turns = await oc.api.richMessages(c.session, MAX_TURNS * 2);
-    const i = turns.findIndex((m) => m.id === String(message));
-    if (i < 0) throw httpError(404, "That message is not in this chat any more.");
-    // opencode copies the messages before the one it is given, so give it the next one (none: the whole chat).
-    before = (turns.slice(i + 1).find((m) => m.id) || {}).id || null;
-  }
-  const f = await oc.api.fork(c.session, before);
-  const base = c.title || (sessions.get(c.session) || {}).title || "Chat";
-  const title = titleOf(/\(copy\)$/.test(base) ? base : `${base} (copy)`);
-  load().set(f.id, { session: f.id, from: "you", title, at: now, last: now, replies: 0, forkOf: c.session });
-  save();
-  upsertSession(f.id, { title, status: "idle" });
-  if (oc.api.setTitle) oc.api.setTitle(f.id, title).catch(() => {});
-  log(`chat ${f.id} copied from ${c.session}${before ? ` before ${before}` : ""}`);
-  broadcastLive();
-  return { ok: true, session: f.id, title };
-}
-
-/** chat.status: opencode's MCP servers, language servers and formatters, like its /status. */
-export async function chatStatus({ config } = {}) {
-  needAi(config);
-  needOc();
-  if (!oc.api.toolStatus) throw httpError(501, "This opencode cannot show its status in Chat.");
-  return { version: oc.version || null, ...(await oc.api.toolStatus()) };
-}
-
-/** chat.mcp: connect or disconnect one of opencode's MCP servers. */
-export async function chatMcp({ name, on }, { config } = {}) {
-  needAi(config);
-  needOc();
-  if (!oc.api.mcpSwitch) throw httpError(501, "This opencode cannot switch MCP servers from Chat.");
-  const n = String(name || "");
-  const st = await oc.api.toolStatus();
-  if (!st.mcp.some((m) => m.name === n)) throw httpError(404, `opencode has no MCP server named ${n}.`);
-  await oc.api.mcpSwitch(n, !!on);
-  return { ok: true, ...(await oc.api.toolStatus()) };
-}
-
-/* ---------- side chats (connector 1.27.0, Chat 4.0.0) ---------- */
-
-/** The side chat of a chat, if it has one. */
-function sideOf(sid) {
-  let found = null;
-  for (const c of load().values()) if (c.from === "side" && c.parent === sid && (!found || (c.at || 0) > (found.at || 0))) found = c;
-  return found;
-}
 /** chat.image: one pasted image of a turn, as {mime, data} (base64), for the thread. */
 export async function chatImage({ session, message, part }, { config } = {}) {
   needAi(config);

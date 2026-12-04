@@ -1936,11 +1936,9 @@ export const CONTRACT_READS = Object.freeze({
   any: Object.freeze(['summary', 'handoffs']),
   settings: Object.freeze(['people', 'teams', 'products', 'glossary', 'focus', 'app-settings', 'writing'])
 });
-// One app's collection that one other app reads, by name: Settings applies the answers Chat's Rewrite a draft
-// saves (docs/writing.md), so Settings' samples and rules learn from them. No other app reads it.
-export const PAIR_READS = Object.freeze({
-  chat: Object.freeze({ 'writing-feedback': Object.freeze(['settings']) })
-});
+// One app's collection that one other app reads, by name. None since Workshop 1.26.0: Settings read Chat's
+// writing-feedback for Rewrite a draft, which is gone. Kept as the place for the next such pair.
+export const PAIR_READS = Object.freeze({});
 // A retired app's data that the app which took it over copies in (never writes): People (receipts) copies the
 // old 1:1s app's people and settings on first open (People 2.0.0 folded 1:1s in).
 export const RETIRED_READS = Object.freeze({

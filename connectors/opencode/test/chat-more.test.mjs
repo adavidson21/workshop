@@ -1,14 +1,12 @@
-// Chat 4.1.0 (connector 1.29.0): archive, search in messages, PDF attachments, the Changes view and the suggested
-// next prompt, with a stand-in opencode API and real git in temp folders. Synthetic data only.
+// Chat 4.1.0 (connector 1.29.0): archive, search in messages and PDF attachments, with a stand-in opencode API in
+// temp folders. Synthetic data only.
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { archiveChat, listChats, resetChats, resetSearch, searchChats, sendChat, startChat } from "../lib/chat.mjs";
 import { MAX_PIECE, attachPiece, readAttachments, resetAttachments } from "../lib/chat-attach.mjs";
-import { chatSuggest, cleanSuggestion, resetSuggest, suggestPrompt } from "../lib/chat-more.mjs";
 import { oc, permissions, questions, sessions, upsertSession } from "../lib/opencode-state.mjs";
 import { configure } from "../lib/context.mjs";
 
@@ -20,13 +18,13 @@ const attach = path.join(dir, "attachments");
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 configure({ config: { workspace: ws }, env: () => undefined, log: { info() {}, warn() {} } });
 const on = {};
-let turns, rich, made, sent, deleted, answers;
+let turns, rich, made, sent;
 beforeEach(() => {
   try { fs.rmSync(file); } catch { /* none */ }
   resetChats(file, path.join(dir, "hub"));
-  resetSearch(); resetSuggest(); resetAttachments(attach);
+  resetSearch(); resetAttachments(attach);
   sessions.clear(); permissions.clear(); questions.clear();
-  turns = {}; rich = {}; made = 0; sent = []; deleted = []; answers = [];
+  turns = {}; rich = {}; made = 0; sent = [];
   oc.connected = true;
   oc.kind = "v1";
   oc.agents = new Set(["build", "plan", "chat"]);
@@ -36,8 +34,6 @@ beforeEach(() => {
     async promptRich(id, o) { sent.push({ id, ...o }); },
     async messages(id) { return turns[id] || []; },
     async richMessages(id) { return rich[id] || []; },
-    async promptWait(id, o) { sent.push({ id, ...o }); return answers.shift() ?? "NONE"; },
-    async deleteSession(id) { deleted.push(id); return true; },
   };
 });
 const rejects = (p, code, re) => assert.rejects(p, (e) => e.code === code && (!re || re.test(e.message)));
@@ -99,24 +95,4 @@ test("PDFs: attached in pieces, checked, sent as a file part with the message, t
   oc.kind = "v2";
   const again = attachPiece({ name: "x.pdf", mime: "application/pdf", data: Buffer.from("%PDF-1.4 x").toString("base64") });
   await assert.rejects(startChat({ text: "hi", attachments: [{ id: again.id }] }, { config: on }), /cannot take pasted images or PDFs/);
-});
-
-
-test("suggested prompt: from the last exchange only, in a scratch session that is deleted; cached per answer; off in Settings", async () => {
-  await startChat({ text: "add headers" }, { config: on });
-  turns.ses_1 = [{ role: "user", text: "Add the rate limit headers" }, { role: "assistant", text: "Added X-RateLimit-Limit and X-RateLimit-Remaining. Tests pass." }];
-  answers.push('"Commit it and open the PR"');
-  let r = await chatSuggest({ session: "ses_1" }, { config: on });
-  assert.equal(r.text, "Commit it and open the PR");
-  const ask = sent.find((s) => s.id === "ses_2");
-  assert.equal(ask.agent, "chat", "Tandem's read-only agent");
-  assert.match(ask.text, /Developer: Add the rate limit headers\n\nAgent: Added X-RateLimit-Limit/);
-  assert.deepEqual(deleted, ["ses_2"]);
-  r = await chatSuggest({ session: "ses_1" }, { config: on });
-  assert.equal(r.text, "Commit it and open the PR");
-  assert.equal(made, 2, "the same answer: no second request");
-  assert.deepEqual(await chatSuggest({ session: "ses_1" }, { config: { suggestPrompts: false } }), { text: null, off: true });
-  assert.equal(cleanSuggestion("NONE"), null);
-  assert.equal(cleanSuggestion("Developer: run the tests\nextra"), "run the tests");
-  assert.ok(suggestPrompt("x".repeat(5000), "y").length < 2200, "cut short");
 });

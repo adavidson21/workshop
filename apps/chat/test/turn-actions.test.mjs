@@ -1,4 +1,4 @@
-// Chat 4.6.0: actions on one message (Copy, Undo from here, Fork from here) and /copy. Synthetic data only.
+// Chat 4.6.0: actions on one message (Copy, Undo from here; Fork from here left in 6.0.0) and /copy. Synthetic data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { richRows, transcript, turnText } from '../js/parts.js';
@@ -22,11 +22,11 @@ test('/copy is the whole chat as Markdown', () => {
   assert.equal(transcript(TURNS.slice(0, 2), 'Sample'), '# Sample\n\n**You:** one\n\n**opencode:** first step');
 });
 
-test('each message gets its actions only when asked; undo and fork wait until opencode is idle', () => {
+test('each message gets its actions only when asked; undo waits until opencode is idle; no Fork (Chat 6.0.0)', () => {
   assert.doesNotMatch(richRows(TURNS), /turn-acts/, 'side chats and the hub draw none');
   const html = richRows(TURNS, { actions: true });
   assert.match(html, /data-turn-undo="msg_1"/);
-  assert.match(html, /data-turn-fork="msg_3"/, 'Fork from here names the last message of the answer');
+  assert.doesNotMatch(html, /data-turn-fork/);
   assert.equal((html.match(/data-turn-copy=/g) || []).length, 4);
   const busy = richRows(TURNS, { actions: true, busy: true });
   assert.doesNotMatch(busy, /data-turn-undo|data-turn-fork/);
