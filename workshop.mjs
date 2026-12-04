@@ -73,6 +73,8 @@ import { authorizeUrl, discover, exchange, newKey, pkce, register, seal, storage
 import { compactKey } from './connectors/play/lib/key.mjs';
 import { PLAY_USAGE, runPlay } from './scripts/lib/play.mjs';
 import readline from 'node:readline';
+import { serveStdio } from './agent/lib/mcp-stdio.mjs';
+import { readAccess, writeAccess } from './agent/lib/manager-tools.mjs';
 
 export const REPO = path.dirname(fileURLToPath(import.meta.url));
 const SERVED_DIRS = ['shell', 'shared', 'icons', 'apps'];
@@ -113,6 +115,12 @@ const USAGE = `Usage: workshop <command> [options]
          --from-file <key.json>  gave you. Only what signing needs is kept. Delete the file afterwards.
   secret set <name> --password   Keep a password you type twice, like an Android keystore's (6 characters or more).
   secret list                    The secrets Workshop keeps: names, store, expiry. Never values.
+  mcp serve                      Workshop's own MCP server on stdio, for Claude desktop and Claude Code: your
+                                 tasks, people and 1:1s, roadmaps, notes and knowledge base (docs/manager-mcp.md).
+  mcp setup [--print]            Add it to Claude desktop, copy the skills to opencode, and print the Claude Code
+                                 plugin commands. --print only prints what to add.
+  mcp access [<area> on|off]     What Claude may use: tasks, notes, roadmaps, knowledge, people (off until you
+                                 turn it on), writes.
   mcp login <server id>          Sign in to an MCP server that takes no token (Settings, MCP servers, How it signs
                                  in: Sign in). Opens your browser; the key goes in the secret store and the
                                  sign-in, encrypted with it, in Workshop's own folder.
@@ -576,7 +584,18 @@ async function runUninstall(io) {
  */
 export async function exportReadable({ home, dataDir, repo = REPO, schemas = loadSchemas(), oldFolders = OLD_FOLDERS }) {
   if (!fs.statSync(dataDir, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`There is no data folder at ${dataDir} yet.`);
-  // An old folder the agent has not renamed yet is read where it is (it renames on its next start).
+  const { root, store, files } = openData(dataDir, { schemas, oldFolders });
+  const registry = buildRegistry(path.join(repo, 'apps'), schemas);
+  const apps = registry.apps.map(a => ({ id: a.manifest.id, name: a.manifest.name, folder: root.folderOf(a.manifest.id) }));
+  await writeReadme(dataDir, apps);
+  return makeReadableCopy({ root, store, files, apps });
+}
+
+/**
+ * The data folder's store and files, opened without the agent (export --readable, mcp serve). An old folder the
+ * agent has not renamed yet is read where it is (it renames on its next start).
+ */
+export function openData(dataDir, { schemas = loadSchemas(), oldFolders = OLD_FOLDERS } = {}) {
   const use = {};
   for (const [id, olds] of Object.entries(oldFolders)) {
     if (fs.existsSync(path.join(dataDir, id))) continue;
@@ -586,10 +605,7 @@ export async function exportReadable({ home, dataDir, repo = REPO, schemas = loa
   const root = new DataRoot(dataDir, use, oldFolders);
   const quiet = { info() {}, warn() {}, error() {} };
   const deps = { root, schemas, log: quiet, lock: new KeyedLock(), tracker: new Tracker() };
-  const registry = buildRegistry(path.join(repo, 'apps'), schemas);
-  const apps = registry.apps.map(a => ({ id: a.manifest.id, name: a.manifest.name, folder: root.folderOf(a.manifest.id) }));
-  await writeReadme(dataDir, apps);
-  return makeReadableCopy({ root, store: new Store(deps), files: new Files(deps), apps });
+  return { root, store: new Store(deps), files: new Files(deps) };
 }
 
 async function runExport(rest, io) {
@@ -1548,9 +1564,107 @@ function listenOnce() {
   });
 }
 
+// --------------------------------------------------------------- mcp serve, access and setup (docs/manager-mcp.md)
+
+/** Where Claude desktop keeps its MCP servers, per platform. */
+export function claudeDesktopConfig(env = process.env, platform = process.platform) {
+  const home = env.HOME || env.USERPROFILE || os.homedir();
+  const P = platform === 'win32' ? path.win32 : path.posix;
+  if (platform === 'darwin') return P.join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+  if (platform === 'win32') return P.join(env.APPDATA || P.join(home, 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json');
+  return P.join(env.XDG_CONFIG_HOME || P.join(home, '.config'), 'Claude', 'claude_desktop_config.json');
+}
+
+/** The command that starts the server, with full paths (desktop apps do not see the shell's PATH). */
+export function serveCommand(env = process.env) {
+  return { command: process.execPath, args: [path.join(REPO, 'workshop.mjs'), 'mcp', 'serve'], ...(env.WORKSHOP_HOME ? { env: { WORKSHOP_HOME: env.WORKSHOP_HOME } } : {}) };
+}
+
+/** Add (or update) the "workshop" server in Claude desktop's config, keeping everything else. Returns the file. */
+export async function addToClaudeDesktop(file, server) {
+  let cfg = {};
+  if (fs.existsSync(file)) {
+    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error(`${file} is not valid JSON, so Workshop left it alone. Fix it, then run this again.`); }
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error(`${file} is not a JSON object, so Workshop left it alone.`);
+  }
+  if (cfg.mcpServers !== undefined && (typeof cfg.mcpServers !== 'object' || Array.isArray(cfg.mcpServers))) throw new Error(`"mcpServers" in ${file} is not an object, so Workshop left it alone.`);
+  cfg.mcpServers = { ...(cfg.mcpServers || {}), workshop: server };
+  await writeJsonAtomic(file, cfg);
+  return file;
+}
+
+/** Copy the plugin's skills into opencode's skills folder as workshop-<name>. Returns the folders written. */
+export function copySkillsTo(dir, from = path.join(REPO, 'plugin', 'skills')) {
+  const out = [];
+  for (const name of fs.readdirSync(from)) {
+    const src = path.join(from, name, 'SKILL.md');
+    if (!fs.existsSync(src)) continue;
+    const dest = path.join(dir, `workshop-${name}`);
+    fs.mkdirSync(dest, { recursive: true });
+    fs.writeFileSync(path.join(dest, 'SKILL.md'), fs.readFileSync(src, 'utf8').replace(/^name: (.+)$/m, `name: workshop-$1`));
+    out.push(dest);
+  }
+  return out;
+}
+
+async function runMcpServe(io) {
+  const home = resolveHome(io.env);
+  const dataDir = configDataDir(inspectConfig(homePaths(home).config, loadSchemas()).config, io.defaultDataDir);
+  if (!fs.statSync(dataDir, { throwIfNoEntry: false })?.isDirectory()) {
+    process.stderr.write(`workshop mcp: there is no data folder at ${dataDir} yet. Open Workshop once to make it.\n`);
+    return 1;
+  }
+  const { store, files } = openData(dataDir);
+  await serveStdio({ store, files, home, version: VERSION });
+  return 0;
+}
+
+function runMcpAccess(rest, io) {
+  const home = resolveHome(io.env);
+  const [area, state] = rest;
+  const show = a => Object.entries(a).map(([k, v]) => `  ${k.padEnd(10)} ${v ? 'on' : 'off'}`).join('\n');
+  if (!area) {
+    io.out(`What Claude (and other AI apps using Workshop's MCP server) may use:\n${show(readAccess(home))}\n\nChange one with: workshop mcp access <area> on|off`);
+    return 0;
+  }
+  if (!['on', 'off'].includes(state)) { io.out('Usage: workshop mcp access [<area> on|off]'); return 1; }
+  return writeAccess(home, area, state === 'on').then(a => {
+    io.out(`${area} is ${state} for Claude.${area === 'people' && state === 'on' ? ' Receipts, 1:1 notes and goals can now be read; concerns never leave People.' : ''}\n${show(a)}`);
+    return 0;
+  }, e => { io.out(e.message); return 1; });
+}
+
+async function runMcpSetup(rest, io) {
+  const env = io.env || process.env;
+  const server = serveCommand(env);
+  const print = rest.includes('--print');
+  const lines = [];
+  const desktop = io.claudeDesktopFile || claudeDesktopConfig(env, io.platform);
+  if (print || !fs.existsSync(path.dirname(desktop))) {
+    lines.push(`Claude desktop: ${print ? 'add' : 'not found. When you install it, add'} this to ${desktop}:`, JSON.stringify({ mcpServers: { workshop: server } }, null, 2));
+  } else {
+    try { await addToClaudeDesktop(desktop, server); lines.push(`Claude desktop: added "workshop" to ${desktop}. Quit and reopen Claude desktop to load it.`); } catch (e) { lines.push(`Claude desktop: ${e.message}`); }
+  }
+  const q = a => (/[\s"]/.test(a) ? `"${a}"` : a);
+  lines.push('', 'Claude Code: install the plugin (tools and skills):', `  /plugin marketplace add ${SITE.repos.workshop}`, '  /plugin install workshop@workshop',
+    'or only the tools:', `  claude mcp add --scope user workshop -- ${[server.command, ...server.args].map(q).join(' ')}`);
+  const ocSkills = io.opencodeSkillsDir || path.join(env.XDG_CONFIG_HOME || path.join(env.HOME || env.USERPROFILE || os.homedir(), '.config'), 'opencode', 'skills');
+  if (!print && fs.existsSync(path.dirname(ocSkills))) {
+    const done = copySkillsTo(ocSkills);
+    lines.push('', `opencode: copied ${done.length} skills to ${ocSkills}. Its tools come from Workshop's /api/mcp, which eng-agents' installer adds.`);
+  } else lines.push('', `opencode: copy the folders in ${path.join(REPO, 'plugin', 'skills')} to ${ocSkills}.`);
+  const a = readAccess(resolveHome(env));
+  lines.push('', `People (receipts, 1:1 notes, goals) is ${a.people ? 'on' : 'off'} for Claude.${a.people ? '' : ' For 1:1 prep, turn it on: workshop mcp access people on'}`);
+  io.out(lines.join('\n'));
+  return 0;
+}
+
 async function runMcp(rest, io) {
   const [sub, id] = rest;
-  const usage = 'Usage: workshop mcp login <server id> | logout <server id>';
+  if (sub === 'serve') return runMcpServe(io);
+  if (sub === 'access') return runMcpAccess(rest.slice(1), io);
+  if (sub === 'setup') return runMcpSetup(rest.slice(1), io);
+  const usage = 'Usage: workshop mcp serve | setup [--print] | access [<area> on|off] | login <server id> | logout <server id>';
   if (!['login', 'logout'].includes(sub) || !id) { io.out(usage); return sub ? 1 : 0; }
   const home = resolveHome(io.env);
   const cfg = inspectConfig(homePaths(home).config, loadSchemas()).config || {};

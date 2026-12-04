@@ -1,0 +1,10 @@
+{
+  "name": "workshop",
+  "version": "1.0.0",
+  "description": "Your Workshop tasks, people and 1:1s, roadmaps, notes and knowledge base as tools, plus skills for 1:1 prep, weekly status and standup. Reads the data folder on this computer; nothing goes to a Workshop server.",
+  "author": { "name": "Alexis Davidson" },
+  "homepage": "https://github.com/adavidson21/workshop/blob/main/docs/manager-mcp.md",
+  "repository": "https://github.com/adavidson21/workshop",
+  "license": "MIT",
+  "keywords": ["engineering-manager", "one-on-one", "tasks", "local-first", "mcp"]
+}

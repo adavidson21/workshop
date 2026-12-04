@@ -149,8 +149,16 @@ test('/api/mcp: initialize, list and call tools as opencode would; changes wait 
     assert.equal(init.json.result.serverInfo.name, 'workshop');
     assert.equal((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { Authorization: `Bearer ${agentToken}` });
-    const names = list.json.result.tools.map(t => `${t.name}:${t.annotations.readOnlyHint}`);
+    const all = list.json.result.tools;
+    const manager = new Set(['brief', 'tasks_list', 'people_list', 'roadmaps_list', 'roadmap', 'notes_search', 'note_read', 'knowledge', 'task_add', 'task_done', 'note_append'].map(n => `workshop__${n}`));
+    const names = all.filter(t => !manager.has(t.name)).map(t => `${t.name}:${t.annotations.readOnlyHint}`);
     assert.deepEqual(names, ['probe__forAgents:true', 'probe__askChange:false', 'workshop__approval_status:true']);
+    assert.deepEqual(all.filter(t => manager.has(t.name)).map(t => t.name).sort(), [...manager].sort(), 'the manager tools, People off by default');
+    const brief = await rpc({ jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'workshop__brief', arguments: {} } });
+    assert.equal(brief.json.result.isError, false);
+    assert.ok(Array.isArray(JSON.parse(brief.json.result.content[0].text).todaysPicks));
+    const off = await rpc({ jsonrpc: '2.0', id: 32, method: 'tools/call', params: { name: 'workshop__person', arguments: { person: 'x' } } });
+    assert.equal(off.json.result.isError, true, 'People tools are not served while People is off');
     const read = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'probe__forAgents', arguments: { n: 7 } } });
     assert.deepEqual(JSON.parse(read.json.result.content[0].text), { n: 7, caller: 'agent' });
     const ask = await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'probe__askChange', arguments: { target: 'c.example' } } });
