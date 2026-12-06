@@ -1105,3 +1105,51 @@ body { font-size: 15px; line-height: 1.5; }
 :where(#runs-root, .builds-run) .sc-pr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 0; font-size: 13.5px; }
 :where(#runs-root, .builds-run) .sc-pr .btn { margin-left: auto; }
 :where(#runs-root, .builds-run) .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Ship check 8.3.0: Needs your eyes, release checks, the guided run. */
+:where(#runs-root, .builds-run) .sc-needs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+:where(#runs-root, .builds-run) .sc-needs.empty p.dim { margin: 0; font-size: 13.5px; }
+:where(#runs-root, .builds-run) .sc-needs .cnt { font-weight: 600; margin-left: 4px; color: var(--ink); }
+:where(#runs-root, .builds-run) .sc-need { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 10px; background: var(--surface); padding: 10px 14px; display: grid; gap: 4px; }
+:where(#runs-root, .builds-run) .sc-need.bad { border-left-color: var(--stop); }
+:where(#runs-root, .builds-run) .sc-need.warn { border-left-color: var(--gate); }
+:where(#runs-root, .builds-run) .sc-nk, :where(#runs-root, .builds-run) .sc-nt, :where(#runs-root, .builds-run) .sc-nd { margin: 0; }
+:where(#runs-root, .builds-run) .sc-nk { font-size: 12.5px; }
+:where(#runs-root, .builds-run) .sc-nt { font-size: 14.5px; font-weight: 600; }
+:where(#runs-root, .builds-run) .sc-nd { font-size: 13px; }
+:where(#runs-root, .builds-run) .sc-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+:where(#runs-root, .builds-run) .sc-runs-head { display: flex; align-items: center; gap: 10px; }
+:where(#runs-root, .builds-run) .sc-runs-head .sc-sub { margin: 0; }
+:where(#runs-root, .builds-run) .sc-runs-head .btn { margin-left: auto; }
+:where(#runs-root, .builds-run) .sc-runbox > p.dim { margin: 0; font-size: 13px; }
+:where(#runs-root, .builds-run) .sc-runs { list-style: none; margin: 0; padding: 0; display: grid; }
+:where(#runs-root, .builds-run) .sc-run { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+:where(#runs-root, .builds-run) .sc-runs li:first-child .sc-run { border-top: 0; }
+:where(#runs-root, .builds-run) .sc-run:hover .sc-rt, :where(#runs-root, .builds-run) .sc-run:focus-visible .sc-rt { text-decoration: underline; }
+:where(#runs-root, .builds-run) .sc-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:where(#runs-root, .builds-run) .sc-rt { flex: 1; min-width: 0; }
+:where(#runs-root, .builds-run) .sc-start { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+:where(#runs-root, .builds-run) .sc-start label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-start input, :where(#runs-root, .builds-run) .sc-start select { font: inherit; font-size: 13.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 180px; }
+:where(#runs-root, .builds-run) .sc-steps-bar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+:where(#runs-root, .builds-run) .sc-step > button { all: unset; display: flex; align-items: center; gap: 8px; width: 100%; cursor: pointer; }
+:where(#runs-root, .builds-run) .sc-step > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+:where(#runs-root, .builds-run) .sc-step { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-step.now { border-color: var(--accent); color: var(--ink); box-shadow: 0 0 0 1px var(--accent) inset; }
+:where(#runs-root, .builds-run) .sc-step.done { color: var(--ink); }
+:where(#runs-root, .builds-run) .sc-n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 600; background: var(--panel); flex: none; }
+:where(#runs-root, .builds-run) .sc-step.done .sc-n { background: var(--go-soft); color: var(--go); }
+:where(#runs-root, .builds-run) .sc-step.now .sc-n { background: var(--accent); color: var(--surface); }
+:where(#runs-root, .builds-run) .sc-you { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gate); margin-left: 2px; }
+:where(#runs-root, .builds-run) .sc-panel.next { opacity: .6; }
+:where(#runs-root, .builds-run) .sc-panel p { margin: 0; font-size: 13.5px; }
+:where(#runs-root, .builds-run) .sc-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+:where(#runs-root, .builds-run) .sc-picks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+:where(#runs-root, .builds-run) .sc-ev { border-top: 1px solid var(--line); padding-top: 8px; }
+:where(#runs-root, .builds-run) .sc-ev dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 0; font-size: 13px; }
+:where(#runs-root, .builds-run) .sc-ev dt { color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-ev dd { margin: 0; }
+:where(#runs-root, .builds-run) .sc-evfile pre { white-space: pre-wrap; font-size: 12.5px; background: var(--panel); padding: 10px; border-radius: 8px; max-height: 360px; overflow: auto; }
+:where(#runs-root, .builds-run) .sc-spin { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: sc-spin 1s linear infinite; vertical-align: -1px; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { :where(#runs-root, .builds-run) .sc-spin { animation: none; } }
+@media (max-width: 760px) { :where(#runs-root, .builds-run) .sc-steps-bar { grid-template-columns: repeat(3, 1fr); } }

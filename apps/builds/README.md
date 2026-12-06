@@ -1,5 +1,7 @@
 # Builds
 
+**8.3.0 (Release checks, Needs your eyes).** Ship check gets **Needs your eyes** on top (only what the tests could not settle, with the action that settles each) and **Release checks**: a guided run per release in six steps (Scope, Flows you, Tests, Run, Evidence, Decide you) that opens in place, with Tandem's `/validate` doing the run (`ship.validate`, connector 1.45.0). Also fixes 8.2.0's Ship check tab, which opened the Ledger (an old `ship` alias). See docs/factory.md, Ship check.
+
 **8.2.0 (Ship check).** A new tab, **Ship check** (`js/runs/ship.js`): per product, its Acceptance flows (the product note's `FLOW-<n>` lines) with Passing, Flaky, Failing or No test yet from Tandem's latest runs, a one-sentence box to add a flow (Enter saves it to the note), **Write the missing tests** (`tests.cover`), and teammates' PR reviews with **Run its tests** (`pr.review` with `run`). Data from `ws.ship.get()` (agent `GET /api/ship`). See docs/factory.md, Ship check.
 
 **8.1.0 (motion on the strip).** The Ledger's strip moves again: a pip per card at each station (click one to open its run), a belt under a line that moves while agents work, a shimmer on stations where an agent is at it, a station waiting on you breathes, and a station lights up once when a card arrives (`ledger.js` stripHtml and markMoves). Nothing moves under prefers-reduced-motion. The tab is called Ledger, not Floor.

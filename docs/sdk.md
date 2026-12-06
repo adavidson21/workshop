@@ -195,7 +195,8 @@ For the Settings app and Needs you. Agent backend only; browser mode rejects wit
 | `ws.ai.get({limit?})` | Connected AI: `{areas, defaults, apps, recent}`, the AI apps using Workshop's manager tools, what they may use and what they did lately (activity lines with `by: "ai"`). |
 | `ws.ai.access(area, on)`, `ws.ai.connect(app)` | Turn an area on or off; connect `claude-desktop` or `opencode`. Both reject with `local_only` from a hosted page. |
 | `ws.ai.on(handler)` | Listens for changes to Connected AI. |
-| `ws.ship.get({product?})` | Ship check: `{workspace, products}`, each product's Acceptance flows with what Tandem last proved about them (agent-api.md, Ship check). |
+| `ws.ship.get({product?})` | Ship check: `{workspace, products, runs, needs}`, each product's Acceptance flows with what Tandem last proved about them, release checks and Needs your eyes (agent-api.md, Ship check). |
+| `ws.ship.startRun({product, ref?, label?})`, `ws.ship.updateRun(id, patch)`, `ws.ship.seen(key)` | Release checks (Builds 8.3.0): start one, move it along or decide, hide a Needs your eyes item. |
 | `ws.ship.saveFlows(slug, flows)` | Save a product's Acceptance flows into its note. |
 
 ### Settings

@@ -1678,7 +1678,11 @@ export async function connect(options) {
     /* Ship check (docs/sdk.md): each product's Acceptance flows and what Tandem last proved about them. Agent backend only. */
     ship: {
       get(opts) { const p = opts && opts.product; return agentCall(ctx, 'GET', `/api/ship${p ? `?product=${encodeURIComponent(p)}` : ''}`); },
-      saveFlows(slug, flows) { return agentCall(ctx, 'PUT', `/api/ship/flows/${encodeURIComponent(slug)}`, { flows }); }
+      saveFlows(slug, flows) { return agentCall(ctx, 'PUT', `/api/ship/flows/${encodeURIComponent(slug)}`, { flows }); },
+      // Release checks (Builds 8.3.0): a guided run for one product at one branch.
+      startRun(args) { return agentCall(ctx, 'POST', '/api/ship/runs', args || {}); },
+      updateRun(id, patch) { return agentCall(ctx, 'PUT', `/api/ship/runs/${encodeURIComponent(id)}`, patch || {}); },
+      seen(key) { return agentCall(ctx, 'PUT', '/api/ship/seen', { key }); }
     },
 
     /* Routines (docs/sdk.md, Routines): Tandem runs on a schedule on this computer. Agent backend only. */

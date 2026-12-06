@@ -23,6 +23,8 @@ PRs to look at: <PR id, title, recommendation> for reviews that say Request chan
 Hands-on check: <the failing and untested flows, in plain words>
 ```
 
+With no product asked, also list `needs` (Needs your eyes) by `title`, and any release check in `runs` whose `now` is `flows` or `decide`: "<product> at <ref> is waiting on you to confirm flows" or "to decide". A decided one: its `decision.choice` and `note`.
+
 ## Rules
 
 - Only what `validation_status` returned. A flow with no test is a gap, never a pass.

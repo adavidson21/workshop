@@ -21,7 +21,7 @@ import { forgetPublished, loadPublished, publishItem, readyToPublish, resetPubli
 import { adoNoticeSeen, linkItem, loadAdoLinks, resetAdoLinks, unlinkAllOnce, unlinkItem } from "./lib/ado-link.mjs";
 import { pageData, resetLive } from "./lib/live.mjs";
 import { MAX_CONTEXT, contextList, contextRead, contextWrite } from "./lib/context-files.mjs";
-import { MAX_LOG, TIMEBOXES, addRepo, dismissLoose, looseWatch, onboardRepo, resetWorkspace, runLoose, startLocal, startDocs, startReview, startSpike, startTsd } from "./lib/workspace.mjs";
+import { MAX_LOG, TIMEBOXES, addRepo, dismissLoose, looseWatch, onboardRepo, resetWorkspace, runLoose, startLocal, startDocs, startReview, startSpike, startTsd, startValidate } from "./lib/workspace.mjs";
 import { MAX_MAP, draftArgs, knowledgeRepos, readMap, writeMap } from "./lib/knowledge.mjs";
 import { loadProviders } from "./lib/opencode-connect.mjs";
 import { clearQueue, loadPrQueue, prReviews, resetPrQueue, reviewAll, saveInbox, stopQueue } from "./lib/pr-queue.mjs";
@@ -1382,6 +1382,17 @@ const actions = {
     async run(args) {
       needReady();
       const r = await coverProduct(args, { run: runLoose });
+      broadcastLive();
+      return r;
+    },
+  },
+  "ship.validate": {
+    title: "Release check: Tandem's /validate runs every repo's tests on a branch and gathers the evidence",
+    write: true,
+    argsSchema: obj(["product"], { product: str("Product name", { minLength: 1, maxLength: 120 }), ref: str("Branch to check (optional; the default branch when empty)", { maxLength: 120 }) }),
+    async run(args) {
+      needReady();
+      const r = await startValidate(args);
       broadcastLive();
       return r;
     },

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { shipCheck, saveFlows, workspaceOf, reviewChecks, cleanFlows } from '../lib/ship-check.mjs';
+import { shipCheck, saveFlows, workspaceOf, reviewChecks, cleanFlows, startRelease, updateRelease, markSeen, expected } from '../lib/ship-check.mjs';
 import { runTool, readAccess } from '../lib/manager-tools.mjs';
 import { openData } from '../../workshop.mjs';
 
@@ -91,4 +91,77 @@ test('validation_status is a knowledge-area read tool', async () => {
   assert.equal(out.products[0].verdict, 'failing');
   await assert.rejects(runTool('validation_status', { product: 'Nope' }, { ...f.deps, access: readAccess(f.home) }), /No product matches/);
   await assert.rejects(runTool('validation_status', {}, { ...f.deps, access: { ...readAccess(f.home), knowledge: false } }), /off/);
+});
+
+test('release checks: start, confirm flows, tests, run, evidence, decide', async () => {
+  const f = fixture();
+  await assert.rejects(startRelease(f.deps, { product: 'nope' }), /no product/);
+  await assert.rejects(startRelease(f.deps, { product: 'portal', ref: 'a;b' }), /branch name/);
+  const run = await startRelease(f.deps, { product: 'Portal', ref: 'release/12-10', label: '12/10' });
+  let d = await shipCheck(f.deps);
+  let r = d.runs.find(x => x.id === run.id);
+  assert.equal(r.now, 'flows');
+  assert.deepEqual(r.steps.map(s => s.state), ['done', 'now', 'next', 'next', 'next', 'next']);
+  assert.ok(d.needs.some(n => n.kind === 'confirm' && n.run === run.id));
+
+  await assert.rejects(updateRelease(f.deps, run.id, { flows: ['nope'] }), /FLOW-3/);
+  await updateRelease(f.deps, run.id, { flows: ['FLOW-1', 'FLOW-3', 'FLOW-4'] });
+  r = (await shipCheck(f.deps)).runs[0];
+  assert.equal(r.now, 'tests');
+  assert.deepEqual(r.untested, ['FLOW-4']);
+  await updateRelease(f.deps, run.id, { tests: 'skip' });
+  await updateRelease(f.deps, run.id, { validate: true });
+  r = (await shipCheck(f.deps)).runs[0];
+  assert.equal(r.now, 'run');
+  assert.equal(r.running, true);
+
+  // /validate writes its folder: FLOW-3 fails with an error, FLOW-1 passes, FLOW-4 has no test.
+  write(f.ws, '.work/validate-portal-20261210-0902/workitem.md', '# Release check: Portal at release/12-10\n\n- Coverage: Portal\n');
+  write(f.ws, '.work/validate-portal-20261210-0902/checks.md', '# Release checks\n\n- portal-ui at release/12-10 (abc1234): Checks: FAIL\n\nRelease: FAIL in portal-ui at release/12-10\n');
+  write(f.ws, '.work/validate-portal-20261210-0902/evidence.md', '# Evidence\n\n## FLOW-3: Refund\n\n- Likely cause: Merged PR 4812\n');
+  write(f.ws, '.work/validate-portal-20261210-0902/tests/results-after.json', { at: new Date(Date.now() + 1000).toISOString(), verdict: 'fail', flows: [{ id: 'FLOW-1', status: 'pass' }, { id: 'FLOW-3', status: 'fail' }],
+    failures: [{ repo: 'portal-ui', title: 'refunds [FLOW-3]', error: 'expected Refunded, saw Paid' }] });
+  d = await shipCheck(f.deps);
+  r = d.runs[0];
+  assert.equal(r.running, false);
+  assert.equal(r.now, 'decide');
+  assert.equal(r.release, 'FAIL in portal-ui at release/12-10');
+  assert.match(r.evidence, /Merged PR 4812/);
+  assert.deepEqual(r.results.map(x => [x.id, x.status]), [['FLOW-1', 'pass'], ['FLOW-3', 'fail'], ['FLOW-4', 'untested']]);
+  assert.equal(r.results[1].error, 'expected Refunded, saw Paid');
+  assert.equal(r.results[1].expected, 'Refunded shows');
+  assert.equal(r.results[1].cause, 'Merged PR 4812');
+  assert.ok(d.needs[0].kind === 'decide' && /1 of 3 flows failed/.test(d.needs[0].detail));
+  // The release result is the product's newest proof too.
+  assert.equal(d.products.find(p => p.slug === 'portal').flows.find(x => x.id === 'FLOW-3').error, 'expected Refunded, saw Paid');
+
+  await assert.rejects(updateRelease(f.deps, run.id, { decision: { choice: 'anyway' } }), /Say why/);
+  await updateRelease(f.deps, run.id, { decision: { choice: 'hand', note: 'Refunded one order on staging' } });
+  d = await shipCheck(f.deps);
+  assert.equal(d.runs[0].now, null);
+  assert.equal(d.runs[0].decision.choice, 'hand');
+  assert.ok(!d.needs.some(n => n.run === run.id));
+  await updateRelease(f.deps, run.id, { cancel: true });
+  assert.equal((await shipCheck(f.deps)).runs.length, 0);
+  await assert.rejects(updateRelease(f.deps, 'rc-nope', {}), /gone/);
+});
+
+test('needs: failing and flaky flows, PRs touching untested flows, products with no flows; seen hides until the result changes', async () => {
+  const f = fixture();
+  let d = await shipCheck(f.deps);
+  const kinds = d.needs.map(n => n.kind);
+  assert.deepEqual(kinds, ['fail', 'gap', 'flaky', 'noflows']);
+  const fail = d.needs[0];
+  assert.match(fail.title, /Refund fails/);
+  assert.match(fail.detail, /Breaks in PR 77/);
+  assert.equal(d.needs[1].pr, '77');
+  await markSeen(f.deps, fail.key);
+  d = await shipCheck(f.deps);
+  assert.ok(!d.needs.some(n => n.key === fail.key));
+  // A newer result for the flow brings it back.
+  write(f.ws, '.work/L9-new/workitem.md', '# L9\n\n- Coverage: Portal\n');
+  write(f.ws, '.work/L9-new/tests/results-after.json', { verdict: 'fail', at: '2026-12-06T11:00:00Z', flows: [{ id: 'FLOW-3', status: 'fail' }] });
+  d = await shipCheck(f.deps);
+  assert.ok(d.needs.some(n => n.kind === 'fail' && n.flow === 'FLOW-3'));
+  assert.equal(expected('Given x, when y, then a CSV downloads.'), 'a CSV downloads');
 });

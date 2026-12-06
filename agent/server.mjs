@@ -42,7 +42,7 @@ import { Activity } from './lib/activity.mjs';
 import { Routines } from './lib/routines.mjs';
 import { PrWatch } from './lib/pr-watch.mjs';
 import { handleMcp } from './lib/mcp-server.mjs';
-import { shipCheck, saveFlows } from './lib/ship-check.mjs';
+import { shipCheck, saveFlows, startRelease, updateRelease, markSeen } from './lib/ship-check.mjs';
 import { AREAS, readAccess, writeAccess } from './lib/manager-tools.mjs';
 import { addToClaudeDesktop, aiAppsStatus, copySkillsTo, serveCommand } from './lib/ai-apps.mjs';
 import { openUpdateTerminal, updateArgv } from './lib/terminal.mjs';
@@ -790,6 +790,34 @@ document.getElementById('allow').addEventListener('click', function () {
         return { ...managerDeps, workspace: ws || undefined };
       };
       if (parts.length === 1) { only('GET'); ok(await shipCheck(shipDeps(), { product: url.searchParams.get('product') || undefined })); return; }
+      // Release checks (Builds 8.3.0): POST starts one, PUT changes one; seen hides a Needs your eyes item.
+      const plain = async (fn) => {
+        try { ok(await fn()); } catch (e) {
+          if (e && e.code === 'not_found') fail('not_found', e.message);
+          if (e && e.code) throw e;
+          fail('bad_request', e.message);
+        }
+      };
+      if (parts[1] === 'runs' && parts.length === 2) {
+        only('POST');
+        const body = await readJsonBody(req, MB);
+        if (!body || typeof body !== 'object') fail('bad_request', 'Send {"product": "<slug>", "ref": "release/12-10", "label": "12/10 release"}.');
+        await plain(() => startRelease(managerDeps, body));
+        return;
+      }
+      if (parts[1] === 'runs' && parts.length === 3) {
+        only('PUT');
+        const body = await readJsonBody(req, MB);
+        if (!body || typeof body !== 'object') fail('bad_request', 'Send {"flows": [...]}, {"tests": "cover"|"skip"}, {"validate": true}, {"decision": {...}} or {"cancel": true}.');
+        await plain(() => updateRelease(managerDeps, parts[2], body));
+        return;
+      }
+      if (parts[1] === 'seen' && parts.length === 2) {
+        only('PUT');
+        const body = await readJsonBody(req, MB);
+        await plain(() => markSeen(managerDeps, body && body.key));
+        return;
+      }
       if (parts[1] === 'flows' && parts.length === 3) {
         only('PUT');
         const body = await readJsonBody(req, MB);

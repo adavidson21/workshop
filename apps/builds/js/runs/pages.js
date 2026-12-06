@@ -33,7 +33,7 @@ export const TAB_IDS = TABS.map(t => t[0]);
 /** Dispatch 2.x's tabs: Runs, Ship and Research are all Work now. */
 // Retired tabs open Lanes (Builds 6.0.0): the Inbox is Lanes' Your turn, the Board's items are lane cards, All runs and
 // Reviews are cards too. Remove these addresses after Feb 1, 2027 with the other retired redirects.
-export const OLD_TABS = { runs: 'lanes', ship: 'lanes', research: 'lanes', work: 'lanes', inbox: 'lanes', board: 'lanes', reviews: 'lanes' };
+export const OLD_TABS = { runs: 'lanes', research: 'lanes', work: 'lanes', inbox: 'lanes', board: 'lanes', reviews: 'lanes' };
 const L = () => S.L;
 const all = () => (S.D && S.D.items) || [];
 const newest = list => list.slice().sort((a, b) => (b.modifiedMs || 0) - (a.modifiedMs || 0));
@@ -586,7 +586,7 @@ function tabCount(id) {
     const n = workItems().filter(it => !inbox.has(it.folder) && !isFinished(it)).length;
     return n ? `<span class="n" title="In flight">${n}</span>` : '';
   }
-  if (id === 'ship') { const n = shipCount(); return n ? `<span class="cnt gate" title="${plural(n, 'product')} with a failing flow">${n}</span>` : ''; }
+  if (id === 'ship') { const n = shipCount(); return n ? `<span class="cnt gate" title="${plural(n, 'thing')} that need your eyes">${n}</span>` : ''; }
   if (id === 'reviews') { const a = reviewsAsking(), n = toReviewCount(); return a ? `<span class="cnt gate" title="The reviewer is waiting for you">${a}</span>` : n ? `<span class="cnt" title="${plural(n, 'PR')} waiting on you with no review yet">${n}</span>` : ''; }
   return '';
 }

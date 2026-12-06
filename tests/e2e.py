@@ -1327,6 +1327,11 @@ def agents_checks(b, watch):
         check('Agents reads the opencode connector and shows Live', af is not None and af.inner_text('.pill') == 'Live')
         check('Builds has three tabs, Lanes, Ship check and Health, and no sidebar (Builds 8.2.0)', af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'ship', 'health']
               and af.locator('#app .side, #app aside:not(.ln-panel)').count() == 0)
+        # Builds 8.3.0: the Ship check tab opens its own page (8.2.0's old "ship" alias sent it to the Ledger).
+        af.click('#app .tabs [data-tab=ship]')
+        check('Ship check opens its own page, not the Ledger', seen(af, '.sc .sc-title') and af.get_attribute('#app .tab.on', 'data-tab') == 'ship' and af.locator('.lg-strip').count() == 0)
+        af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
+        pg.goto(HOSTED + '/#/builds/41610'); pg.wait_for_timeout(1000); af = next((f for f in pg.frames if '/apps/builds/' in f.url), None)
         # Builds 7.0.0: an id or folder (Tasks' agent queue, notifications) opens the run on the Ledger: its timeline and its panel.
         check('#/builds/<id> opens that run on the Ledger, its panel beside its timeline, under Lanes', seen(af, '.lg-side .ln-panel [data-open-run="41610-rate-limit-headers"]')
               and af.locator('.lg-run.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.locator('.lg-main .lg-tl .lg-step').count() >= 4
