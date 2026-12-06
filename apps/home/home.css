@@ -227,3 +227,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--san
    takes the page in place of the day, and Fold brings the day back. */
 #app > .su-strip{margin-top:1.2rem}
 #app.setup-mode > .cols,#app.setup-mode > .card.note{display:none}
+/* AI apps today (view.js aiCard) */
+.ailist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.ailist li{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:.8rem;padding:.45rem .2rem;border-bottom:1px solid var(--line);font-size:.9rem}
+.ailist li.w .ut b{color:var(--accent)}
+.ailist li.bad .ut{color:var(--muted)}

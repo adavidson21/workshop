@@ -3,13 +3,15 @@
 //
 //   <dataDir>/connections/activity/<YYYY-MM>.jsonl
 //
-// A line holds who (you, an agent, a rule, a routine), which connector and action, whether it changed something
+// A line holds who (you, an agent, a rule, a routine, or an AI app using Workshop's manager tools, with its name), which connector and action, whether it changed something
 // outside, how it went, how long it took, and the approval it came from. Never arguments or results: they can
 // hold anything. Plain files a person can read without Workshop; never removed by Workshop.
 import fs from 'node:fs';
 import path from 'node:path';
 
 const MONTH = /^\d{4}-\d{2}\.jsonl$/;
+/** Who made a call. ai: an AI app (Claude, opencode) through the manager tools (docs/manager-mcp.md). */
+export const BY = ['you', 'agent', 'rule', 'routine', 'ai'];
 
 export class Activity {
   #dir; #now;
@@ -23,7 +25,7 @@ export class Activity {
     if (!this.#dir) return;
     const at = this.#now();
     const line = {
-      at: at.toISOString(), by: ['you', 'agent', 'rule', 'routine'].includes(e.by) ? e.by : 'you',
+      at: at.toISOString(), by: BY.includes(e.by) ? e.by : 'you', ...(e.client ? { client: String(e.client).slice(0, 60) } : {}),
       connector: String(e.connector || ''), action: String(e.action || ''), kind: e.kind || (e.write ? 'write' : 'read'),
       ok: e.ok !== false, ...(e.error ? { error: String(e.error).slice(0, 300) } : {}),
       ...(Number.isFinite(e.ms) ? { ms: Math.round(e.ms) } : {}), ...(e.approval ? { approval: e.approval } : {}),

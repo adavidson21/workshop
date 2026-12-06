@@ -11,7 +11,7 @@
 //
 // Same key and rules as /api/tools: the agent token, no web pages, nothing an agent can confirm itself.
 
-import { allowedTools, readAccess, runTool, ToolError } from './manager-tools.mjs';
+import { allowedTools, readAccess, runLogged, ToolError } from './manager-tools.mjs';
 
 export const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const clean = s => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
@@ -73,7 +73,7 @@ async function callTool(name, args, { connectors, approvals, manager }) {
       return text({ id: r.id, status: r.status, title: r.title, ...(r.result !== undefined ? { result: r.result } : {}), ...(r.error ? { error: r.error } : {}), ...(r.note ? { note: r.note } : {}) });
     }
     if (t.kind === 'manager') {
-      try { return text(await runTool(t.tool, args || {}, { ...manager, access: readAccess(manager.home) })); } catch (e) {
+      try { return text(await runLogged(t.tool, args || {}, { client: 'opencode', ...manager, access: readAccess(manager.home) })); } catch (e) {
         if (e instanceof ToolError) return text(e.message, true);
         throw e;
       }

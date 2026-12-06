@@ -39,6 +39,7 @@ import { mountFocus } from './focus-page.js';
 import { mountProducts } from './products-page.js';
 import { mountKnowledge } from './knowledge-page.js';
 import { mountContext } from './context-page.js';
+import { mountAi } from './ai-page.js';
 import { mountWriting } from './voice-page.js';
 import { mountGuide } from './guide.js';
 import { mountStorage } from './storage-page.js';
@@ -1790,6 +1791,8 @@ async function start() {
         const sec = await agentCall('GET', '/api/secrets'); secretStore = sec.store || '';
         await mountSecrets({ card, esc, agentCall, toast, errText, local: ws.mode === 'local', setField: setSecretField, onChanged: secretsChanged });
       } catch (e) { card('', '', 'secrets').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
+      // Connected AI (ai-page.js, docs/manager-mcp.md): Claude and opencode on Workshop's manager tools.
+      try { mountAi({ ws, card, esc, toast, errText, local: ws.mode === 'local' }); } catch (e) { card('', '', 'ai').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
       // Connections manager (approvals, activity) and Routines (connections-page.js, routines-page.js).
       try { mountConnections({ ws, card, esc, toast, errText, local: ws.mode === 'local' }); } catch (e) { card('', '', 'outside').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
       if (list.some(i => i.id === 'opencode')) { try { mountRoutines({ ws, card, esc, toast, errText, local: ws.mode === 'local' }); } catch (e) { card('', '', 'routines').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); } }

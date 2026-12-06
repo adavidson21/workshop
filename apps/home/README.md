@@ -1,5 +1,7 @@
 # Needs you (app id `home`)
 
+**5.11.0:** an **AI apps today** card lists what Claude or opencode read and changed in Workshop today (docs/manager-mcp.md, Connected AI), from the activity log through `ws.ai.get()`; See all opens Settings, Connected AI. The welcome card says what Workshop is now: your private record, which Claude reads.
+
 A panel over the app you are in (Home 4.0.0, `"panel": true` in `app.json`, see [docs/app-manifest.md](../../docs/app-manifest.md)), opened from the **Needs you** button in the top bar on every app, from `#/home`, or from `ws.open({app: 'home'})`. Its count is on the button. `Esc`, the button again or a click on the page behind closes it. Until 4.0.0 it was the Home page; Workshop now opens on the first app on the rail (Tasks' Today, where the day happens), so nothing here repeats Tasks.
 
 It shows and links; work happens in each app. The **Capture** button in the top bar (or Ctrl+. on any app) is the one place to capture or ask.

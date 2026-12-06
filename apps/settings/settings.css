@@ -575,3 +575,11 @@ dialog.sd::backdrop{background:rgba(0,0,0,.35)}
 .cx-acts{flex:none}
 .cx-edit{flex-basis:100%}
 .cx-edit textarea{min-height:14rem}
+/* Connected AI (ai-page.js) */
+.ai-state{display:inline-block;margin-left:.4rem;font-size:.72rem;letter-spacing:.03em;padding:.05rem .45rem;border-radius:999px;border:1px solid var(--line);color:var(--muted);vertical-align:1px}
+.ai-state[data-on=yes]{color:var(--ok, var(--accent));border-color:currentColor}
+.ai-cmds{margin:.4rem 0 0;padding:.5rem .65rem;border-radius:8px;background:var(--surface-2, rgba(127,127,127,.08));font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-switch{display:flex;align-items:center;padding-top:.15rem}
+.ai-recent li{line-height:1.45}
+.ai-when{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:.2rem}
+.ai-tag{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);margin-left:.25rem}

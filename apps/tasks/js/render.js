@@ -24,6 +24,8 @@ import { activeTask, isActive, nextTask, renderNow, rowCrumb } from './focus.js'
 import { namesOf } from './directory-model.js';
 import { rowShown } from './row-fields-model.js';
 import { productById } from './products-link.js';
+// Tasks an AI app added (from.app), named on the row.
+const AI_FROM = { claude: 'Claude', opencode: 'opencode' };
 /* Tasks: The frame: view switching, sidebar, page header, task rows, capacity line. */
 /* ---------- views ---------- */
 const main = $('#main'), app = $('#app'), drawer = $('#drawer');
@@ -264,6 +266,8 @@ function row(t, o = {}){
     const ppl = pv ? pv.names : namesOf(t.who.filter(p => p !== o.skipPerson));
     if (ppl.length) meta += `<span class="who" data-tip="${esc(ppl.join(', '))}" role="img" aria-label="${esc(ppl.join(', '))}">${ppl.slice(0, 2).map(p => `<i class="av">${esc(initials(p))}</i>`).join('')}${ppl.length > 2 ? `<i class="av more">+${ppl.length - 2}</i>` : ''}</span>`;
   }
+  // Added by an AI app through Workshop's manager tools (docs/manager-mcp.md): task_add stamps from {app: 'claude' or 'opencode'}.
+  if (!pv && t.from && AI_FROM[t.from.app]) meta += sig(ICON.ai, `Added by ${AI_FROM[t.from.app]}`, 'ai');
   // The product it is for (products-link.js): its name, so it reads at a glance.
   const prodName = pv ? pv.product : t.product ? (productById(t.product) || {}).name : '';
   if (prodName && !o.compact && on('product')) meta += sig(ICON.box, `Product: ${prodName}`, 'prod', prodName);

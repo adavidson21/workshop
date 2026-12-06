@@ -69,6 +69,15 @@ The same skill files work in opencode (it reads `SKILL.md` folders from `~/.conf
 - **Claude desktop:** `workshop mcp setup` adds `workshop` to `claude_desktop_config.json` with full paths (desktop apps do not see your shell's PATH). Restart Claude desktop. Add the plugin's skills from the same marketplace where the app offers plugins.
 - **opencode:** already wired to `/api/mcp` by eng-agents' installer; `workshop mcp setup` copies the skills.
 
+## Connected AI (in Workshop)
+
+Workshop shows its Claude side in the app, so you can see and steer it without a terminal:
+
+- **Settings, Connected AI** (`#/settings/ai`): Connect Claude desktop (what `workshop mcp setup` does) and copy the skills to opencode with one button each, copy the two Claude Code commands, and switch each area on or off (what `workshop mcp access` does). Changes are made from Workshop on this computer only (`/api/ai`, docs/agent-api.md, Connected AI).
+- **The activity log:** every manager tool call is logged with `by: "ai"`, the app's name (`client`: Claude, Claude Code or opencode, from the MCP client's `clientInfo`) and one plain line, such as `Read Sam Lee's 1:1 prep` or `Added the task "Book the offsite"`. Never the arguments or the answer. `workshop mcp serve` writes the log itself, so it works without the agent running.
+- **Needs you, AI apps today:** today's lines, the same line folded with a count, and how many changes. See all opens Settings, Connected AI.
+- **Added by Claude:** a task added with `task_add` carries `from: {app: "claude"}` (`"opencode"` through `/api/mcp`), and Tasks marks its row.
+
 ## Not in V1
 
 - Lattice or any HR sync (maybe a read-only goals import later).

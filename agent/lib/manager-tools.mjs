@@ -417,7 +417,7 @@ export async function runTool(name, args, deps) {
           id, updatedAt: at, title, listId: 'l_main', value: Number.isInteger(a.value) ? a.value : null, effort: ['S', 'M', 'L'].includes(a.effort) ? a.effort : null,
           done: false, doneAt: null, createdAt: today, ageFrom: today, rank, due: isDay(a.due) ? a.due : null,
           focusOn: a.today === true ? today : null, who, waiting: who.length > 0, nudgeOn: who.length ? addDays(today, 2) : null,
-          ...(str(a.notes) ? { notes: str(a.notes) } : {}), from: { app: 'claude', id }
+          ...(str(a.notes) ? { notes: str(a.notes) } : {}), from: { app: deps.client === 'opencode' ? 'opencode' : 'claude', id }
         });
       });
       return { added: { id, title }, where: 'Tasks' };
@@ -478,3 +478,53 @@ export async function runTool(name, args, deps) {
 }
 
 export { ToolError };
+
+// ------------------------------------------------------------------ what AI apps did (the activity log)
+
+/** A friendly name for an MCP client from its clientInfo.name (Claude desktop says claude-ai). */
+export function clientLabel(name) {
+  const n = lower(name);
+  if (!n) return 'An AI app';
+  if (n.includes('claude-code') || n.includes('claude code')) return 'Claude Code';
+  if (n.includes('claude')) return 'Claude';
+  if (n.includes('opencode')) return 'opencode';
+  return String(name).slice(0, 40);
+}
+
+const q = (v, max = 80) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1)}...` : t; };
+
+/** One plain line for the activity log: what a tool call did, in words a person reads in Needs you. */
+export function callSummary(name, args = {}, out = null) {
+  const o = out && typeof out === 'object' ? out : {};
+  switch (name) {
+    case 'brief': return 'Read what needs you today';
+    case 'tasks_list': return `Read your ${['today', 'waiting', 'done'].includes(args.view) ? { today: "today's", waiting: 'handed-off', done: 'finished' }[args.view] : 'open'} tasks`;
+    case 'people_list': return 'Read the people directory';
+    case 'person': return `Read ${q(o.person && o.person.name || args.person, 60)}'s 1:1 prep`;
+    case 'one_on_one_notes': return `Read ${q(o.person || args.person, 60)}'s 1:1 notes`;
+    case 'roadmaps_list': return 'Read the roadmaps list';
+    case 'roadmap': return `Read the ${q(o.title || args.roadmap, 60)} roadmap`;
+    case 'notes_search': return `Searched notes for "${q(args.query, 60)}"`;
+    case 'note_read': return `Read ${q(o.path || args.path, 80)}`;
+    case 'knowledge': return args.product ? `Read what you know about ${q(args.product, 60)}` : 'Read the knowledge base';
+    case 'task_add': return `Added the task "${q(o.added && o.added.title || args.title)}"`;
+    case 'task_done': return `Finished the task "${q(o.done && o.done.title || args.id)}"`;
+    case 'note_append': return `${o.created ? 'Started' : 'Added to'} ${q(o.appended || args.path, 80)}`;
+    case 'receipt_log': return `Logged a ${q(args.kind, 20)} about ${q(o.logged && o.logged.about || args.about, 60)}`;
+    default: return `Used ${q(name, 40)}`;
+  }
+}
+
+/**
+ * Run a tool and log it (by: ai) when deps.activity is given. Same answer and errors as runTool.
+ * deps.client: the AI app's name, from the MCP client's clientInfo (clientLabel).
+ */
+export async function runLogged(name, args, deps) {
+  const t0 = Date.now();
+  const t = TOOLS.find(x => x.name === name);
+  const log = (ok, out, err) => {
+    if (!deps.activity || !t) return;
+    deps.activity.record({ by: 'ai', client: deps.client || 'An AI app', connector: 'workshop', action: name, kind: t.write ? 'write' : 'read', ok, ms: Date.now() - t0, summary: callSummary(name, args || {}, out), ...(err ? { error: err } : {}) });
+  };
+  try { const out = await runTool(name, args, deps); log(true, out); return out; } catch (e) { log(false, null, e && e.message); throw e; }
+}

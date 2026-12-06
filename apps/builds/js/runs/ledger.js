@@ -15,6 +15,8 @@ import { publishAllHtml } from './factory.js';
 
 const TYPE = c => (c.it && c.it.story) ? 'Story' : c.quick || (c.it && c.it.lane === 'quick') ? 'Quick change' : c.kind === 'build' ? (c.it && c.it.lane === 'bug' ? 'Bug' : 'Feature') : KINDS[c.kind] ? KINDS[c.kind].name : 'Run';
 
+const PIPS = 6;
+
 /** The strip: each line's stations with their card counts. `hot` counts the cards there waiting on you. In transit only
     shows while something is in it. Belt stories count at the code line's Plan desk; stuck cards get their own chip. */
 export function stripData(fd) {
@@ -24,7 +26,9 @@ export function stripData(fd) {
       const extra = id === 'code' ? fd.express.filter(c => c.station === s.id) : [];
       const belt = id === 'code' && s.id === 'plan' ? fd.belt : [];
       const cards = s.cards.concat(extra, belt);
-      return { id: s.id, name: s.name, you: !!s.you, n: cards.length, hot: cards.filter(c => c.mine).length };
+      // pips: one per card (at most PIPS), so the strip shows the work itself, not only a number. Each opens its run.
+      const pips = cards.slice(0, PIPS).map(c => { let key = ''; try { key = keyOf(c); } catch { key = ''; } return { key, mine: !!c.mine, title: c.title || '' }; });
+      return { id: s.id, name: s.name, you: !!s.you, n: cards.length, hot: cards.filter(c => c.mine).length, pips };
     })
   });
   return { lines: [line('code', 'Code line', fd.code), line('paper', 'Research line', fd.paper)], stuck: fd.stuck.length };
@@ -48,10 +52,17 @@ export function timelineData(it) {
 
 const STEP_WORD = { done: 'Done', now: 'Working now', gate: 'Waiting for you', stuck: 'Stopped', next: '' };
 
+/* Motion (Builds 8.1.0): agents at work show as a moving belt under the line and a shimmer on stations where an agent
+   is working; a station waiting on you breathes; markMoves() lights a station up when a card arrives. All of it stops
+   under prefers-reduced-motion (board.css). */
 function stripHtml(sd) {
-  const line = l => `<div class="lg-sline"><span class="lg-sname">${h(l.name)}</span><ol class="lg-sts">${l.stations.map(s =>
-    `<li class="lg-st${s.you ? ' you' : ''}${s.hot ? ' hot' : ''}${s.n ? ' busy' : ''}" title="${h(s.name)}: ${s.n}${s.hot ? `, ${s.hot} waiting on you` : ''}">` +
-    `<span class="lg-stn">${h(s.name)}</span><span class="lg-stc">${s.n}</span></li>`).join('')}</ol></div>`;
+  const pip = p => `<button type="button" class="lg-pip${p.mine ? ' mine' : ''}"${p.key ? ` data-lane-open="${h(p.key)}"` : ''} title="${h(p.title)}" aria-label="${h(p.title)}"></button>`;
+  const line = l => {
+    const working = l.stations.some(s => s.n > s.hot && !s.you);
+    return `<div class="lg-sline${working ? ' moving' : ''}"><span class="lg-sname">${h(l.name)}</span><ol class="lg-sts">${l.stations.map(s =>
+      `<li class="lg-st${s.you ? ' you' : ''}${s.hot ? ' hot' : ''}${s.n ? ' busy' : ''}${s.n > s.hot && !s.you ? ' at-work' : ''}" title="${h(s.name)}: ${s.n}${s.hot ? `, ${s.hot} waiting on you` : ''}" data-st="${h(l.id)}:${h(s.id)}" data-n="${s.n}">` +
+      `<span class="lg-stn">${h(s.name)}</span><span class="lg-pips">${s.pips.map(pip).join('')}${s.n > s.pips.length ? `<span class="lg-more">+${s.n - s.pips.length}</span>` : ''}</span><span class="lg-stc">${s.n}</span></li>`).join('')}</ol></div>`;
+  };
   const stuck = sd.stuck ? `<span class="lg-stuck">${sd.stuck} pulled off the line</span>` : '';
   return `<section class="lg-strip" aria-label="Where the work is">${sd.lines.map(line).join('')}${stuck}</section>`;
 }
@@ -98,6 +109,19 @@ function mainHtml(data, sel) {
     `<span class="lg-dot" aria-hidden="true"></span><div class="lg-sbody"><p class="lg-sname2">${h(s.name)}${s.you ? '<span class="lg-you">You approve</span>' : ''}</p>` +
     (STEP_WORD[s.st] ? `<p class="lg-sst">${h(STEP_WORD[s.st])}</p>` : '') +
     (s.what && (s.st === 'now' || s.st === 'gate' || s.st === 'stuck') ? `<p class="lg-what">${h(s.what)}</p>` : '') + '</div></li>').join('')}</ol>`;
+}
+
+/** After a paint: mark stations whose count went up (a card arrived) so they light up once. prev: the counts from
+    the last paint ({"code:plan": 2}); returns this paint's counts. The first paint marks nothing. */
+export function markMoves(root, prev) {
+  const now = {};
+  if (!root || !root.querySelectorAll) return now;
+  for (const el of root.querySelectorAll('.lg-st[data-st]')) {
+    const k = el.dataset.st, n = Number(el.dataset.n) || 0;
+    now[k] = n;
+    if (prev && Object.keys(prev).length && n > (prev[k] || 0)) el.classList.add('arrive');
+  }
+  return now;
 }
 
 /** The Ledger: the strip, then runs, the open run and its details. */

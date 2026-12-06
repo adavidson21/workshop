@@ -6,7 +6,7 @@
         "manifestVersion": 1,
         "id": "home",
         "name": "Needs you",
-        "version": "5.10.0",
+        "version": "5.11.0",
         "description": "What needs you across apps, what is coming up and what you finished this week. Opens from the top bar on every app.",
         "icon": "icon.svg",
         "entry": "index.html",
@@ -53,7 +53,7 @@
         "manifestVersion": 1,
         "id": "tasks",
         "name": "Tasks",
-        "version": "13.1.1",
+        "version": "13.2.0",
         "description": "Decide what to work on next, and plan your day around it.",
         "icon": "icon.svg",
         "entry": "index.html",
@@ -287,7 +287,7 @@
         "manifestVersion": 1,
         "id": "builds",
         "name": "Builds",
-        "version": "8.0.1",
+        "version": "8.1.0",
         "description": "Tandem's runs as a ledger: each run's steps and what it needs from you, under a strip of where the work is, plus Health.",
         "tabOf": {
           "app": "tasks",
@@ -1142,7 +1142,7 @@
         "manifestVersion": 1,
         "id": "settings",
         "name": "Settings",
-        "version": "7.17.0",
+        "version": "7.18.0",
         "description": "Status, apps, this computer and data; people and teams, knowledge (products, glossary, repo map), focus hours and writing voice; connections, approvals, routines, opencode and repos; a user guide.",
         "icon": "icon.svg",
         "entry": "index.html",
@@ -1209,6 +1209,14 @@
             "path": "guide"
           },
           {
+            "name": "connected ai",
+            "path": "ai"
+          },
+          {
+            "name": "claude",
+            "path": "ai"
+          },
+          {
             "name": "status",
             "path": "overview"
           }
@@ -1218,6 +1226,7 @@
           "js/play-page.js",
           "js/connections-page.js",
           "js/routines-page.js",
+          "js/ai-page.js",
           "js/focus-model.js",
           "js/focus-page.js",
           "js/forms.js",

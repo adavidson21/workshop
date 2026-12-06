@@ -178,7 +178,7 @@ import { folderState, allowFolder } from '../shared/workshop-sdk.js';
 | `ws.connectors.getConfig(id)` | That connector's settings, form schema and environment variable status, from `GET /api/connectors/<id>/config`. Works whether or not the connector is on. In browser mode rejects with `unavailable`. |
 | `ws.connectors.putConfig(id, config)` | Saves that connector's settings (`PUT /api/connectors/<id>/config`). Resolves the same shape as `getConfig`. From a hosted page it rejects with `local_only` if it changes a field the connector does not mark `x-workshop-hosted`; a config that fails the connector's `configSchema` rejects with `invalid_config`. |
 
-### Approvals, activity and routines
+### Approvals, activity, routines and Connected AI
 
 For the Settings app and Needs you. Agent backend only; browser mode rejects with `unavailable`. See [agent-api.md](agent-api.md), Approvals, Activity and Routines.
 
@@ -192,6 +192,9 @@ For the Settings app and Needs you. Agent backend only; browser mode rejects wit
 | `ws.activity.recent({limit?, connector?, by?})` | `{entries, lastUsed}`. |
 | `ws.routines.get()`, `ws.routines.put(list)`, `ws.routines.run(id)` | Routines, with their last and next run. `put` and `run` reject with `local_only` from a hosted page. |
 | `ws.routines.on(handler)` | Listens for changes to routines and new runs. |
+| `ws.ai.get({limit?})` | Connected AI: `{areas, defaults, apps, recent}`, the AI apps using Workshop's manager tools, what they may use and what they did lately (activity lines with `by: "ai"`). |
+| `ws.ai.access(area, on)`, `ws.ai.connect(app)` | Turn an area on or off; connect `claude-desktop` or `opencode`. Both reject with `local_only` from a hosted page. |
+| `ws.ai.on(handler)` | Listens for changes to Connected AI. |
 
 ### Settings
 
