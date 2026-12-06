@@ -346,11 +346,12 @@ export function prFromUrl(url) {
 }
 
 /**
- * /pr-review <link> [again]: a first-pass review of someone else's PR (eng-agents Core 2.6.0). It only
- * writes .work/pr-<id>/ and never posts. Linked to that folder once it exists; until then it is listed in
+ * /pr-review <link> [again] [run]: a first-pass review of someone else's PR (eng-agents Core 2.6.0). It only
+ * writes .work/pr-<id>/ and never posts. `run` (Core 4.28.0) also runs the repo's suite and UI checks on the PR's
+ * commit in a throwaway worktree and reports the Acceptance flows it touches. Linked to that folder once it exists; until then it is listed in
  * `others` so a failure (repo not cloned, ADO not set up) still shows.
  */
-export function startReview({ url, again }) {
+export function startReview({ url, again, run }) {
   const pr = prFromUrl(url);
   if (!pr) throw httpError(400, "Paste the pull request's link from Azure DevOps. It ends in /pullrequest/<number>.");
   const folder = `pr-${pr.id}`;
@@ -360,7 +361,7 @@ export function startReview({ url, again }) {
   for (const [sid, e] of loose) {
     if (busy(sid) && e.command.startsWith(`/pr-review ${pr.url}`)) throw httpError(409, `PR ${pr.id} is already being reviewed.`);
   }
-  return runLoose("pr-review", again ? `${pr.url} again` : pr.url, () => folderForToken(folder));
+  return runLoose("pr-review", `${pr.url}${again ? " again" : ""}${run ? " run" : ""}`, () => folderForToken(folder));
 }
 
 /** /onboard-repo <folder>: draft the repo's guide (AGENTS.md) for the person to review. */

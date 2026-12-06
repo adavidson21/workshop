@@ -24,7 +24,8 @@ export function loadPrQueue() {
   const cfg = (ctx && ctx.config) || {};
   queue = createReviewQueue({
     file: path.join(stateDir, "pr-queue.json"),
-    start: (url) => startReview({ url, again: false }),
+    // 1.44.0: runChecks (default on) proves each PR with its tests too (/pr-review <url> run).
+    start: (url) => startReview({ url, again: false, run: !(cfg.prReviews && cfg.prReviews.runChecks === false) }),
     review: reviewFor,
     session: (sid) => sessions.get(sid),
     ready: () => (oc.connected && oc.api ? null : oc.error || "opencode is not connected."),

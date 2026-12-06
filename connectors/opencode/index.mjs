@@ -178,6 +178,13 @@ export const configSchema = {
           default: true,
           "x-workshop-hosted": true,
         },
+        runChecks: {
+          type: "boolean",
+          title: "Run the tests on each PR",
+          description: "Queued and nightly reviews also run the repo's end-to-end tests and UI checks on the PR's commit (Tandem's /pr-review run, eng-agents Core 4.28.0), in a throwaway copy of the repo, and say which Acceptance flows pass, fail or have no test. Slower: a few minutes a PR. It runs the PR's code on this computer.",
+          default: true,
+          "x-workshop-hosted": true,
+        },
       },
     },
     autopilot: {
@@ -833,10 +840,10 @@ const actions = {
   "pr.review": {
     title: "Review a teammate's pull request (first pass, drafts only)",
     write: true,
-    argsSchema: obj(["url"], { url: str("Pull request link", { minLength: 10, maxLength: 500 }), again: { type: "boolean", title: "Review again even if this commit was reviewed" } }),
+    argsSchema: obj(["url"], { url: str("Pull request link", { minLength: 10, maxLength: 500 }), again: { type: "boolean", title: "Review again even if this commit was reviewed" }, run: { type: "boolean", title: "Also run the repo's tests and UI checks on the PR (slower)" } }),
     async run(args) {
       needReady();
-      return startReview({ url: args.url, again: args.again === true });
+      return startReview({ url: args.url, again: args.again === true, run: args.run === true });
     },
   },
   "pr.reviewAll": {

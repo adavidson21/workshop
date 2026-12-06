@@ -15,7 +15,8 @@ export const BOARD_TABS = ['health'];
 // Chat is its own app and Reviews is the Inbox's PRs chip since Builds 4.8.0. Lanes is the first tab since Builds 5.0.0
 // (claude/loom-lanes-v1-plan.md): one drop box and four lanes; the Inbox and the board stay while it beds in.
 // 6.7.0: the tab is called Floor (the lanes are gone); its id stays 'lanes' so routes and saved views keep working.
-export const TABS = [['lanes', 'Ledger'], ['health', 'Health']];
+// 8.2.0: Ship check, each product's Acceptance flows and what Tandem last proved about them (runs/ship.js).
+export const TABS = [['lanes', 'Ledger'], ['ship', 'Ship check'], ['health', 'Health']];
 
 /**
  * Which half a route belongs to: the board half for its own paths (item/<id>, health, health/reports, reports, sprints, board, roadmaps/...,

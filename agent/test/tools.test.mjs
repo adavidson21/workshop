@@ -150,7 +150,7 @@ test('/api/mcp: initialize, list and call tools as opencode would; changes wait 
     assert.equal((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
     const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { Authorization: `Bearer ${agentToken}` });
     const all = list.json.result.tools;
-    const manager = new Set(['brief', 'tasks_list', 'people_list', 'roadmaps_list', 'roadmap', 'notes_search', 'note_read', 'knowledge', 'task_add', 'task_done', 'note_append'].map(n => `workshop__${n}`));
+    const manager = new Set(['brief', 'tasks_list', 'people_list', 'roadmaps_list', 'roadmap', 'notes_search', 'note_read', 'knowledge', 'validation_status', 'task_add', 'task_done', 'note_append'].map(n => `workshop__${n}`));
     const names = all.filter(t => !manager.has(t.name)).map(t => `${t.name}:${t.annotations.readOnlyHint}`);
     assert.deepEqual(names, ['probe__forAgents:true', 'probe__askChange:false', 'workshop__approval_status:true']);
     assert.deepEqual(all.filter(t => manager.has(t.name)).map(t => t.name).sort(), [...manager].sort(), 'the manager tools, People off by default');

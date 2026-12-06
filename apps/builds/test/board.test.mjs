@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { splitRoute, mergeCards, TABS, BOARD_TABS } from '../js/board.js';
 
 test('Builds 6.0.0: two tabs, Lanes and Health; Health is the board half\'s (the Board and the Inbox are retired)', () => {
-  assert.deepEqual(TABS.map(t => t[0]), ['lanes', 'health']);
+  assert.deepEqual(TABS.map(t => t[0]), ['lanes', 'ship', 'health']);
   assert.deepEqual(BOARD_TABS, ['health']);
 });
 

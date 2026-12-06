@@ -13,6 +13,7 @@ import { h, md, plural, ago, stamp, fileBtn, fileOf, asking, itemSession, isBusy
   permHtml, questionHtml, sessionBox, reposTable, tasksHtml, kitHtml, filesHtml, prHtml, removeBtn, briefText, buildsChip, buildsOf, idLink, safeUrl, link, runBtn, runFork, autoIs,
   activityHtml, onboardHtml, pickItem, pickupHtml, looseSessions, openAttr, bucketOf, reviewHref } from './view.js';
 import { projectChip, projectFilterHtml, inProject, runStatus, statusDot, runLabel } from './projects.js';
+import { shipHtml, shipCount } from './ship.js';
 import { reviewsHtml, isReviewSession, mineItems, mineState, MINE_STATE, toReviewCount, reviewsAsking } from './pr-reviews.js';
 /** A session the hub started (`/hub <text>`): it belongs to the Chat app, not to a run. */
 const isHubCommand = c => /^\/hub\s/.test(String(c || ''));
@@ -585,6 +586,7 @@ function tabCount(id) {
     const n = workItems().filter(it => !inbox.has(it.folder) && !isFinished(it)).length;
     return n ? `<span class="n" title="In flight">${n}</span>` : '';
   }
+  if (id === 'ship') { const n = shipCount(); return n ? `<span class="cnt gate" title="${plural(n, 'product')} with a failing flow">${n}</span>` : ''; }
   if (id === 'reviews') { const a = reviewsAsking(), n = toReviewCount(); return a ? `<span class="cnt gate" title="The reviewer is waiting for you">${a}</span>` : n ? `<span class="cnt" title="${plural(n, 'PR')} waiting on you with no review yet">${n}</span>` : ''; }
   return '';
 }
@@ -606,5 +608,6 @@ export function pageHtml() {
   // All runs (Dispatch's Work tab until Builds 4.0.0): every run in one list, with the flow and project filters.
   if (t === 'work') return workHtml();
   if (t === 'lanes') return lanesHtml();
+  if (t === 'ship') return shipHtml();
   return inboxHtml();
 }

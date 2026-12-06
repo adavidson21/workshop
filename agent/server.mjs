@@ -42,6 +42,7 @@ import { Activity } from './lib/activity.mjs';
 import { Routines } from './lib/routines.mjs';
 import { PrWatch } from './lib/pr-watch.mjs';
 import { handleMcp } from './lib/mcp-server.mjs';
+import { shipCheck, saveFlows } from './lib/ship-check.mjs';
 import { AREAS, readAccess, writeAccess } from './lib/manager-tools.mjs';
 import { addToClaudeDesktop, aiAppsStatus, copySkillsTo, serveCommand } from './lib/ai-apps.mjs';
 import { openUpdateTerminal, updateArgv } from './lib/terminal.mjs';
@@ -775,6 +776,29 @@ document.getElementById('allow').addEventListener('click', function () {
         log.for('ai').info(message);
         events.send('config', { changed: ['ai'] });
         ok({ ...view(), message });
+        return;
+      }
+      fail('not_found', 'Not found.');
+    }
+
+    // Ship check (docs/agent-api.md, Ship check): each product's Acceptance flows and what Tandem last proved about
+    // them; PUT saves one product's flows into its note (a Notes write, like PUT /api/files).
+    if (parts[0] === 'ship') {
+      const shipDeps = () => {
+        let ws = null;
+        try { const c = connectors.has('opencode') ? connectors.info('opencode') : null; ws = (c && c.enabled && c.status?.details?.workspace) || null; } catch { ws = null; }
+        return { ...managerDeps, workspace: ws || undefined };
+      };
+      if (parts.length === 1) { only('GET'); ok(await shipCheck(shipDeps(), { product: url.searchParams.get('product') || undefined })); return; }
+      if (parts[1] === 'flows' && parts.length === 3) {
+        only('PUT');
+        const body = await readJsonBody(req, MB);
+        if (!body || typeof body !== 'object' || !Array.isArray(body.flows)) fail('bad_request', 'Send {"flows": [{"id": "FLOW-1", "name": "...", "steps": "Given ..., when ..., then ...", "pages": ["/orders"]}]}.');
+        try { ok(await saveFlows(managerDeps, parts[2], body.flows)); } catch (e) {
+          if (e && e.code === 'not_found') fail('not_found', e.message);
+          if (e && e.code) throw e;
+          fail('bad_request', e.message);
+        }
         return;
       }
       fail('not_found', 'Not found.');

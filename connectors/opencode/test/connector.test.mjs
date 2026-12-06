@@ -319,6 +319,7 @@ for (const kind of ["v1", "v2"]) {
       const route = kind === "v1" ? /^POST \/session\/[^/]+\/command$/ : /^POST \/api\/session\/[^/]+\/command$/;
       const reviewCalls = () => fake.state.bodies.filter((x) => route.test(x.route) && JSON.stringify(x.body).includes("pullrequest/90"));
       await waitFor(() => reviewCalls().length === 1, "the first /pr-review");
+      assert.match(JSON.stringify(reviewCalls()[0].body), /pullrequest\/901 run/, "prReviews.runChecks (on by default) runs the tests too");
       let q = (await call("state", {}, ctx())).liveMode.live.prQueue;
       assert.equal(q.status, "running");
       assert.deepEqual(q.items.map((i) => [i.id, i.state]), [["901", "running"], ["903", "queued"]]);

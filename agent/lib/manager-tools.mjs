@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { writeJsonAtomic } from './fsutil.mjs';
+import { shipCheck } from './ship-check.mjs';
 
 /** Areas Claude may use, and their defaults. People is off until the person turns it on (docs/manager-mcp.md). */
 export const AREAS = Object.freeze({ tasks: true, notes: true, roadmaps: true, knowledge: true, people: false, writes: true });
@@ -185,6 +186,9 @@ export const TOOLS = [
   { name: 'knowledge', area: 'knowledge', write: false, title: 'Product knowledge',
     description: "The knowledge base. Without a product: every product and the glossary. With a product (name, other name or slug): its repos, areas and processes, its glossary words, its owners, its product note and the team handbook.",
     inputSchema: S({ product: { type: 'string' } }) },
+  { name: 'validation_status', area: 'knowledge', write: false, title: 'Can I ship?',
+    description: "Per product, the Acceptance flows the manager checks before a release (from its product note) and what Tandem last proved about each: pass, flaky, fail or untested (no [FLOW-n] test yet), when, from which build or PR review, plus teammates' PR reviews with their checks. verdict: ready, flaky, gaps, failing or no-flows. Use it for standups, release calls and 'is X safe to ship'.",
+    inputSchema: S({ product: { type: 'string', description: 'Name, other name or slug. Leave out for every product.' } }) },
   { name: 'task_add', area: 'tasks', write: true, title: 'Add a task',
     description: "Add a task to Workshop's Tasks. It lands in the inbox to triage unless value is given. waitingOn hands it to a person (you follow up).",
     inputSchema: S({ title: { type: 'string', minLength: 1, maxLength: 300 }, notes: { type: 'string', maxLength: 4000 }, due: DAY, today: { type: 'boolean', description: "Put it on today's picks." }, waitingOn: PERSON, value: { type: 'integer', minimum: 1, maximum: 4 }, effort: { type: 'string', enum: ['S', 'M', 'L'] } }, ['title']) },
@@ -398,6 +402,12 @@ export async function runTool(name, args, deps) {
         handbook: access.notes ? await r.read('notes', 'team/handbook.md') : null
       };
     }
+    case 'validation_status': {
+      const r2 = await shipCheck({ store: deps.store, files: deps.files, home: deps.home, workspace: deps.workspace }, { product: str(a.product, 200) || undefined });
+      if (a.product && !r2.products.length) bad(`No product matches "${a.product}". knowledge with no product lists them.`);
+      if (!r2.workspace) r2.note = 'No Tandem workspace is set (opencode connector settings), so every flow shows as untested.';
+      return r2;
+    }
     case 'task_add': {
       const title = str(a.title, 300);
       if (!title) bad('A task needs a title.');
@@ -507,6 +517,7 @@ export function callSummary(name, args = {}, out = null) {
     case 'notes_search': return `Searched notes for "${q(args.query, 60)}"`;
     case 'note_read': return `Read ${q(o.path || args.path, 80)}`;
     case 'knowledge': return args.product ? `Read what you know about ${q(args.product, 60)}` : 'Read the knowledge base';
+    case 'validation_status': return args.product ? `Checked whether ${q(args.product, 60)} is ready to ship` : 'Checked what is ready to ship';
     case 'task_add': return `Added the task "${q(o.added && o.added.title || args.title)}"`;
     case 'task_done': return `Finished the task "${q(o.done && o.done.title || args.id)}"`;
     case 'note_append': return `${o.created ? 'Started' : 'Added to'} ${q(o.appended || args.path, 80)}`;

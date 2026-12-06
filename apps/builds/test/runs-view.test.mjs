@@ -35,7 +35,7 @@ beforeEach(() => load());
 test('Builds 6.0 the page is a header with two tabs, Lanes and Health; every folder is in one place: the Inbox, Work or Reviews (views kept for now, no tab)', () => {
   const html = render();
   assert.match(html, /<nav class="tabs" aria-label="Builds">/);
-  assert.deepEqual([...html.matchAll(/class="tab[^"]*" data-tab="(\w+)"/g)].map(m => m[1]), ['lanes', 'health']);
+  assert.deepEqual([...html.matchAll(/class="tab[^"]*" data-tab="(\w+)"/g)].map(m => m[1]), ['lanes', 'ship', 'health']);
   assert.doesNotMatch(html, /data-tab="inbox"/, 'no Inbox tab (Builds 6.0.0)');
   assert.match(html, /class="pill on"[^>]*><span class="led"><\/span>Live/);
   assert.doesNotMatch(html, /class="side|<aside|Repos with work in progress|Recent activity/, 'no sidebar and no side column');
