@@ -103,6 +103,7 @@ Writers may send `X-Workshop-Client: <id>` (letters, digits, `_` and `-`, up to 
 | `GET /api/approvals/rules`, `DELETE /api/approvals/rules/<id>` | token (DELETE: own origin) | Always-allow rules |
 | `GET /api/activity` | token | The activity log (Activity) |
 | `GET /api/ai`, `PUT /api/ai/access/<area>`, `POST /api/ai/connect/<app>` | token (PUT, POST: own origin) | Connected AI |
+| `GET /api/ship[?product=]`, `PUT /api/ship/flows/<slug>` | token | Ship check |
 | `GET /api/routines`, `PUT /api/routines`, `POST /api/routines/<id>/run` | token (PUT, run: own origin) | Routines |
 
 Names in paths: `<app>` and connector `<id>` match `^[a-z][a-z0-9-]{0,39}$`. Action names match `^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$` (for example `sync`, `workitem.get`). Anything else gets `400 bad_request`, except an unknown well-formed name, which gets `404 not_found`.
@@ -457,6 +458,10 @@ A write a connector marks `agent: "ask"`, asked for by an agent through `/api/to
 
 `GET /api/ai[?limit=50]`: `{areas, defaults, apps, recent}`. `areas` are the switches in `<home>/ai-access.json` (tasks, notes, roadmaps, knowledge, people, writes); `apps` is `{claudeDesktop: {installed, connected, file, problem?}, claudeCode: {commands}, opencode: {installed, dir, skills, missing}}`; `recent` is the newest `by: "ai"` activity lines. `PUT /api/ai/access/<area>` with `{"on": true}` changes one switch; `POST /api/ai/connect/claude-desktop` adds Workshop to Claude desktop's config (as `workshop mcp setup` does) and `POST /api/ai/connect/opencode` copies the skills to opencode. Both own origin only, answer the new view (connect adds `message`) and send a `config` event with `changed: ["ai"]`.
 
+## Ship check
+
+`GET /api/ship[?product=<name>]`: `{workspace, products}`, one entry per active product (failing first, then flaky, gaps, ready, no flows): `{name, slug, repos, hasNote, verdict (failing, flaky, gaps, ready, no-flows), counts {total, pass, flaky, fail, untested}, flows, lastRun, prs}`. Each flow is `{id, n, name, steps, pages, status (pass, flaky, fail, untested), at, from, prs}`: its line in the product note's `## Acceptance flows` section (`shared/acceptance-flows.js`) and the newest result for its `[FLOW-n]` test in `<workspace>/.work/*/tests/results-after.json` (eng-agents Core 4.28.0, `Test-Suite.ps1`), from a folder that names one of the product's repos or `- Coverage: <product>`. `prs` are `/pr-review` folders with their review's Checks section (`{id, title, recommendation, tests, ui, flows}`). The workspace is the opencode connector's; without one every flow is untested. `PUT /api/ship/flows/<slug>` with `{"flows": [{id, name, steps, pages}]}` rewrites that section of `notes/products/<slug>.md` (made from the product note template when missing), keeping the rest of the note, and sends a `file` event. Ids are `FLOW-<n>`, unique; the page never reuses one. The same data is the `validation_status` manager tool.
+
 ## Routines
 
 `GET /api/routines`: `{routines: [{...routine, lastRun, next}], runs, catchUpHours}`. `PUT /api/routines` with `{"routines": [...]}` replaces the list (checked and saved in `config.json`, ids and dates filled in); `POST /api/routines/<id>/run` starts one now and answers the run `{routine, name, at, how, ok, session?, error?}`. Both own origin only. See [config.md](config.md), Routines.
@@ -468,7 +473,7 @@ A write a connector marks `agent: "ask"`, asked for by an agent through `/api/to
 - `<connector>__<action>`: every connector action agents may use. Reads run (`readOnlyHint: true`); writes marked `agent: "ask"` answer with an approval id.
 - `<server>__<tool>`: every tool on the MCP servers you added. Read-only ones run; the rest answer with an approval id.
 - `workshop__approval_status` (`{id}`): where a request stands, and its result once approved.
-- `workshop__<tool>`: the manager tools ([manager-mcp.md](manager-mcp.md)): `brief`, `tasks_list`, `people_list`, `person`, `one_on_one_notes`, `roadmaps_list`, `roadmap`, `notes_search`, `note_read`, `knowledge`, and the local writes `task_add`, `task_done`, `note_append`, `receipt_log`. Only the areas switched on in `<home>/ai-access.json` (`workshop mcp access`) are listed; People is off by default. Writes tell open windows as a `PUT` does (`data` and `file` events). The same tools, without the prefix, are served on stdio by `workshop mcp serve`.
+- `workshop__<tool>`: the manager tools ([manager-mcp.md](manager-mcp.md)): `brief`, `tasks_list`, `people_list`, `person`, `one_on_one_notes`, `roadmaps_list`, `roadmap`, `notes_search`, `note_read`, `knowledge`, `validation_status`, and the local writes `task_add`, `task_done`, `note_append`, `receipt_log`. Only the areas switched on in `<home>/ai-access.json` (`workshop mcp access`) are listed; People is off by default. Writes tell open windows as a `PUT` does (`data` and `file` events). The same tools, without the prefix, are served on stdio by `workshop mcp serve`.
 
 A failure is a tool result with `isError: true` and the reason in words.
 

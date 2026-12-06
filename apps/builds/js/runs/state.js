@@ -32,6 +32,7 @@ export const S = {
   // PRs waiting on you, from the ADO connector's sync.prs (main.js loadInbox). state: idle, loading, ok, error, off.
   inbox: { state: 'idle', items: [], notes: [], error: null, at: 0 },
   builds: new Map(),     // ADO id -> {route, note, title}: the Builds request a run came from (Builds' summary)
+  ship: null,           // Ship check (ship.js): {state: loading|ready|error|off, data: GET /api/ship, error}
   files: {},            // .work files shown inline ("<folder>/<file>"), read through file.read: {text, error, at, loading}
   // UI state that must survive repaints: open sections, drafts, question picks, busy buttons, overlays, the tab.
   ui: freshUi()

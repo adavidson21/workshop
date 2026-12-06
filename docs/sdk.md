@@ -195,6 +195,8 @@ For the Settings app and Needs you. Agent backend only; browser mode rejects wit
 | `ws.ai.get({limit?})` | Connected AI: `{areas, defaults, apps, recent}`, the AI apps using Workshop's manager tools, what they may use and what they did lately (activity lines with `by: "ai"`). |
 | `ws.ai.access(area, on)`, `ws.ai.connect(app)` | Turn an area on or off; connect `claude-desktop` or `opencode`. Both reject with `local_only` from a hosted page. |
 | `ws.ai.on(handler)` | Listens for changes to Connected AI. |
+| `ws.ship.get({product?})` | Ship check: `{workspace, products}`, each product's Acceptance flows with what Tandem last proved about them (agent-api.md, Ship check). |
+| `ws.ship.saveFlows(slug, flows)` | Save a product's Acceptance flows into its note. |
 
 ### Settings
 

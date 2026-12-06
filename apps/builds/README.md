@@ -1,5 +1,7 @@
 # Builds
 
+**8.2.0 (Ship check).** A new tab, **Ship check** (`js/runs/ship.js`): per product, its Acceptance flows (the product note's `FLOW-<n>` lines) with Passing, Flaky, Failing or No test yet from Tandem's latest runs, a one-sentence box to add a flow (Enter saves it to the note), **Write the missing tests** (`tests.cover`), and teammates' PR reviews with **Run its tests** (`pr.review` with `run`). Data from `ws.ship.get()` (agent `GET /api/ship`). See docs/factory.md, Ship check.
+
 **8.1.0 (motion on the strip).** The Ledger's strip moves again: a pip per card at each station (click one to open its run), a belt under a line that moves while agents work, a shimmer on stations where an agent is at it, a station waiting on you breathes, and a station lights up once when a card arrives (`ledger.js` stripHtml and markMoves). Nothing moves under prefers-reduced-motion. The tab is called Ledger, not Floor.
 
 **8.0.0 (one view).** The Ledger is the only view of the Agents tab: Floor, List and the view switch are gone, with the floor's animation (`floor-motion.js`). What only the Floor showed moved under the Ledger's columns: the epic trackers and New lines (products being onboarded); Delivered today is a group in the runs. A run in transit with a fix to push now says **Push fix** in the Ledger too. `floor.js` keeps the data (stations, rows, the shell's agents dock).

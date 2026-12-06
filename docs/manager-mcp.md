@@ -33,6 +33,7 @@ Reads:
 | `one_on_one_notes` | people | A person's 1:1 notes, newest first (`count`, or one `date`). |
 | `roadmaps_list`, `roadmap` | roadmaps | Roadmaps; one roadmap's goals, lanes and items with dates and status. |
 | `notes_search`, `note_read` | notes | Search note titles and text; read one note. |
+| `validation_status` | knowledge | Per product, its Acceptance flows (product note) and what Tandem last proved about each in the workspace's `.work`: pass, flaky, fail or untested, when and from where, plus PR reviews' checks. `verdict`: ready, flaky, gaps, failing, no-flows. Same data as Builds' Ship check (`agent/lib/ship-check.mjs`). |
 | `knowledge` | knowledge | No product: products and glossary. With a product: its fields, glossary words, owners, product note and the team handbook (what `Get-Knowledge.ps1` prints). |
 
 Writes (local, small, undoable in the app):
@@ -60,6 +61,7 @@ Writes use the data format's rules (rev check, change stamps, merge on conflict,
 | `one-on-one-prep` | `person`, `one_on_one_notes`, `tasks_list` | Talking points: wins to recognize, follow-ups, blockers as questions, growth topics, 3 questions. Drafts only; never rates or compares people. |
 | `weekly-status` | `brief`, `tasks_list done`, `roadmaps_list`, `roadmap` | A short weekly status: shipped, in progress, risks, next week. |
 | `standup` | `brief`, `tasks_list` | Yesterday, Today, Blockers in plain words. |
+| `ship-check` | `validation_status` | Ready, Flaky, Has gaps or Failing per product, what failed, what has no test yet, and what still needs a hands-on check. |
 
 The same skill files work in opencode (it reads `SKILL.md` folders from `~/.config/opencode/skills`); `workshop mcp setup` copies them there.
 

@@ -38,6 +38,7 @@ import { rowsData, floorData, flowSummary, whereMap } from './floor.js';
 import { markMoves } from './ledger.js';
 import * as TaskRuns from './task-runs.js';
 import { previewFile } from './pages.js';
+import { flowFromSentence } from '../../../../shared/acceptance-flows.js';
 
 const OC = 'opencode';
 const app = document.getElementById('app');
@@ -233,6 +234,30 @@ const toast = (text, bad) => ws.toast(text, { kind: bad ? 'error' : 'info' });
 // Write actions: the click that called this is the approval.
 const write = (action, args) => ws.connectors.call(OC, action, args, { confirm: true });
 const read = (action, args) => ws.connectors.call(OC, action, args);
+
+/* ---------- Ship check (ship.js): each product's Acceptance flows and what Tandem last proved ---------- */
+let shipTimer = null;
+async function loadShip() {
+  if (!ws.ship) { S.ship = { state: 'off' }; schedule(); return; }
+  S.ship = { ...(S.ship || {}), state: S.ship && S.ship.data ? 'ready' : 'loading' };
+  try { S.ship = { state: 'ready', data: await ws.ship.get() }; }
+  catch (e) { S.ship = { ...(S.ship || {}), state: e && e.code === 'unavailable' ? 'off' : 'error', error: errText(e) }; }
+  schedule();
+  clearTimeout(shipTimer);
+  // While the tab is open, results land as builds and reviews finish: look again each minute.
+  if (ui().tab === 'ship') shipTimer = setTimeout(loadShip, 60000);
+}
+function shipProduct(slug) { return ((S.ship && S.ship.data && S.ship.data.products) || []).find(p => p.slug === slug) || null; }
+function saveShipFlows(slug, flows, done) {
+  act(() => ws.ship.saveFlows(slug, flows.map(f => ({ id: f.id, name: f.name, steps: f.steps, pages: f.pages || [] }))), () => { if (done) done(); loadShip(); }, 'ship-save');
+}
+function addShipFlow(slug) {
+  const key = 'ship:add:' + slug;
+  const p = shipProduct(slug);
+  const f = p && flowFromSentence(ui().drafts[key] || '', p.flows);
+  if (!f) return;
+  saveShipFlows(slug, [...p.flows, f], () => { ui().drafts[key] = ''; toast(`Added ${f.id}: ${f.name}. Write the missing tests when you are ready.`); });
+}
 
 /* ---------- what Dispatch tells other apps (docs/summaries.md), and the Builds request behind each run ---------- */
 let summaryKey = '', summaryTimer = null;
@@ -966,6 +991,7 @@ function setTab(tab, keep) {
   if (tab !== 'inbox') ui().walk = null;
   ui().tab = tab;
   if (tab === 'reviews') loadInbox(false);
+  if (tab === 'ship') loadShip();
   paint();
   window.scrollTo(0, 0);
 }
@@ -1188,6 +1214,25 @@ listen('click', ev => {
   if (t.closest('[data-onboard-toggle]')) { ui().onboardPick = !ui().onboardPick; if (ui().onboardPick) { ui().coverPick = false; readProducts(); } paint(); return; }
   // Add regression tests (6.8.0): the same product list; a pick runs tests.cover with the optional area.
   if (t.closest('[data-cover-toggle]')) { ui().coverPick = !ui().coverPick; if (ui().coverPick) { ui().onboardPick = false; readProducts(); } paint(); return; }
+  // Ship check (ship.js): remove a flow, write the missing tests, rerun a PR with its tests.
+  const srm = t.closest('[data-ship-rm]');
+  if (srm) {
+    const [slug, id] = srm.getAttribute('data-ship-rm').split('|');
+    const p = shipProduct(slug);
+    if (p) saveShipFlows(slug, p.flows.filter(f => f.id !== id), () => toast(`Removed ${id}. Its test stays in the repo until someone deletes it.`));
+    return;
+  }
+  const scv = t.closest('[data-ship-cover]');
+  if (scv) {
+    const product = scv.getAttribute('data-ship-cover');
+    act(() => write('tests.cover', { product }), () => toast(`Tandem is writing tests for ${product}'s flows. They show on the Ledger marked Tests.`), 'ship-cover');
+    return;
+  }
+  const srn = t.closest('[data-ship-run]');
+  if (srn) {
+    act(() => write('pr.review', { url: srn.getAttribute('data-ship-run'), again: true, run: true }), () => toast('Running the PR\'s tests. The result shows here and in Reviews when it is done.'), 'ship-run');
+    return;
+  }
   const cg = t.closest('[data-cover-go]');
   if (cg) {
     const product = cg.getAttribute('data-cover-go');
@@ -1631,6 +1676,7 @@ listen('keydown', ev => {
   if (ev.key === 'Enter' && dk && dk.startsWith('dc:')) { ev.preventDefault(); const b = app.querySelector(`[data-docs-check="${CSS.escape(dk.slice(3))}"]`); if (b) b.click(); return; }
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && dk && dk.startsWith('start:')) { ev.preventDefault(); startGo(); return; }
   if (ev.key === 'Enter' && dk && dk.startsWith('repo:')) { ev.preventDefault(); repoGo(); return; }
+  if (ev.key === 'Enter' && dk && dk.startsWith('ship:add:')) { ev.preventDefault(); addShipFlow(dk.slice(9)); return; }
   if (ev.key === 'Enter' && dk === 'rv:url') { ev.preventDefault(); startReview(ev.target.value); return; }
   if (ev.key === 'Enter' && (dk === 'proj:name' || dk === 'proj:baseBranch')) { ev.preventDefault(); saveProject(); return; }
   if (ev.key === 'Enter' && dk && dk.startsWith('rm:')) {

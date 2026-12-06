@@ -1069,3 +1069,39 @@ body { font-size: 15px; line-height: 1.5; }
 .fl-calm-line li{font-size:.82rem;color:var(--muted);padding:.18rem .55rem;border-radius:999px;background:var(--bg)}
 .fl-calm-line li+li::before{content:"";display:inline-block;width:.55rem;height:1px;margin:0 .45rem .22rem -.95rem;background:var(--line)}
 .fl-calm-end{font-size:.78rem;color:var(--muted)}
+
+/* Ship check (runs/ship.js, Builds 8.2.0): each product's Acceptance flows and what Tandem last proved. */
+:where(#runs-root, .builds-run) .sc { max-width: var(--w-page, 960px); margin: 0 auto; padding: 18px var(--gutter, 20px) 40px; display: grid; gap: 14px; }
+:where(#runs-root, .builds-run) .sc-title { font-size: 20px; margin: 0 0 2px; }
+:where(#runs-root, .builds-run) .sc-top p { margin: 0; font-size: 13.5px; }
+:where(#runs-root, .builds-run) .sc-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 14px 16px; display: grid; gap: 8px; }
+:where(#runs-root, .builds-run) .sc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+:where(#runs-root, .builds-run) .sc-head h2 { font-size: 16px; margin: 0; }
+:where(#runs-root, .builds-run) .sc-head .btn { margin-left: auto; }
+:where(#runs-root, .builds-run) .sc-verdict { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-verdict.go { background: var(--go-soft); color: var(--go); }
+:where(#runs-root, .builds-run) .sc-verdict.warn { background: var(--gate-soft); color: var(--gate); }
+:where(#runs-root, .builds-run) .sc-verdict.bad { background: var(--stop-soft); color: var(--stop); }
+:where(#runs-root, .builds-run) .sc-proof { margin: 0; font-size: 13px; }
+:where(#runs-root, .builds-run) .sc-flows, :where(#runs-root, .builds-run) .sc-prs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+:where(#runs-root, .builds-run) .sc-flow { display: flex; align-items: flex-start; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--line); }
+:where(#runs-root, .builds-run) .sc-flow:first-child { border-top: 0; }
+:where(#runs-root, .builds-run) .sc-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; border: 1.5px solid var(--muted); }
+:where(#runs-root, .builds-run) .sc-dot.go { background: var(--go); border-color: var(--go); }
+:where(#runs-root, .builds-run) .sc-dot.warn { background: var(--gate); border-color: var(--gate); }
+:where(#runs-root, .builds-run) .sc-dot.bad { background: var(--stop); border-color: var(--stop); }
+:where(#runs-root, .builds-run) .sc-ftext { flex: 1; min-width: 0; }
+:where(#runs-root, .builds-run) .sc-fname { margin: 0; font-size: 14px; }
+:where(#runs-root, .builds-run) .sc-id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-st { font-size: 12px; margin-left: 6px; color: var(--muted); }
+:where(#runs-root, .builds-run) .sc-st.go { color: var(--go); }
+:where(#runs-root, .builds-run) .sc-st.warn { color: var(--gate); }
+:where(#runs-root, .builds-run) .sc-st.bad { color: var(--stop); font-weight: 600; }
+:where(#runs-root, .builds-run) .sc-steps { margin: 2px 0 0; font-size: 12.5px; }
+:where(#runs-root, .builds-run) .sc-pages { font-family: var(--mono); font-size: 11.5px; }
+:where(#runs-root, .builds-run) .sc-add input { width: 100%; font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; background: transparent; color: var(--ink); }
+:where(#runs-root, .builds-run) .sc-add input:focus { border-style: solid; border-color: var(--accent); outline: none; }
+:where(#runs-root, .builds-run) .sc-sub { margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+:where(#runs-root, .builds-run) .sc-pr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 0; font-size: 13.5px; }
+:where(#runs-root, .builds-run) .sc-pr .btn { margin-left: auto; }
+:where(#runs-root, .builds-run) .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -100,3 +100,13 @@ After each build, `/pr` runs `Find-Repeats.ps1`: a review finding or a gap that 
 ## Projects side by side
 
 Every build has its own worktree, so two projects can build in the same repo. When a plan is approved and its tasks change files another active build also changes, Builds offers **Approve, build after it**: it waits until the other build's PR text is ready. Otherwise both build, and each catches up with main (rebase) before its review and its PR text; a conflict becomes a fix task.
+
+## Ship check
+
+Since connector 1.44.0, Builds 8.2.0, Workshop 1.29.0 and Tandem Core 4.28.0. The **Ship check** tab in Builds answers "can I ship this product without clicking through it?". Each product lists its **Acceptance flows**, the flows you would otherwise check by hand before a release, kept as `FLOW-<n>` lines in the product note's `## Acceptance flows` section, with what Tandem last proved about each one: **Passing**, **Flaky**, **Failing** or **No test yet**.
+
+- **Add a flow** in one sentence and press Enter: `Refund with a reason: given a paid order, when the customer refunds it, then it shows Refunded`. Workshop writes it to the note with the next free id. **Remove** takes one out (its test stays in the repo).
+- **Write the missing tests** runs Tandem's `/cover <product>`: one hands-off Quick change per UI repo with a mocked end-to-end test per flow, titled `[FLOW-<n>]`, plus an Azure DevOps pipeline (`azure-pipelines-e2e.yml`) when no pipeline runs the suite. You publish each PR as usual.
+- Every build, `/review` and `/pr` runs the suite (`Test-Suite.ps1`), which reports each `[FLOW-<n>]` test. The newest result per flow, from any work folder that names one of the product's repos, is what the tab shows.
+- **Teammates' PRs**: queued and nightly first-pass reviews run `/pr-review <PR> run` (opencode settings, AI first-pass reviews, **Run the tests on each PR**, on by default): the PR's commit is tested in a throwaway worktree and the review says which flows it touches and whether they pass. **Run its tests** on a PR row does the same for one PR.
+- Claude and opencode read the same data with the `validation_status` manager tool, and the plugin's `ship-check` skill turns it into a Ready, Has gaps or Failing answer. Data: `GET /api/ship` (agent-api.md, Ship check).

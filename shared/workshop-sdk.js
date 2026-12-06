@@ -1675,6 +1675,12 @@ export async function connect(options) {
       on(handler) { return ctx.events.onConfig(p => { if (p && Array.isArray(p.changed) && p.changed.includes('ai')) handler(p); }); }
     },
 
+    /* Ship check (docs/sdk.md): each product's Acceptance flows and what Tandem last proved about them. Agent backend only. */
+    ship: {
+      get(opts) { const p = opts && opts.product; return agentCall(ctx, 'GET', `/api/ship${p ? `?product=${encodeURIComponent(p)}` : ''}`); },
+      saveFlows(slug, flows) { return agentCall(ctx, 'PUT', `/api/ship/flows/${encodeURIComponent(slug)}`, { flows }); }
+    },
+
     /* Routines (docs/sdk.md, Routines): Tandem runs on a schedule on this computer. Agent backend only. */
     routines: {
       get() { return agentCall(ctx, 'GET', '/api/routines'); },

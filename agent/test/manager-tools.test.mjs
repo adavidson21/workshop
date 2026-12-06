@@ -234,7 +234,7 @@ test('setup: Claude desktop config keeps other servers; skills copy to opencode'
     assert.equal(claudeDesktopConfig({ USERPROFILE: 'C:\\Users\\a', APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }, 'win32'), 'C:\\Users\\a\\AppData\\Roaming\\Claude\\claude_desktop_config.json');
 
     const skills = copySkillsTo(path.join(f.home, 'oc-skills'));
-    assert.deepEqual(skills.map(s => path.basename(s)).sort(), ['workshop-one-on-one-prep', 'workshop-standup', 'workshop-weekly-status']);
+    assert.deepEqual(skills.map(s => path.basename(s)).sort(), ['workshop-one-on-one-prep', 'workshop-ship-check', 'workshop-standup', 'workshop-weekly-status']);
     assert.match(fs.readFileSync(path.join(skills[0], 'SKILL.md'), 'utf8'), /^name: workshop-/m);
 
   } finally { done(f); }
@@ -296,7 +296,7 @@ test('Connected AI status: Claude desktop connected or not, opencode skills copi
     fs.mkdirSync(skillsDir, { recursive: true });
     st = aiAppsStatus({ desktopFile, skillsDir });
     assert.deepEqual([st.claudeDesktop.installed, st.claudeDesktop.connected, st.opencode.skills.length], [true, false, 0]);
-    assert.equal(st.opencode.missing.length, 3);
+    assert.equal(st.opencode.missing.length, 4);
     await addToClaudeDesktop(desktopFile, { command: 'node', args: [] });
     copySkillsTo(skillsDir);
     st = aiAppsStatus({ desktopFile, skillsDir });
