@@ -11,6 +11,9 @@ const freshUi = () => ({
   laneSel: null, laneFilter: 'all', dropKind: null, dropBusy: false,
   // flow: the Work tab's flow filter ('all' or a flow id).
   flow: 'all',
+  // Ship check (Builds 8.3.0): shipRun, the release check open in place; shipStart, its start form is open;
+  // shipPick, flows ticked per release check before Confirm ({id: Set}); shipEdit, the check whose flows are reopened.
+  shipRun: null, shipStart: false, shipPick: {}, shipEdit: null,
   // project: the project sheet; projects: the projects list (overflow menu); move: the move sheet.
   project: null, projects: false, move: null,
   // prReview: the paste box on the Reviews tab ({open, busy, error}).

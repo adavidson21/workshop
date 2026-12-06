@@ -39,6 +39,7 @@ import { markMoves } from './ledger.js';
 import * as TaskRuns from './task-runs.js';
 import { previewFile } from './pages.js';
 import { flowFromSentence } from '../../../../shared/acceptance-flows.js';
+import { runSummary } from './ship.js';
 
 const OC = 'opencode';
 const app = document.getElementById('app');
@@ -245,7 +246,13 @@ async function loadShip() {
   schedule();
   clearTimeout(shipTimer);
   // While the tab is open, results land as builds and reviews finish: look again each minute.
-  if (ui().tab === 'ship') shipTimer = setTimeout(loadShip, 60000);
+  // A release check that is running is looked at every 15 seconds.
+  const running = S.ship && S.ship.data && (S.ship.data.runs || []).some(r => r.running);
+  if (ui().tab === 'ship') shipTimer = setTimeout(loadShip, running ? 15000 : 60000);
+}
+function shipRunById(id) { return ((S.ship && S.ship.data && S.ship.data.runs) || []).find(r => r.id === id) || null; }
+function shipRunAct(id, patch, done, busyKey) {
+  act(() => ws.ship.updateRun(id, patch), () => { if (done) done(); loadShip(); }, busyKey || 'ship-save');
 }
 function shipProduct(slug) { return ((S.ship && S.ship.data && S.ship.data.products) || []).find(p => p.slug === slug) || null; }
 function saveShipFlows(slug, flows, done) {
@@ -1226,6 +1233,104 @@ listen('click', ev => {
   if (scv) {
     const product = scv.getAttribute('data-ship-cover');
     act(() => write('tests.cover', { product }), () => toast(`Tandem is writing tests for ${product}'s flows. They show on the Ledger marked Tests.`), 'ship-cover');
+    return;
+  }
+  // Release checks and Needs your eyes (Builds 8.3.0).
+  const sop = t.closest('[data-ship-open]');
+  if (sop) {
+    ui().shipRun = sop.getAttribute('data-ship-open'); ui().shipEdit = null; paint();
+    // Open where it stands: the step that is now, else the top.
+    const run = shipRunById(ui().shipRun);
+    const el = run && run.now && run.now !== 'flows' ? document.getElementById('sc-p-' + run.now) : null;
+    if (el) el.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+    return;
+  }
+  const sst = t.closest('[data-ship-step]');
+  if (sst) { const el = document.getElementById('sc-p-' + sst.getAttribute('data-ship-step')); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (t.closest('[data-ship-back]')) { ui().shipRun = null; paint(); return; }
+  if (t.closest('[data-ship-start]')) { ui().shipStart = !ui().shipStart; paint(); return; }
+  if (t.closest('[data-ship-begin]')) {
+    const d = ui().drafts;
+    const ps = ((S.ship && S.ship.data && S.ship.data.products) || []).filter(p => (p.repos || []).length);
+    const product = d['ship:product'] || (ps[0] && ps[0].slug);
+    if (!product) return;
+    act(() => ws.ship.startRun({ product, ref: (d['ship:ref'] || '').trim(), label: (d['ship:label'] || '').trim() }), r => {
+      d['ship:ref'] = ''; d['ship:label'] = ''; ui().shipStart = false; ui().shipRun = r.id; loadShip();
+    }, 'ship-begin');
+    return;
+  }
+  const spk = t.closest('[data-ship-pick]');
+  if (spk) {
+    const [id, flow] = spk.getAttribute('data-ship-pick').split('|');
+    const run = shipRunById(id), p = run && shipProduct(run.slug);
+    if (!p) return;
+    ui().shipPick = ui().shipPick || {};
+    const set = ui().shipPick[id] || new Set(run.flows || p.flows.map(f => f.id));
+    if (set.has(flow)) set.delete(flow); else set.add(flow);
+    ui().shipPick[id] = set; paint(); return;
+  }
+  const scf = t.closest('[data-ship-confirm]');
+  if (scf) {
+    const id = scf.getAttribute('data-ship-confirm');
+    const run = shipRunById(id), p = run && shipProduct(run.slug);
+    if (!p) return;
+    const set = (ui().shipPick && ui().shipPick[id]) || new Set(run.flows || p.flows.map(f => f.id));
+    shipRunAct(id, { flows: p.flows.map(f => f.id).filter(f => set.has(f)) }, () => { ui().shipEdit = null; if (ui().shipPick) delete ui().shipPick[id]; });
+    return;
+  }
+  const srf = t.closest('[data-ship-reflows]');
+  if (srf) { ui().shipEdit = srf.getAttribute('data-ship-reflows'); paint(); return; }
+  const stt = t.closest('[data-ship-tests]');
+  if (stt) {
+    const [id, how] = stt.getAttribute('data-ship-tests').split('|');
+    const run = shipRunById(id);
+    if (!run) return;
+    if (how === 'skip') { shipRunAct(id, { tests: 'skip' }); return; }
+    act(() => write('tests.cover', { product: run.product, area: run.untested.join(', ') }).then(() => ws.ship.updateRun(id, { tests: 'cover' })),
+      () => { toast(`Tandem is writing tests for ${run.untested.join(', ')}. They show on the Ledger marked Tests.`); loadShip(); }, 'ship-cover');
+    return;
+  }
+  const svd = t.closest('[data-ship-validate]');
+  if (svd) {
+    const run = shipRunById(svd.getAttribute('data-ship-validate'));
+    if (!run) return;
+    act(() => write('ship.validate', { product: run.product, ref: run.ref || '' }).then(() => ws.ship.updateRun(run.id, { validate: true })),
+      () => { toast(`Tandem is running ${run.product}'s checks${run.ref ? ' on ' + run.ref : ''}. This page updates when it ends.`); loadShip(); }, 'ship-validate');
+    return;
+  }
+  const sdc = t.closest('[data-ship-decide]');
+  if (sdc) {
+    const [id, choice] = sdc.getAttribute('data-ship-decide').split('|');
+    const key = `ship:note:${id}`;
+    shipRunAct(id, { decision: { choice, note: (ui().drafts[key] || '').trim() } }, () => { ui().drafts[key] = ''; toast('Decision saved with the release check.'); }, 'ship-decide');
+    return;
+  }
+  const scp = t.closest('[data-ship-copy]');
+  if (scp) {
+    const run = shipRunById(scp.getAttribute('data-ship-copy'));
+    if (run && navigator.clipboard) navigator.clipboard.writeText(runSummary(run)).then(() => toast('Summary copied.'), () => toast('Could not copy. Select the text instead.', true));
+    return;
+  }
+  const scn = t.closest('[data-ship-cancel]');
+  if (scn) { shipRunAct(scn.getAttribute('data-ship-cancel'), { cancel: true }, () => { ui().shipRun = null; }); return; }
+  const ssn = t.closest('[data-ship-seen]');
+  if (ssn) { act(() => ws.ship.seen(ssn.getAttribute('data-ship-seen')), () => loadShip(), 'ship-save'); return; }
+  const sgo = t.closest('[data-ship-goto]');
+  if (sgo) {
+    const slug = sgo.getAttribute('data-ship-goto');
+    const card = document.getElementById('sc-card-' + slug);
+    if (card) { card.scrollIntoView({ block: 'start' }); const inp = card.querySelector('.sc-add input'); if (inp) inp.focus(); }
+    return;
+  }
+  const sfx = t.closest('[data-ship-fix]');
+  if (sfx) {
+    const [slug, flow, kind] = sfx.getAttribute('data-ship-fix').split('|');
+    const p = shipProduct(slug), f = p && p.flows.find(x => x.id === flow);
+    if (!f) return;
+    const text = kind === 'flaky'
+      ? `Fix the flaky [${f.id}] test for ${p.name}'s "${f.name}" flow: it passes only on a retry. Make it reliable without changing what the flow says.`
+      : `${p.name}'s "${f.name}" flow (${f.id}) fails${f.error ? `: ${f.error}` : ''}. Find out why and fix the code, not the flow or its test.`;
+    wantFocus('start/drop/' + encodeURIComponent(text));
     return;
   }
   const srn = t.closest('[data-ship-run]');

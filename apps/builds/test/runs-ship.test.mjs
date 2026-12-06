@@ -2,8 +2,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { S, resetUi } from '../js/runs/state.js';
-import { shipHtml, shipCount, proofLine, productCard } from '../js/runs/ship.js';
-import { pageHtml } from '../js/runs/pages.js';
+import { shipHtml, shipCount, proofLine, productCard, needsHtml, runPageHtml, runSummary } from '../js/runs/ship.js';
+import { pageHtml, OLD_TABS, TAB_IDS } from '../js/runs/pages.js';
 import { TABS } from '../js/board.js';
 
 const NOW = Date.parse('2026-12-06T12:00:00Z');
@@ -23,6 +23,8 @@ beforeEach(() => { resetUi(); S.now = NOW; S.ship = { state: 'ready', data: { wo
 
 test('Ship check is a Builds tab and its page', () => {
   assert.deepEqual(TABS.map(t => t[0]), ['lanes', 'ship', 'health']);
+  // 8.2.0 shipped with Builds 2.x's old "ship" alias still sending the tab to the Ledger (setTab reads OLD_TABS first).
+  assert.ok(TAB_IDS.includes('ship') && !OLD_TABS.ship);
   S.ui.tab = 'ship';
   assert.match(pageHtml(), /<h1 class="sc-title">Ship check<\/h1>/);
 });
@@ -60,4 +62,87 @@ test('states: loading, off, error, no workspace; the tab count is failing produc
   S.ship = { state: 'ready', data: { workspace: null, products: [BILLING] } };
   assert.match(shipHtml(), /No Tandem workspace/);
   assert.equal(proofLine({ counts: { total: 2, pass: 2 }, lastRun: null }), '2 of 2 flows proven.');
+});
+
+const steps = states => ['scope', 'flows', 'tests', 'run', 'evidence', 'decide'].map((key, i) => ({ key, name: key[0].toUpperCase() + key.slice(1), state: states[i] }));
+const RUN = {
+  id: 'rc-1', product: 'Portal', slug: 'portal', ref: 'release/12-10', label: '12/10', startedAt: NOW - 3600000, flows: ['FLOW-1', 'FLOW-2', 'FLOW-3'], untested: [],
+  validateAt: NOW - 600000, running: false, decision: null, now: 'decide', steps: steps(['done', 'done', 'done', 'done', 'done', 'now']),
+  results: [
+    { id: 'FLOW-1', name: 'Orders list', status: 'pass', expected: 'listed' },
+    { id: 'FLOW-2', name: 'Refund <b>', status: 'fail', expected: 'Refunded shows', error: 'expected Refunded, saw Paid', test: 'refunds [FLOW-2]' },
+    { id: 'FLOW-3', name: 'Export', status: 'untested', expected: null }
+  ],
+  counts: { total: 3, pass: 1, fail: 1, flaky: 0, untested: 1 }, release: 'FAIL in portal-ui at release/12-10', evidence: '# Evidence\n\n- Likely cause: Merged PR 4812'
+};
+
+test('Needs your eyes: one card per thing, with the action that settles it', () => {
+  const html = needsHtml({ products: [PORTAL], needs: [
+    { key: 'decide|rc-1|1', kind: 'decide', run: 'rc-1', product: 'Portal', slug: 'portal', title: 'Decide on Portal at release/12-10', detail: '1 of 3 flows failed.' },
+    { key: 'fail|portal|FLOW-2', kind: 'fail', product: 'Portal', slug: 'portal', flow: 'FLOW-2', pr: '77', link: 'https://ado.example.test/x/_git/r/pullrequest/77', title: 'Refund <b> fails', detail: 'Breaks in PR 77.' },
+    { key: 'gap|portal|78|FLOW-3', kind: 'gap', product: 'Portal', slug: 'portal', flow: 'FLOW-3', pr: '78', title: 'PR 78 touches Export, which has no test' }
+  ] });
+  assert.match(html, /Needs your eyes <span class="cnt">3<\/span>/);
+  assert.match(html, /data-ship-open="rc-1">See the evidence/);
+  assert.match(html, /Refund &lt;b&gt; fails/);
+  assert.match(html, /Run PR 77 again/);
+  assert.match(html, /data-ship-fix="portal\|FLOW-2\|fail"/);
+  assert.match(html, /data-ship-cover="Portal"[^>]*>Write the missing test/);
+  assert.match(html, /Not worth a test/);
+  assert.doesNotMatch(html.split('data-ship-open')[1].split('</li>')[0], /data-ship-seen/);
+  assert.match(needsHtml({ products: [PORTAL], needs: [] }), /Nothing the tests could not settle across 1 product/);
+});
+
+test('the tab: needs, release checks, product cards; a release check opens in place', () => {
+  S.ship.data.needs = [{ key: 'k', kind: 'fail', product: 'Portal', slug: 'portal', flow: 'FLOW-2', title: 'x' }];
+  S.ship.data.runs = [RUN];
+  assert.equal(shipCount(), 1);
+  let html = shipHtml();
+  assert.ok(html.indexOf('sc-needs') < html.indexOf('Release checks') && html.indexOf('Release checks') < html.indexOf('id="sc-card-portal"'));
+  assert.match(html, /data-ship-open="rc-1"><span class="sc-rt">Portal at release\/12-10 \(12\/10\)<\/span><span class="sc-verdict warn">Needs you/);
+  S.ui.shipStart = true;
+  html = shipHtml();
+  assert.match(html, /<option value="portal" selected>Portal<\/option>/);
+  assert.doesNotMatch(html, /<option value="billing"/); // no repos, nothing to run
+  assert.match(html, /data-ship-begin/);
+  S.ui.shipRun = 'rc-1';
+  html = shipHtml();
+  assert.match(html, /Release check: Portal at release\/12-10/);
+  assert.match(html, /data-ship-back/);
+});
+
+test('the run page: stepper with the two "you" steps, evidence, decision buttons by outcome', () => {
+  const html = runPageHtml(RUN, PORTAL);
+  assert.equal((html.match(/class="sc-you">you</g) || []).length, 2);
+  assert.match(html, /sc-step now" aria-current="step"><button type="button" data-ship-step="decide"><span class="sc-n">6<\/span><span class="sc-sn">Decide/);
+  assert.match(html, /<dt>Expected<\/dt><dd>Refunded shows<\/dd><dt>Saw<\/dt><dd>expected Refunded, saw Paid<\/dd>/);
+  assert.match(html, /No test ran for this flow/);
+  assert.match(html, /Merged PR 4812/);
+  assert.match(html, /data-ship-decide="rc-1\|back"[^>]*>Send back/);
+  assert.match(html, /data-ship-decide="rc-1\|anyway"/);
+  assert.doesNotMatch(html, /data-ship-decide="rc-1\|ship"/);
+  const allGood = { ...RUN, results: [RUN.results[0]], counts: { total: 1, pass: 1, fail: 0, flaky: 0, untested: 0 } };
+  assert.match(runPageHtml(allGood, PORTAL), /data-ship-decide="rc-1\|ship"[^>]*>Ship</);
+  const decided = { ...RUN, now: null, decision: { choice: 'hand', note: 'Refunded one on staging', at: NOW - 60000 }, steps: steps(['done', 'done', 'done', 'done', 'done', 'done']) };
+  assert.match(runPageHtml(decided, PORTAL), /<strong>Checked by hand<\/strong>, 1 min ago: Refunded one on staging/);
+  assert.match(runSummary(decided), /^Release check: Portal at release\/12-10 \(12\/10\)\nDecision: Checked by hand \(Refunded one on staging\)\nFlows: 1 of 3 passed, 1 failed, 1 with no test\.\n- FLOW-2 Refund <b>: Failing\. expected Refunded, saw Paid/);
+});
+
+test('the run page early on: pick flows, then tests, then run', () => {
+  const fresh = { ...RUN, flows: null, validateAt: null, decision: null, now: 'flows', untested: ['FLOW-3'], results: [], counts: { total: 0 }, release: null, evidence: null, steps: steps(['done', 'now', 'next', 'next', 'next', 'next']) };
+  let html = runPageHtml(fresh, PORTAL);
+  assert.equal((html.match(/data-ship-pick="rc-1\|FLOW-\d"[^>]*checked/g) || []).length, 3);
+  assert.match(html, /Confirm 3 flows/);
+  assert.match(html, /Opens once you confirm the flows/);
+  const tests = { ...fresh, flows: ['FLOW-1', 'FLOW-3'], now: 'tests', steps: steps(['done', 'done', 'now', 'next', 'next', 'next']) };
+  html = runPageHtml(tests, PORTAL);
+  assert.match(html, /2 flows confirmed/);
+  assert.match(html, /data-ship-tests="rc-1\|cover"/);
+  assert.match(html, /data-ship-validate="rc-1" disabled/);
+  const running = { ...tests, testsSkipped: true, validateAt: NOW - 30000, running: true, now: 'run', steps: steps(['done', 'done', 'done', 'now', 'next', 'next']),
+    results: [{ id: 'FLOW-1', name: 'Orders list', status: 'waiting' }] };
+  html = runPageHtml(running, PORTAL);
+  assert.match(html, /Running since/);
+  assert.match(html, /sc-st none">Waiting/);
+  assert.match(html, /Evidence: what failed and why<\/p><p class="dim">Opens when the run ends/);
 });

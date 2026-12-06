@@ -364,6 +364,20 @@ export function startReview({ url, again, run }) {
   return runLoose("pr-review", `${pr.url}${again ? " again" : ""}${run ? " run" : ""}`, () => folderForToken(folder));
 }
 
+/**
+ * /validate <product> [-- <branch>] (eng-agents Core 4.29.0): a release check. Runs every repo's regression suite on
+ * the branch (or the default branch) in throwaway worktrees and writes .work/validate-<product>-<time>/ with the flows
+ * it proved, the evidence for each failure and a Release: line. Builds' Ship check starts it from a release check.
+ * Linked to that folder once it exists.
+ */
+export function startValidate({ product, ref }) {
+  const name = String(product || "").replace(/[\r\n"]+/g, " ").trim();
+  if (!name || name.length > 120) throw httpError(400, "Name the product to check.");
+  const r = String(ref || "").trim();
+  if (r && (!/^[A-Za-z0-9._\/-]{1,120}$/.test(r) || r.includes("..") || r.startsWith("-"))) throw httpError(400, "A branch name: letters, numbers, dots, dashes, underscores and /.");
+  return runLoose("validate", `${name}${r ? " -- " + r : ""}`, firstNew("validate-"));
+}
+
 /** /onboard-repo <folder>: draft the repo's guide (AGENTS.md) for the person to review. */
 export function onboardRepo({ repo }) {
   const name = repoFolderName(repo);

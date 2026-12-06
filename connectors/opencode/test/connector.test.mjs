@@ -637,6 +637,10 @@ for (const kind of ["v1", "v2"]) {
       // Regression tests (1.26.0): /cover, then its coverage item builds hands-off in the quick lane.
       await call("tests.cover", { product: "Portal", area: "orders" }, ctx());
       await waitFor(() => titles().includes("/cover Portal -- orders"), "/cover to run");
+      // Release check (1.45.0): /validate on a branch; a bad branch name is refused before anything runs.
+      await call("ship.validate", { product: "Portal", ref: "release/12-10" }, ctx());
+      await waitFor(() => titles().includes("/validate Portal -- release/12-10"), "/validate to run");
+      await assert.rejects(call("ship.validate", { product: "Portal", ref: "x; rm -rf" }, ctx()), /branch name/);
       fs.mkdirSync(path.join(ws.work, "L53-regression-tests-gateway"), { recursive: true });
       fs.writeFileSync(path.join(ws.work, "L53-regression-tests-gateway", "workitem.md"), "# Work item L53: Regression tests for gateway\n\n- Type: Feature\n- Source: Local (no tracker item)\n- Repos: gateway\n- Coverage: Portal\n\n## Description\n\nx\n");
       await call("refresh", {}, ctx());
