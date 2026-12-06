@@ -102,6 +102,7 @@ Writers may send `X-Workshop-Client: <id>` (letters, digits, `_` and `-`, up to 
 | `GET /api/approvals/<id>`, `POST /api/approvals/<id>` | token | Read one; approve (with its digest) or reject |
 | `GET /api/approvals/rules`, `DELETE /api/approvals/rules/<id>` | token (DELETE: own origin) | Always-allow rules |
 | `GET /api/activity` | token | The activity log (Activity) |
+| `GET /api/ai`, `PUT /api/ai/access/<area>`, `POST /api/ai/connect/<app>` | token (PUT, POST: own origin) | Connected AI |
 | `GET /api/routines`, `PUT /api/routines`, `POST /api/routines/<id>/run` | token (PUT, run: own origin) | Routines |
 
 Names in paths: `<app>` and connector `<id>` match `^[a-z][a-z0-9-]{0,39}$`. Action names match `^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$` (for example `sync`, `workitem.get`). Anything else gets `400 bad_request`, except an unknown well-formed name, which gets `404 not_found`.
@@ -450,7 +451,11 @@ A write a connector marks `agent: "ask"`, asked for by an agent through `/api/to
 
 ## Activity
 
-`GET /api/activity[?limit=100&connector=<id>&by=you|agent|rule|routine]`: `{entries, lastUsed}`. Each entry is `{at, by, connector, action, kind (read, write, request, reject), ok, error?, ms?, approval?, rule?, summary?}`, newest first (at most 500). `lastUsed` is `{<connector>: <time>}`. Reads made by pages (yours) are not logged; writes always are, and so is every call from an agent, a rule or a routine.
+`GET /api/activity[?limit=100&connector=<id>&by=you|agent|rule|routine|ai]`: `{entries, lastUsed}`. Each entry is `{at, by, client?, connector, action, kind (read, write, request, reject), ok, error?, ms?, approval?, rule?, summary?}`, newest first (at most 500). `lastUsed` is `{<connector>: <time>}`. Reads made by pages (yours) are not logged; writes always are, and so is every call from an agent, a rule or a routine. `by: "ai"` lines are the manager tools (docs/manager-mcp.md) used by an AI app, named in `client` (Claude, Claude Code, opencode), with connector `workshop`, the tool as the action and a one-line `summary` such as `Read Sam Lee's 1:1 prep`.
+
+## Connected AI
+
+`GET /api/ai[?limit=50]`: `{areas, defaults, apps, recent}`. `areas` are the switches in `<home>/ai-access.json` (tasks, notes, roadmaps, knowledge, people, writes); `apps` is `{claudeDesktop: {installed, connected, file, problem?}, claudeCode: {commands}, opencode: {installed, dir, skills, missing}}`; `recent` is the newest `by: "ai"` activity lines. `PUT /api/ai/access/<area>` with `{"on": true}` changes one switch; `POST /api/ai/connect/claude-desktop` adds Workshop to Claude desktop's config (as `workshop mcp setup` does) and `POST /api/ai/connect/opencode` copies the skills to opencode. Both own origin only, answer the new view (connect adds `message`) and send a `config` event with `changed: ["ai"]`.
 
 ## Routines
 

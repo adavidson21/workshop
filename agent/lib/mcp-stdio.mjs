@@ -3,7 +3,7 @@
 // is written to stdout except protocol messages; problems go to stderr. Reads the access switches on every call,
 // so `workshop mcp access` takes effect without a restart.
 import readline from 'node:readline';
-import { allowedTools, readAccess, runTool, ToolError } from './manager-tools.mjs';
+import { allowedTools, clientLabel, readAccess, runLogged, ToolError } from './manager-tools.mjs';
 
 export const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
@@ -16,7 +16,7 @@ export const INSTRUCTIONS = [
 
 const text = (obj, isError = false) => ({ content: [{ type: 'text', text: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 1) }], isError });
 
-/** One JSON-RPC message in, its answer out (null for a notification). deps: {store, files, home, version}. */
+/** One JSON-RPC message in, its answer out (null for a notification). deps: {store, files, home, version, activity?}. */
 export async function answer(m, deps) {
   if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
     return { jsonrpc: '2.0', id: m && m.id !== undefined ? m.id : null, error: { code: -32600, message: 'Not a JSON-RPC 2.0 request.' } };
@@ -26,6 +26,8 @@ export async function answer(m, deps) {
   switch (m.method) {
     case 'initialize': {
       const want = m.params && m.params.protocolVersion;
+      const info = m.params && m.params.clientInfo;
+      deps.client = clientLabel(info && (info.title || info.name)); // named in the activity log (Needs you, Claude today)
       return ok({
         protocolVersion: PROTOCOLS.includes(want) ? want : PROTOCOLS[1],
         capabilities: { tools: { listChanged: false } },
@@ -53,7 +55,7 @@ export async function answer(m, deps) {
 /** Run a manager tool and turn the answer, or the reason it failed, into an MCP tool result. */
 export async function callTool(name, args, deps) {
   try {
-    return text(await runTool(name, args && typeof args === 'object' ? args : {}, { ...deps, access: readAccess(deps.home) }));
+    return text(await runLogged(name, args && typeof args === 'object' ? args : {}, { ...deps, access: readAccess(deps.home) }));
   } catch (e) {
     if (e instanceof ToolError) return text(e.message, true);
     return text(e && e.message ? `Workshop could not do that: ${e.message}` : 'Workshop could not do that.', true);

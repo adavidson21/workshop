@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { S, resetUi } from '../js/runs/state.js';
 import { lanesData, lanesHtml } from '../js/runs/lanes.js';
 import { floorData } from '../js/runs/floor.js';
-import { stripData, timelineData, ledgerHtml } from '../js/runs/ledger.js';
+import { stripData, timelineData, ledgerHtml, markMoves } from '../js/runs/ledger.js';
 import { setBoardFeed } from '../js/board.js';
 import { setAdo } from '../../../shared/ado.js';
 import { setFlowsAdo } from '../js/runs/flows.js';
@@ -89,4 +89,23 @@ test('titles are escaped', () => {
   S.ui.laneSel = S.D.items[0].folder;
   const html = lanesHtml();
   assert.doesNotMatch(html, /<img src=x/);
+});
+
+test('motion on the strip (8.1.0): a pip per card that opens its run, agent stations marked, and markMoves lights up arrivals', () => {
+  const html = ledgerHtml(lanesData(), null, '');
+  assert.match(html, /<button type="button" class="lg-pip mine" data-lane-open="41300-export-retry-fails" title="Export retry fails after one attempt"/);
+  assert.match(html, /class="lg-st busy at-work" title="Build bay: 1" data-st="code:build" data-n="1"/);
+  assert.match(html, /class="lg-sline moving"/, 'a line with an agent at work has a moving belt');
+  const st = stripData(floorData(lanesData()));
+  for (const l of st.lines) for (const s of l.stations) assert.equal(s.pips.length, Math.min(6, s.n), `${l.id}:${s.id}`);
+  const els = [{ n: 1 }, { n: 3 }].map((x, i) => ({ dataset: { st: `code:s${i}`, n: String(x.n) }, cls: new Set(), classList: { add(c) { this.owner.cls.add(c); } } }));
+  els.forEach(e => { e.classList.owner = e; });
+  const root = { querySelectorAll: () => els };
+  const first = markMoves(root, {});
+  assert.deepEqual(first, { 'code:s0': 1, 'code:s1': 3 });
+  assert.equal(els.some(e => e.cls.size), false, 'the first paint lights nothing');
+  els[0].dataset.n = '2';
+  markMoves(root, first);
+  assert.deepEqual([...els[0].cls], ['arrive']);
+  assert.equal(els[1].cls.size, 0);
 });

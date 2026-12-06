@@ -21,6 +21,7 @@ export const GROUPS = [
 export const PAGES = {
   overview: { label: 'Status', group: 'workshop' },
   apps: { label: 'Apps', group: 'workshop' },
+  ai: { label: 'Connected AI', group: 'workshop' },
   computer: { label: 'This computer', group: 'workshop' },
   data: { label: 'Data & backups', group: 'workshop' },
   factory: { label: 'Factory', group: 'workshop', owner: 'opencode' },

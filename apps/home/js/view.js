@@ -187,7 +187,7 @@ export function render(v) {
   </header>`;
   if (v.waiting) return head + waitingCard(v.embedded);
   const today = dateStr(v.now);
-  return head + `<div class="dash cols">${inboxCard([...(v.connectorRows || []), ...(v.inbox || [])], v.focus, v.blocking || [])}${upcomingCard(v.upcoming, today)}${weekCard(v.week)}</div>`;
+  return head + `<div class="dash cols">${inboxCard([...(v.connectorRows || []), ...(v.inbox || [])], v.focus, v.blocking || [])}${upcomingCard(v.upcoming, today)}${aiCard(v.ai)}${weekCard(v.week)}</div>`;
 }
 
 /* The welcome card for someone new (Home 5.9.0): what Workshop is, sample data to look around with (Settings adds it,
@@ -195,7 +195,7 @@ export function render(v) {
 export function welcomeCard(repo) {
   return `<section class="card note welcome" aria-labelledby="welcome-h"><button class="hbtn wclose" data-welcome-close aria-label="Close" title="Close">${ICON.close}</button>
     <h2 id="welcome-h">Welcome to Workshop</h2>
-    <p>Your day as an engineering manager in one window: tasks, 1:1s, roadmaps, notes and coding agents. Nothing to sign up for: your data stays in this browser, or on your computer once you install Workshop.</p>
+    <p>Your private record as an engineering manager: tasks, 1:1s, people, roadmaps and notes. Claude does the talking; Workshop remembers, and Claude can read it once you connect it. Nothing to sign up for: your data stays in this browser, or on your computer once you install Workshop.</p>
     <p><button class="btn primary" data-welcome-sample>Try it with sample data</button> <a class="btn" href="https://github.com/${esc(repo)}#readme" target="_blank" rel="noopener">How it works</a></p>
   </section>`;
 }
@@ -212,6 +212,34 @@ export function weekCard(week) {
   if (!Array.isArray(week) || !week.length) return '';
   return `<section class="card week w2"><div class="ch"><h2>This week</h2><button class="lnk" data-status>Weekly status</button></div>
     <div class="weekcols">${week.map(w => `<div class="wk"><p class="wkh">${esc(w.title)} <span class="num">${w.count}</span></p><ul>${w.rows.slice(0, 4).map(r => `<li>${esc(r.title)}</li>`).join('')}${w.count > 4 ? `<li class="soft">and ${w.count - Math.min(4, w.rows.length)} more</li>` : ''}</ul></div>`).join('')}</div></section>`;
+}
+
+/* What AI apps did today (docs/manager-mcp.md, Connected AI): activity lines with by "ai", newest first, the same
+   app and line said again folded into one row with a count. Rows: {at, client, summary, write, ok, count}. */
+export function aiRows(recent, now = new Date()) {
+  const day = dateStr(now);
+  const out = [];
+  for (const e of Array.isArray(recent) ? recent : []) {
+    if (!e || e.by !== 'ai' || typeof e.at !== 'string') continue;
+    const at = new Date(e.at);
+    if (isNaN(at) || dateStr(at) !== day) continue;
+    const client = String(e.client || 'An AI app'), summary = String(e.summary || e.action || '');
+    const same = out.find(r => r.client === client && r.summary === summary && r.ok === (e.ok !== false));
+    if (same) { same.count += 1; continue; }
+    out.push({ at: e.at, client, summary, write: e.kind === 'write', ok: e.ok !== false, count: 1 });
+  }
+  return out;
+}
+
+const hhmm = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/* AI apps today: who read or changed what, newest first. Empty when nothing happened today. */
+export function aiCard(rows) {
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const changes = rows.filter(r => r.write && r.ok).reduce((n, r) => n + r.count, 0);
+  const shown = rows.slice(0, 6);
+  return `<section class="card aitoday"><div class="ch"><h2>AI apps today</h2><button class="lnk" data-open="settings" data-path="ai">${changes ? `${plural(changes, 'change')} · ` : ''}See all</button></div>
+    <ul class="ailist">${shown.map(r => `<li class="${r.write ? 'w' : 'r'}${r.ok ? '' : ' bad'}"><span class="ud num">${esc(hhmm(r.at))}</span><span class="ut"><b>${esc(r.client)}</b> ${esc(r.summary.replace(/^./, c => c.toLowerCase()))}${r.count > 1 ? ` <span class="soft">×${r.count}</span>` : ''}${r.ok ? '' : ' <span class="soft">(failed)</span>'}</span></li>`).join('')}</ul>
+    ${rows.length > shown.length ? `<p class="soft">and ${rows.length - shown.length} more</p>` : ''}</section>`;
 }
 
 /* Shown instead of the page while Chrome must be asked again for the data folder. Same words as Tasks. */

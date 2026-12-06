@@ -42,6 +42,8 @@ import { Activity } from './lib/activity.mjs';
 import { Routines } from './lib/routines.mjs';
 import { PrWatch } from './lib/pr-watch.mjs';
 import { handleMcp } from './lib/mcp-server.mjs';
+import { AREAS, readAccess, writeAccess } from './lib/manager-tools.mjs';
+import { addToClaudeDesktop, aiAppsStatus, copySkillsTo, serveCommand } from './lib/ai-apps.mjs';
 import { openUpdateTerminal, updateArgv } from './lib/terminal.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,6 +67,7 @@ const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.lengt
  * @param {string} [o.root]            folder with shell/, shared/, icons/, index.html (default: this repo)
  * @param {string} [o.appsDir]         default <root>/apps
  * @param {string} [o.connectorsDir]   default <root>/connectors
+ * @param {object} [o.aiApps]          Connected AI paths for tests: {env, desktopFile, skillsDir} (lib/ai-apps.mjs)
  * @param {object} [o.env]             environment variables connectors may read (default process.env, plus
  *                                     saved user variables read live on Windows: lib/userenv.mjs)
  * @param {number} [o.port]            listen here instead of config.json's port (0 picks a free port)
@@ -463,7 +466,7 @@ document.getElementById('allow').addEventListener('click', function () {
 
   // The manager tools' data access: the same store and files, telling open windows about each write as a PUT does.
   const managerDeps = {
-    home,
+    home, activity,
     store: {
       get: (app, c) => store.get(app, c),
       put: async (app, c, body) => { const saved = await store.put(app, c, body); events.send('data', { app, collection: c, rev: saved.rev, updatedAt: saved.updatedAt, client: null }); return saved; }
@@ -733,6 +736,48 @@ document.getElementById('allow').addEventListener('click', function () {
       const by = url.searchParams.get('by') || undefined;
       ok({ entries: activity.recent({ limit, connector: conn, by }), lastUsed: activity.lastUsed() });
       return;
+    }
+
+    // Connected AI (docs/agent-api.md, Connected AI): which AI apps use Workshop's manager tools, what each may
+    // read (the switches `workshop mcp access` changes) and what they did lately. Changes only from this computer.
+    if (parts[0] === 'ai') {
+      const aiOpts = o.aiApps || {};
+      const view = () => ({
+        areas: readAccess(home), defaults: { ...AREAS },
+        apps: aiAppsStatus({ env: aiOpts.env || process.env, desktopFile: aiOpts.desktopFile, skillsDir: aiOpts.skillsDir }),
+        recent: activity.recent({ limit: Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50)), by: 'ai' })
+      });
+      if (parts.length === 1) { only('GET'); ok(view()); return; }
+      if (parts[1] === 'access' && parts.length === 3) {
+        only('PUT');
+        if (!own) fail('local_only', 'Change what AI apps may use from Workshop on this computer.');
+        if (!Object.hasOwn(AREAS, parts[2])) fail('not_found', `There is no ${parts[2]} area.`);
+        const body = await readJsonBody(req, 4096);
+        if (!body || typeof body !== 'object' || typeof body.on !== 'boolean' || Object.keys(body).length !== 1) fail('bad_request', 'Send {"on": true} or {"on": false}.');
+        await writeAccess(home, parts[2], body.on);
+        log.for('ai').info(`${parts[2]} turned ${body.on ? 'on' : 'off'} for AI apps.`);
+        events.send('config', { changed: ['ai'] });
+        ok(view());
+        return;
+      }
+      if (parts[1] === 'connect' && parts.length === 3) {
+        only('POST');
+        if (!own) fail('local_only', 'Connect AI apps from Workshop on this computer.');
+        const st = aiAppsStatus({ env: aiOpts.env || process.env, desktopFile: aiOpts.desktopFile, skillsDir: aiOpts.skillsDir });
+        let message;
+        if (parts[2] === 'claude-desktop') {
+          try { await addToClaudeDesktop(st.claudeDesktop.file, serveCommand(aiOpts.env || process.env)); } catch (e) { fail('bad_request', e.message); }
+          message = 'Added Workshop to Claude desktop. Quit and reopen Claude desktop to load it.';
+        } else if (parts[2] === 'opencode') {
+          const done = copySkillsTo(st.opencode.dir);
+          message = `Copied ${done.length} skill${done.length === 1 ? '' : 's'} to opencode. Its tools already come from Workshop.`;
+        } else fail('not_found', `Workshop cannot connect ${parts[2]} from here.`);
+        log.for('ai').info(message);
+        events.send('config', { changed: ['ai'] });
+        ok({ ...view(), message });
+        return;
+      }
+      fail('not_found', 'Not found.');
     }
 
     // Routines (docs/agent-api.md, Routines): what runs on a schedule on this computer, and recent runs.

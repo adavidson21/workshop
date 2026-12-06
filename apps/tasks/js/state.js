@@ -59,6 +59,8 @@ function migrateTask(t){
   if ('firstStep' in t){ const fs = cleanFirstStep(t.firstStep); if (fs) t.firstStep = fs; else delete t.firstStep; }
   // The product it is for (products-link.js, Settings' Products): an extra field too, a product id.
   if ('product' in t){ const pr = cleanProduct(t.product); if (pr) t.product = pr; else delete t.product; }
+  // Where it came from ({app, id?}): Claude's task_add (docs/manager-mcp.md) and handoffs. An extra field too.
+  if ('from' in t && !(t.from && typeof t.from === 'object' && typeof t.from.app === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(t.from.app))) delete t.from;
   delete t.urgent; delete t.important;
 }
 // Tracker link on a task: {system, id, type, state, url, project, due, gone, pasted}. system is 'ado' (id a number)

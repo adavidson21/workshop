@@ -1664,6 +1664,17 @@ export async function connect(options) {
       }
     },
 
+    /* Connected AI (docs/sdk.md, Connected AI): AI apps using Workshop's manager tools. Agent backend only. */
+    ai: {
+      // {areas, defaults, apps: {claudeDesktop, claudeCode, opencode}, recent: activity lines by AI apps}.
+      get(opts) { const n = opts && opts.limit; return agentCall(ctx, 'GET', `/api/ai${n ? `?limit=${encodeURIComponent(n)}` : ''}`); },
+      // Turn one area (tasks, notes, roadmaps, knowledge, people, writes) on or off. local_only from a hosted page.
+      access(area, on) { return agentCall(ctx, 'PUT', `/api/ai/access/${encodeURIComponent(area)}`, { on: !!on }); },
+      // Connect an app: claude-desktop or opencode. Resolves with the new view and a message. local_only from a hosted page.
+      connect(app) { return agentCall(ctx, 'POST', `/api/ai/connect/${encodeURIComponent(app)}`); },
+      on(handler) { return ctx.events.onConfig(p => { if (p && Array.isArray(p.changed) && p.changed.includes('ai')) handler(p); }); }
+    },
+
     /* Routines (docs/sdk.md, Routines): Tandem runs on a schedule on this computer. Agent backend only. */
     routines: {
       get() { return agentCall(ctx, 'GET', '/api/routines'); },

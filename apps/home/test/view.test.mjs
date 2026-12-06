@@ -2,7 +2,7 @@
 // rules for its rows are tested in Tasks (test/summary.test.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentCounts, boardFromSummary, render, welcomeCard } from '../js/view.js';
+import { agentCounts, aiCard, aiRows, boardFromSummary, render, welcomeCard } from '../js/view.js';
 
 const TODAY = '2026-10-21';
 
@@ -120,4 +120,28 @@ test('the welcome card: what Workshop is, sample data through Settings, the READ
   assert.match(html, /data-welcome-close/);
   assert.match(html, /href="https:\/\/github\.com\/owner\/workshop#readme" target="_blank" rel="noopener"/);
   assert.ok(!welcomeCard('a"b').includes('a"b'), 'the repo is escaped');
+});
+
+test('AI apps today: only today\'s ai lines, repeats folded with a count, changes counted, See all opens Connected AI', () => {
+  const now = new Date(2026, 11, 5, 15, 0);
+  const at = h => new Date(2026, 11, 5, h, 0).toISOString();
+  const recent = [
+    { at: at(14), by: 'ai', client: 'Claude', action: 'task_add', kind: 'write', ok: true, summary: 'Added the task "Book the offsite"' },
+    { at: at(13), by: 'ai', client: 'Claude', action: 'brief', kind: 'read', ok: true, summary: 'Read what needs you today' },
+    { at: at(9), by: 'ai', client: 'Claude', action: 'brief', kind: 'read', ok: true, summary: 'Read what needs you today' },
+    { at: at(8), by: 'agent', connector: 'cloudflare', action: 'x', ok: true },
+    { at: new Date(2026, 11, 4, 9).toISOString(), by: 'ai', client: 'Claude', action: 'brief', kind: 'read', ok: true, summary: 'Yesterday' }
+  ];
+  const rows = aiRows(recent, now);
+  assert.deepEqual(rows.map(r => [r.summary, r.count, r.write]), [['Added the task "Book the offsite"', 1, true], ['Read what needs you today', 2, false]]);
+  const html = aiCard(rows);
+  assert.match(html, /AI apps today/);
+  assert.match(html, /data-open="settings" data-path="ai">1 change · See all/);
+  assert.match(html, /<b>Claude<\/b> read what needs you today <span class="soft">×2<\/span>/);
+  assert.equal(aiCard([]), '', 'nothing today: no card');
+  assert.equal(aiRows(null, now).length, 0);
+});
+
+test('the welcome card says Workshop is the record Claude reads', () => {
+  assert.match(welcomeCard('o/r'), /Claude does the talking; Workshop remembers/);
 });

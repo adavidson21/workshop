@@ -74,6 +74,8 @@ import { compactKey } from './connectors/play/lib/key.mjs';
 import { PLAY_USAGE, runPlay } from './scripts/lib/play.mjs';
 import readline from 'node:readline';
 import { serveStdio } from './agent/lib/mcp-stdio.mjs';
+import { Activity } from './agent/lib/activity.mjs';
+import { claudeDesktopConfig, addToClaudeDesktop, copySkillsTo, serveCommand as aiServeCommand, opencodeSkillsDir } from './agent/lib/ai-apps.mjs';
 import { readAccess, writeAccess } from './agent/lib/manager-tools.mjs';
 
 export const REPO = path.dirname(fileURLToPath(import.meta.url));
@@ -1566,46 +1568,9 @@ function listenOnce() {
 
 // --------------------------------------------------------------- mcp serve, access and setup (docs/manager-mcp.md)
 
-/** Where Claude desktop keeps its MCP servers, per platform. */
-export function claudeDesktopConfig(env = process.env, platform = process.platform) {
-  const home = env.HOME || env.USERPROFILE || os.homedir();
-  const P = platform === 'win32' ? path.win32 : path.posix;
-  if (platform === 'darwin') return P.join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
-  if (platform === 'win32') return P.join(env.APPDATA || P.join(home, 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json');
-  return P.join(env.XDG_CONFIG_HOME || P.join(home, '.config'), 'Claude', 'claude_desktop_config.json');
-}
-
+export { claudeDesktopConfig, addToClaudeDesktop, copySkillsTo };
 /** The command that starts the server, with full paths (desktop apps do not see the shell's PATH). */
-export function serveCommand(env = process.env) {
-  return { command: process.execPath, args: [path.join(REPO, 'workshop.mjs'), 'mcp', 'serve'], ...(env.WORKSHOP_HOME ? { env: { WORKSHOP_HOME: env.WORKSHOP_HOME } } : {}) };
-}
-
-/** Add (or update) the "workshop" server in Claude desktop's config, keeping everything else. Returns the file. */
-export async function addToClaudeDesktop(file, server) {
-  let cfg = {};
-  if (fs.existsSync(file)) {
-    try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error(`${file} is not valid JSON, so Workshop left it alone. Fix it, then run this again.`); }
-    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error(`${file} is not a JSON object, so Workshop left it alone.`);
-  }
-  if (cfg.mcpServers !== undefined && (typeof cfg.mcpServers !== 'object' || Array.isArray(cfg.mcpServers))) throw new Error(`"mcpServers" in ${file} is not an object, so Workshop left it alone.`);
-  cfg.mcpServers = { ...(cfg.mcpServers || {}), workshop: server };
-  await writeJsonAtomic(file, cfg);
-  return file;
-}
-
-/** Copy the plugin's skills into opencode's skills folder as workshop-<name>. Returns the folders written. */
-export function copySkillsTo(dir, from = path.join(REPO, 'plugin', 'skills')) {
-  const out = [];
-  for (const name of fs.readdirSync(from)) {
-    const src = path.join(from, name, 'SKILL.md');
-    if (!fs.existsSync(src)) continue;
-    const dest = path.join(dir, `workshop-${name}`);
-    fs.mkdirSync(dest, { recursive: true });
-    fs.writeFileSync(path.join(dest, 'SKILL.md'), fs.readFileSync(src, 'utf8').replace(/^name: (.+)$/m, `name: workshop-$1`));
-    out.push(dest);
-  }
-  return out;
-}
+export const serveCommand = (env = process.env) => aiServeCommand(env, REPO);
 
 async function runMcpServe(io) {
   const home = resolveHome(io.env);
@@ -1615,7 +1580,7 @@ async function runMcpServe(io) {
     return 1;
   }
   const { store, files } = openData(dataDir);
-  await serveStdio({ store, files, home, version: VERSION });
+  await serveStdio({ store, files, home, version: VERSION, activity: new Activity({ dataDir }) });
   return 0;
 }
 
@@ -1648,7 +1613,7 @@ async function runMcpSetup(rest, io) {
   const q = a => (/[\s"]/.test(a) ? `"${a}"` : a);
   lines.push('', 'Claude Code: install the plugin (tools and skills):', `  /plugin marketplace add ${SITE.repos.workshop}`, '  /plugin install workshop@workshop',
     'or only the tools:', `  claude mcp add --scope user workshop -- ${[server.command, ...server.args].map(q).join(' ')}`);
-  const ocSkills = io.opencodeSkillsDir || path.join(env.XDG_CONFIG_HOME || path.join(env.HOME || env.USERPROFILE || os.homedir(), '.config'), 'opencode', 'skills');
+  const ocSkills = io.opencodeSkillsDir || opencodeSkillsDir(env);
   if (!print && fs.existsSync(path.dirname(ocSkills))) {
     const done = copySkillsTo(ocSkills);
     lines.push('', `opencode: copied ${done.length} skills to ${ocSkills}. Its tools come from Workshop's /api/mcp, which eng-agents' installer adds.`);

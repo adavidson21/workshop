@@ -35,6 +35,7 @@ import * as Products from '../../../../shared/products.js';
 import * as Docs from './docs.js';
 import { lanesData, laneOf } from './lanes.js';
 import { rowsData, floorData, flowSummary, whereMap } from './floor.js';
+import { markMoves } from './ledger.js';
 import * as TaskRuns from './task-runs.js';
 import { previewFile } from './pages.js';
 
@@ -605,7 +606,7 @@ const ENTERS = [
   ['.guide'],
 ];
 // Replace the page, keeping focus and the caret in whatever the user was typing in.
-let lastHtml = null, lastFirst = null;
+let lastHtml = null, lastFirst = null, stationCounts = {};
 function paint() {
   S.now = Date.now();
   S.today = dayKey(new Date());
@@ -625,6 +626,7 @@ function paint() {
   const shown = ENTERS.map(([q, id]) => { const el = app.querySelector(q); return el ? (id ? id(el) : true) : null; });
   app.innerHTML = html;
   lastHtml = html; lastFirst = app.firstChild;
+  stationCounts = markMoves(app, stationCounts); // a card arriving lights its station up (ledger.js)
   // Board and Health show the board half's page under the tab bar (board.js); a run's page hides it.
   buildsTab(S.ui.run ? 'run' : S.ui.tab);
   // Entry animations play once: an element that was already on screen keeps still through repaints.

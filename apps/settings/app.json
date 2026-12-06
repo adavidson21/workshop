@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "settings",
   "name": "Settings",
-  "version": "7.17.0",
+  "version": "7.18.0",
   "description": "Status, apps, this computer and data; people and teams, knowledge (products, glossary, repo map), focus hours and writing voice; connections, approvals, routines, opencode and repos; a user guide.",
   "icon": "icon.svg",
   "entry": "index.html",
@@ -69,6 +69,14 @@
       "path": "guide"
     },
     {
+      "name": "connected ai",
+      "path": "ai"
+    },
+    {
+      "name": "claude",
+      "path": "ai"
+    },
+    {
       "name": "status",
       "path": "overview"
     }
@@ -78,6 +86,7 @@
     "js/play-page.js",
     "js/connections-page.js",
     "js/routines-page.js",
+    "js/ai-page.js",
     "js/focus-model.js",
     "js/focus-page.js",
     "js/forms.js",

@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { allowedTools, readAccess, writeAccess, runTool, openFollowUps, AREAS } from '../lib/manager-tools.mjs';
+import { allowedTools, readAccess, writeAccess, runTool, runLogged, callSummary, clientLabel, openFollowUps, AREAS } from '../lib/manager-tools.mjs';
+import { Activity } from '../lib/activity.mjs';
+import { aiAppsStatus } from '../lib/ai-apps.mjs';
 import { serveStdio } from '../lib/mcp-stdio.mjs';
 import { openData, addToClaudeDesktop, copySkillsTo, claudeDesktopConfig } from '../../workshop.mjs';
 
@@ -235,5 +237,73 @@ test('setup: Claude desktop config keeps other servers; skills copy to opencode'
     assert.deepEqual(skills.map(s => path.basename(s)).sort(), ['workshop-one-on-one-prep', 'workshop-standup', 'workshop-weekly-status']);
     assert.match(fs.readFileSync(path.join(skills[0], 'SKILL.md'), 'utf8'), /^name: workshop-/m);
 
+  } finally { done(f); }
+});
+
+test('activity: every tool call is logged by ai with the app\'s name and one plain line, never the arguments', async () => {
+  const f = fixture();
+  try {
+    const lines = [];
+    const activity = { record: e => lines.push(e) };
+    const deps = { ...f.deps, activity, client: 'Claude', access: { ...readAccess(f.home), people: true } };
+    await runLogged('person', { person: 'sam' }, deps);
+    await runLogged('task_add', { title: 'Book the offsite', notes: 'secret notes' }, deps);
+    await assert.rejects(runLogged('person', { person: 'nobody' }, deps));
+    assert.deepEqual(lines.map(l => [l.by, l.client, l.connector, l.action, l.kind, l.ok]), [
+      ['ai', 'Claude', 'workshop', 'person', 'read', true], ['ai', 'Claude', 'workshop', 'task_add', 'write', true], ['ai', 'Claude', 'workshop', 'person', 'read', false]]);
+    assert.equal(lines[0].summary, "Read Sam Rivera's 1:1 prep");
+    assert.equal(lines[1].summary, 'Added the task "Book the offsite"');
+    assert.ok(!JSON.stringify(lines).includes('secret notes'), 'arguments stay out of the log');
+    assert.match(lines[2].error, /No one/);
+    const tasks = JSON.parse(fs.readFileSync(path.join(f.dd, 'tasks', 'tasks.json'), 'utf8')).items;
+    assert.equal(tasks.find(t => t.title === 'Book the offsite').from.app, 'claude');
+    await runLogged('task_add', { title: 'From opencode' }, { ...deps, client: 'opencode' });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(f.dd, 'tasks', 'tasks.json'), 'utf8')).items.find(t => t.title === 'From opencode').from.app, 'opencode');
+    assert.equal(callSummary('tasks_list', { view: 'done' }), 'Read your finished tasks');
+    assert.equal(callSummary('note_append', { path: 'today' }, { appended: 'daily/2026-12-03.md', created: true }), 'Started daily/2026-12-03.md');
+    assert.equal(clientLabel('claude-ai'), 'Claude');
+    assert.equal(clientLabel('claude-code'), 'Claude Code');
+    assert.equal(clientLabel(''), 'An AI app');
+  } finally { done(f); }
+});
+
+test('stdio names the client from initialize and writes the activity log in the data folder', async () => {
+  const f = fixture();
+  try {
+    const input = new PassThrough(), output = new PassThrough();
+    output.on('data', () => {});
+    const activity = new Activity({ dataDir: f.dd });
+    const served = serveStdio({ ...f.deps, version: '9.9.9', activity }, { input, output, errors: new PassThrough() });
+    input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1' } } })}\n`);
+    input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'brief', arguments: {} } })}\n`);
+    input.end();
+    await served;
+    const got = activity.recent({ by: 'ai' });
+    assert.equal(got.length, 1);
+    assert.equal(got[0].client, 'Claude Code');
+    assert.equal(got[0].summary, 'Read what needs you today');
+  } finally { done(f); }
+});
+
+test('Connected AI status: Claude desktop connected or not, opencode skills copied or missing', async () => {
+  const f = fixture();
+  try {
+    const desktopFile = path.join(f.home, 'Claude', 'claude_desktop_config.json');
+    const skillsDir = path.join(f.home, 'opencode', 'skills');
+    let st = aiAppsStatus({ desktopFile, skillsDir });
+    assert.deepEqual([st.claudeDesktop.installed, st.claudeDesktop.connected, st.opencode.installed], [false, false, false]);
+    fs.mkdirSync(path.dirname(desktopFile), { recursive: true });
+    fs.mkdirSync(skillsDir, { recursive: true });
+    st = aiAppsStatus({ desktopFile, skillsDir });
+    assert.deepEqual([st.claudeDesktop.installed, st.claudeDesktop.connected, st.opencode.skills.length], [true, false, 0]);
+    assert.equal(st.opencode.missing.length, 3);
+    await addToClaudeDesktop(desktopFile, { command: 'node', args: [] });
+    copySkillsTo(skillsDir);
+    st = aiAppsStatus({ desktopFile, skillsDir });
+    assert.equal(st.claudeDesktop.connected, true);
+    assert.deepEqual(st.opencode.missing, []);
+    assert.match(st.claudeCode.commands[0], /^\/plugin marketplace add /);
+    fs.writeFileSync(desktopFile, '{bad');
+    assert.match(aiAppsStatus({ desktopFile, skillsDir }).claudeDesktop.problem, /not valid JSON/);
   } finally { done(f); }
 });

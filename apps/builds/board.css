@@ -361,6 +361,36 @@ body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
 #runs-root .lg-stc { font: 600 12px/1 var(--mono, monospace); }
 #runs-root .lg-st:not(.busy) .lg-stc { visibility: hidden; }
 #runs-root .lg-stuck { align-self: flex-start; margin-left: 120px; font-size: 12px; color: var(--stop); }
+/* Motion on the strip (Builds 8.1.0, ledger.js stripHtml): a pip per card (click to open it), a belt that moves
+   while agents work, a shimmer where an agent is at it, a breathing station when one waits on you, and a flash
+   when a card arrives. Nothing moves under prefers-reduced-motion. */
+#runs-root .lg-st { position: relative; overflow: hidden; }
+#runs-root .lg-pips { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+#runs-root .lg-pip { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: color-mix(in srgb, var(--accent) 70%, var(--surface)); transition: transform .15s ease; }
+#runs-root .lg-pip.mine { background: var(--gate); }
+#runs-root .lg-pip:hover, #runs-root .lg-pip:focus-visible { transform: scale(1.5); outline: none; }
+#runs-root .lg-more { font: 600 10px/1 var(--mono, monospace); color: var(--muted); }
+#runs-root .lg-st.busy .lg-pips + .lg-stc { margin-left: 2px; }
+#runs-root .lg-sline .lg-sts { position: relative; padding-bottom: 5px; }
+#runs-root .lg-sline .lg-sts::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 14%, transparent) 0 8px, transparent 8px 14px); }
+#runs-root .lg-sline.moving .lg-sts::after { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, transparent) 0 8px, transparent 8px 14px); background-size: 28px 2px; animation: lg-belt 1.1s linear infinite; }
+#runs-root .lg-st.at-work::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--accent) 14%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: lg-shimmer 2.4s ease-in-out infinite; }
+#runs-root .lg-st.hot { animation: lg-breathe 2.6s ease-in-out infinite; }
+#runs-root .lg-st.arrive { animation: lg-arrive .9s ease-out 1; }
+#runs-root .lg-st.arrive .lg-pip:last-of-type { animation: lg-slide .6s ease-out 1; }
+#runs-root .lg-step.now .lg-dot { animation: lg-ping 1.8s ease-out infinite; }
+@keyframes lg-belt { to { background-position: 28px 0; } }
+@keyframes lg-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@keyframes lg-breathe { 0%, 100% { box-shadow: inset 0 0 0 1.5px var(--gate); } 50% { box-shadow: inset 0 0 0 1.5px var(--gate), 0 0 0 4px var(--gate-soft); } }
+@keyframes lg-arrive { from { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); } }
+@keyframes lg-slide { from { transform: translateX(-14px); opacity: 0; } }
+@keyframes lg-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  #runs-root .lg-sline.moving .lg-sts::after, #runs-root .lg-st.at-work::before, #runs-root .lg-st.hot, #runs-root .lg-st.arrive,
+  #runs-root .lg-st.arrive .lg-pip, #runs-root .lg-step.now .lg-dot { animation: none; }
+}
 
 #runs-root .lg { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-height: 480px; overflow: hidden; }
 #runs-root .lg-left { flex: 1 1 260px; max-width: 320px; min-width: 0; padding: 14px 10px; border-right: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, var(--surface)); display: flex; flex-direction: column; gap: 14px; }
