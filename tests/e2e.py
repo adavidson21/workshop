@@ -325,7 +325,7 @@ def browser_mode_checks(ctx, pg, frame, watch):
         # Builds 6.0.0: two tabs, Lanes and Health. A request starts from Other flows; without Tandem it waits as a card
         # in Clarify and opens the board's own panel as a drawer over Lanes (the Board and the Inbox are retired).
         slf.wait_for_selector('#ln-drop', timeout=10000)
-        check('Builds is Lanes and Health, no Start work button; without Tandem the setup folds into one line', slf.eval_on_selector_all('#app .tabs .tab', 'bs => bs.map(b => b.dataset.tab)') == ['lanes', 'health']
+        check('Builds is Lanes, Ship check and Health, no Start work button; without Tandem the setup folds into one line', slf.eval_on_selector_all('#app .tabs .tab', 'bs => bs.map(b => b.dataset.tab)') == ['lanes', 'ship', 'health']
               and slf.locator('.ln-setup').count() == 1 and slf.locator('#app .top-start').count() == 0)
         slf.click('#app .ln-drop .ln-more summary'); slf.click('#app .ln-drop [data-start-open]'); pg.wait_for_timeout(400)
         check('Other flows offers only Handle a request, Plan an epic and Write docs', slf.eval_on_selector_all('.fcard', 'cs => cs.map(c => c.dataset.flow)') == ['request', 'epic', 'docs'])
@@ -1325,7 +1325,7 @@ def agents_checks(b, watch):
         if af: seen(af, '.pill.on'); pg.wait_for_timeout(500)
         check('Agents is a same-origin app on the SDK, no frame from another origin', af is not None and all(f.url.startswith(HOSTED) or f.url == 'about:blank' for f in pg.frames))
         check('Agents reads the opencode connector and shows Live', af is not None and af.inner_text('.pill') == 'Live')
-        check('Builds has two tabs, Lanes and Health, and no sidebar (Builds 6.0.0)', af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'health']
+        check('Builds has three tabs, Lanes, Ship check and Health, and no sidebar (Builds 8.2.0)', af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'ship', 'health']
               and af.locator('#app .side, #app aside:not(.ln-panel)').count() == 0)
         # Builds 7.0.0: an id or folder (Tasks' agent queue, notifications) opens the run on the Ledger: its timeline and its panel.
         check('#/builds/<id> opens that run on the Ledger, its panel beside its timeline, under Lanes', seen(af, '.lg-side .ln-panel [data-open-run="41610-rate-limit-headers"]')
@@ -1702,7 +1702,7 @@ def main():
             af = next((f for f in pg.frames if '/apps/builds/' in f.url), None)
             check('Builds opens from Tasks\' Agents tab, as an app in the shell, on Lanes', af is not None and pg.url.endswith('#/builds') and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
             # Builds 6.0.0: no Inbox; Lanes in browser mode shows the lanes, with the setup folded into one line that opens.
-            check('Builds has only Lanes and Health in browser mode', af is not None and af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'health'])
+            check('Builds has only Lanes, Ship check and Health in browser mode', af is not None and af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'ship', 'health'])
             if af: af.click('#app .ln-setup > summary'); pg.wait_for_timeout(300)
             check('Lanes in browser mode folds the setup guide into one line that opens', af is not None and af.locator('#ln-drop').count() == 1
                   and 'Connect Builds to your computer' in af.inner_text('#app .ln-setup') and af.locator('.ln-setup .gstep').count() == 2)
