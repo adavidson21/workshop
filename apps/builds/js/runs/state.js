@@ -14,6 +14,8 @@ const freshUi = () => ({
   // Ship check (Builds 8.3.0): shipRun, the release check open in place; shipStart, its start form is open;
   // shipPick, flows ticked per release check before Confirm ({id: Set}); shipEdit, the check whose flows are reopened.
   shipRun: null, shipStart: false, shipPick: {}, shipEdit: null,
+  // Set up a product, step by step (Builds 8.4.0, walkthrough.js): the product and step open, hidden or opened on purpose.
+  walkSlug: null, walkStep: null, walkHidden: false, walkOpen: false,
   // project: the project sheet; projects: the projects list (overflow menu); move: the move sheet.
   project: null, projects: false, move: null,
   // prReview: the paste box on the Reviews tab ({open, busy, error}).

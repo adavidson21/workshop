@@ -307,6 +307,7 @@ export function dropHtml() {
     `<div class="ln-menu" role="menu">` +
     (list.length ? item(`data-ado-toggle="1" aria-expanded="${!!S.ui.dropPick}"`, adoIsOn() ? 'From ADO' : 'From the backlog', "Your team's backlog, not started yet") : '') +
     item('data-start-open="1"', 'Other flows', 'Plan an epic, write docs, handle a request') +
+    item('data-walk-open="1"', 'Set up a product, step by step', 'From repo to your first feature checked against your flows') +
     item(`data-onboard-toggle="1" aria-expanded="${!!S.ui.onboardPick}"`, 'Onboard a product', 'Get a product ready for its first build') +
     item(`data-cover-toggle="1" aria-expanded="${!!S.ui.coverPick}"`, 'Add regression tests', 'End-to-end tests for what a product already does') +
     '</div></details>';

@@ -37,6 +37,7 @@ import { lanesData, laneOf } from './lanes.js';
 import { rowsData, floorData, flowSummary, whereMap } from './floor.js';
 import { markMoves } from './ledger.js';
 import { flowsFailing } from './validation.js';
+import { markStep, hideWalk } from './walkthrough.js';
 import * as TaskRuns from './task-runs.js';
 import { previewFile } from './pages.js';
 import { flowFromSentence } from '../../../../shared/acceptance-flows.js';
@@ -1251,6 +1252,19 @@ listen('click', ev => {
     paint(); return;
   }
   if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
+  // Set up a product, step by step (Builds 8.4.0, walkthrough.js).
+  if (t.closest('[data-walk-open]')) { ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
+  if (t.closest('[data-walk-hide]')) { ui().walkHidden = true; ui().walkOpen = false; hideWalk(true); paint(); return; }
+  const wst = t.closest('[data-walk-step]');
+  if (wst) { const k = wst.getAttribute('data-walk-step'); ui().walkStep = ui().walkStep === k ? null : k; paint(); return; }
+  const wpr = t.closest('[data-walk-product]');
+  if (wpr) { ui().walkSlug = wpr.getAttribute('data-walk-product'); ui().walkStep = null; paint(); return; }
+  const wmk = t.closest('[data-walk-mark]');
+  if (wmk) { const [slug, key, off] = wmk.getAttribute('data-walk-mark').split('|'); markStep(slug, key, off !== 'off'); ui().walkStep = null; paint(); return; }
+  const wse = t.closest('[data-walk-settings]');
+  if (wse) { ws.open({ app: 'settings', path: wse.getAttribute('data-walk-settings') }).catch(() => toast('Open Settings from the rail.', true)); return; }
+  if (t.closest('[data-walk-teach]')) { ui().laneFilter = 'teach'; setTab('lanes'); return; }
+  if (t.closest('[data-walk-start]')) { ui().laneFilter = 'all'; setTab('lanes'); focusFirst('#ln-drop'); return; }
   const lf = t.closest('[data-lane-filter]');
   if (lf) { ui().laneFilter = lf.getAttribute('data-lane-filter'); paint(); return; }
   // Onboard a product from Builds (6.6.0): the picker lists your products from Settings; a pick runs product.onboard.

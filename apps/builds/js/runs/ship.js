@@ -9,6 +9,7 @@
    HTML strings from S, no DOM: tested in Node. */
 import { S } from './state.js';
 import { h, plural, ago } from './view.js';
+import { walkthroughHtml } from './walkthrough.js';
 
 export const VERDICT = {
   failing: ['bad', 'Failing'],
@@ -252,7 +253,8 @@ export function shipHtml() {
   const d0 = s.data;
   const open = S.ui.shipRun && d0 && (d0.runs || []).find(r => r.id === S.ui.shipRun);
   if (open) return runPageHtml(open, d0.products.find(p => p.slug === open.slug) || null);
-  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">The flows you would click through before a release, and what Tandem last proved about each. Add one in a sentence and press Enter.</p></div>`;
+  const walk = walkthroughHtml();
+  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">The flows you would click through before a release, and what Tandem last proved about each. Add one in a sentence and press Enter.${walk ? '' : ' <button type="button" class="lnk plain" data-walk-open="1">Set up a product, step by step</button>'}</p></div>` + walk;
   if (s.state === 'loading' && !s.data) return `<div class="sc">${head}<p class="dim">Loading…</p></div>`;
   if (s.state === 'off') return `<div class="sc">${head}<p class="dim">Ship check needs Workshop running on this computer.</p></div>`;
   if (s.state === 'error' && !s.data) return `<div class="sc">${head}<p class="flag bad">${h(s.error || 'Could not load the ship check.')}</p></div>`;
