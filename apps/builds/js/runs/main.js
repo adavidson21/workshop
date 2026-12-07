@@ -22,7 +22,7 @@ import { createCaptureStore } from '../../../../shared/capture-box.js';
 import { buildsLinks, summaryCards, needsYouRows, agentQueue } from './summary.js';
 import { sendWork, workOffer } from './builds-handoff.js';
 import { noticedList, observationTask, startArgsOf } from './noticed.js';
-import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel } from './factory.js';
+import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel, untestedReasons } from './factory.js';
 import { confirmOutside } from '../../../../shared/outside.js';
 import { useApps } from '../../../../shared/capture.js';
 import { loadView, saveView, pruneView } from './local.js';
@@ -114,7 +114,7 @@ function tasksCard() {
   let where = new Map();
   try {
     // Builds 8.4.0: a run that failed one of its product's acceptance flows says so on the task (red), not "Ship".
-    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, w.it && flowsFailing(w.it) ? { station: 'Flow failing', state: 'stuck', file: previewFile(w.it) || '' } : { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' });
+    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, w.it && flowsFailing(w.it) ? { station: 'Flow failing', state: 'stuck', file: previewFile(w.it) || '' } : w.it && laneOf(w.it) === 'ready' && untestedReasons(w.it).length ? { station: 'Not tested', state: 'gate', file: previewFile(w.it) || '' } : { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' });
   } catch { where = new Map(); } finally { if (S.view) S.view.project = saved; }
   const items = (S.D && S.D.items) || [];
   const done = new Set(items.filter(it => laneOf(it) === 'done').map(it => it.folder));

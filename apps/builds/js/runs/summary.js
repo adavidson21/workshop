@@ -36,7 +36,7 @@ export function summaryCards({ items = [], prompts = [], prs = [], now = Date.no
 /* Builds 8.4.0: one "needs you" list for every place that counts it (Needs you, Tasks' Agents card, the Agents tab
    badge and the dock): the Ledger's Needs you runs, Ship check's Needs your eyes, and gaps a build waits on. */
 const NEED_WORD = { decide: 'Your decision', confirm: 'Confirm the flows', fail: 'Failing flow', gap: 'Touched with no test', flaky: 'Flaky flow' };
-const URGENT_ACTIONS = new Set(['Answer', 'See why it stopped', 'Fix the failing flow']);
+const URGENT_ACTIONS = new Set(['Answer', 'See why it stopped', 'Fix the failing flow', 'Not tested: check it']);
 /** mine: the Ledger's Needs you cards (floor.js rowsData, group mine); shipNeeds: GET /api/ship `needs`; teach: the
  *  queue's teach rows (agentQueue). Returns [{id, title, note, route, flag}]. */
 export function needsYouRows({ mine = [], shipNeeds = [], teach = [] } = {}) {

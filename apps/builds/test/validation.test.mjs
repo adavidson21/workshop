@@ -82,3 +82,24 @@ test('needs you: runs, Needs your eyes and blocking gaps in one list, each once'
   assert.equal(rows[2].note, 'Failing flow · Portal');
   assert.equal(rows[3].route, 'ship/r1');
 });
+
+test('untested: a ready build whose UI checks skipped, or whose product flows never ran, is Not tested, not Publish', async () => {
+  const { untestedReasons, readyClean } = await import('../js/runs/factory.js');
+  const it = item('41610-rate-limit-headers');
+  S.D.publish = S.D.publish || {};
+  S.D.publish[it.folder] = { ready: true, published: null, questions: [], ui: [{ name: 'after', verdict: 'skipped', reason: 'the app did not start', pages: [], problems: [] }], tests: [], diff: [], review: {} };
+  assert.deepEqual(untestedReasons(it).map(r => r.key), ['ui']);
+  assert.equal(readyClean(it), false);
+  assert.match(publishHtml(it), /Not tested[\s\S]*Ship anyway/);
+  assert.equal(lanesData('all').cards.find(c => c.folder === it.folder).action, 'Not tested: check it');
+  // Flows exist for its product but no flow test ran on it.
+  S.D.publish[it.folder].ui = [{ name: 'after', verdict: 'pass', pages: [], problems: [] }];
+  S.products = [{ id: 'p_portal', name: 'Portal', slug: 'portal', repos: ['gateway'] }];
+  S.ship = { state: 'ready', data: { products: [{ name: 'Portal', slug: 'portal', flows: [{ id: 'FLOW-1', name: 'Sign in' }], folders: {} }], needs: [] } };
+  assert.deepEqual(untestedReasons(it).map(r => r.key), ['flows']);
+  assert.match(publishHtml(it), /data-ship-cover="Portal"/);
+  // With proof, it is plain Publish again.
+  S.ship.data.products[0].folders = { [it.folder]: { flows: [{ id: 'FLOW-1', name: 'Sign in', status: 'pass' }], untested: 0 } };
+  assert.deepEqual(untestedReasons(it), []);
+  assert.equal(lanesData('all').cards.find(c => c.folder === it.folder).action, 'Publish');
+});

@@ -22,7 +22,7 @@ import { ledgerHtml } from './ledger.js';
 import { flowsFailing } from './validation.js';
 import { liveHtml } from './live.js';
 import { docsFor, docsRowHtml, docPickHtml } from './docs.js';
-import { teachHtml, teachCount, teachBlocking, publishOf, adoLinkOf, adoLinkHtml, adoNoticeHtml } from './factory.js';
+import { teachHtml, teachCount, teachBlocking, untestedReasons, publishOf, adoLinkOf, adoLinkHtml, adoNoticeHtml } from './factory.js';
 // Set by pages.js (it imports this module): the onboarding guide and an ask's source, for Builds 6.0.0's Lanes.
 // var, no initializer: pages.js may run this setter before this module's body (they import each other).
 var onboardTop, askLabel; // eslint-disable-line no-var
@@ -130,7 +130,7 @@ function actionOf(it, kind, lane) {
   if (asking(it)) return 'Answer';
   if (lane === 'plan') return kind === 'build' && it.stage === 'bug' ? 'Review root cause' : kind === 'docs' ? 'Read the draft' : 'Review spec';
   // Builds 8.4.0: a build that failed one of its product's acceptance flows is not ready to publish.
-  if (lane === 'ready') return kind === 'build' ? (publishOf(it) && publishOf(it).published ? 'Open PR' : flowsFailing(it) ? 'Fix the failing flow' : 'Publish') : kind === 'diagnose' ? 'See the fix' : kind === 'ask' ? 'Read the answer' : kind === 'epic' ? 'Create in ADO' : 'Pick what is next';
+  if (lane === 'ready') return kind === 'build' ? (publishOf(it) && publishOf(it).published ? 'Open PR' : flowsFailing(it) ? 'Fix the failing flow' : untestedReasons(it).length ? 'Not tested: check it' : 'Publish') : kind === 'diagnose' ? 'See the fix' : kind === 'ask' ? 'Read the answer' : kind === 'epic' ? 'Create in ADO' : 'Pick what is next';
   return 'Open';
 }
 
