@@ -4,7 +4,8 @@
      Stations where a person acts (Plan, Ship, Read it) are marked, and light up when a card waits there.
    - Runs (left): every card, grouped Needs you, Running, Also waiting and Done today (floor.js rowsData).
    - The open run (middle): its flow as a timeline, oldest step first, with the step that waits on you called out.
-   - Details (right): the run's panel (lanes.js panelHtml).
+   - Details (right): the run's panel (lanes.js panelHtml), with what the agent is doing. About half the page by
+     default; drag its left edge to resize, or expand it over the timeline (Builds 8.5.0, kept in this browser).
    Under the columns: epics building hands-off and products being onboarded (floor.js). Since Builds 8.0.0 the Ledger
    is the only view (Floor and List are gone). Pure: returns HTML, main.js paints it. */
 import { h, ago } from './view.js';
@@ -140,12 +141,18 @@ export function markMoves(root, prev) {
   return now;
 }
 
-/** The Ledger: the strip, then runs, the open run and its details. */
-export function ledgerHtml(data, sel, panel) {
+/** The Ledger: the strip, then runs, the open run and its details. `view` (local.js) holds the details panel's
+ *  width and expanded state (Builds 8.5.0): a grip on its left edge drags it wider (main.js), the expand button
+ *  in its header gives it the timeline's room too. */
+export function ledgerHtml(data, sel, panel, view) {
   const fd = floorData(data);
-  return `<div class="ln-body lg-body">${stripHtml(stripData(fd))}<div class="lg${panel ? ' has-panel' : ''}">` +
+  const w = panel && view && view.sideW > 0 ? Math.round(view.sideW) : 0;
+  const wide = !!(panel && view && view.sideWide);
+  const grip = wide ? '' : `<div class="lg-grip" role="separator" aria-orientation="vertical" tabindex="0" data-side-grip="1" aria-label="Resize the details panel" ` +
+    `title="Drag to resize. Double-click for the default width."${w ? ` aria-valuenow="${w}"` : ''}></div>`;
+  return `<div class="ln-body lg-body">${stripHtml(stripData(fd))}<div class="lg${panel ? ' has-panel' : ''}${wide ? ' wide' : ''}"${w ? ` style="--lg-side-w:${w}px"` : ''}>` +
     `<nav class="lg-left" aria-label="Runs">${runsHtml(data, sel, fd.delivered || [])}</nav>` +
     `<section class="lg-main" aria-label="The open run">${mainHtml(data, sel)}</section>` +
-    (panel ? `<div class="lg-side">${panel}</div>` : '') + '</div>' + epicsHtml(fd, sel) + newLinesHtml(fd, sel) + '</div>';
+    (panel ? `<div class="lg-side">${grip}${panel}</div>` : '') + '</div>' + epicsHtml(fd, sel) + newLinesHtml(fd, sel) + '</div>';
 }
 

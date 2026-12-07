@@ -288,7 +288,7 @@ function panelHtml(key, data) {
   // Builds 8.4.0: no lane pills (Clarify, Plan, Work, Ready) and no second title: the Ledger's middle column names the
   // run and its steps; this panel is its evidence and actions.
   return `<aside class="ln-panel" aria-label="${h(c.title)}"><div class="ln-ph"><div class="ln-pt"><span class="ln-kind k-${c.kind}">${h(KINDS[c.kind].name)}</span>` +
-    `<h3 class="ln-pdetails">Details</h3></div><button type="button" class="ibtn" data-lane-close="1" aria-label="Close panel" title="Close">${X}</button></div>` +
+    `<h3 class="ln-pdetails">Details</h3><p class="ln-wtitle">${h(c.title)}</p></div>${wideBtn()}<button type="button" class="ibtn" data-lane-close="1" aria-label="Close panel" title="Close">${X}</button></div>` +
     `${c.it && !flowsFailing(c.it) ? `<p class="iturn">${turnHtml(c.it)}</p>` : ''}${liveHtml(c.sid, !!(c.it && isBusy(itemSession(c.it))))}${body}</aside>`;
 }
 export const LANE_FILTERS = [['all', 'All'], ['mine', 'Your turn'], ['build', 'Build'], ['diagnose', 'Diagnose'], ['ask', 'Ask'], ['teach', 'Teach'], ['noticed', 'Noticed']];
@@ -331,6 +331,14 @@ function offlineNoteHtml(text) {
   return `<p class="ln-pnote">Tandem is not connected, so agents can't take this. <b>Hand off</b> still adds it to the board for a person to do. ` +
     `<button type="button" class="lnk plain" data-drop-handoff="1">Hand it off</button></p>`;
 }
+/** Expand or shrink the Ledger's details panel (Builds 8.5.0): expanded, it takes the timeline's room too. */
+const EXPAND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const SHRINK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+function wideBtn() {
+  const on = !!(S.view && S.view.sideWide);
+  const label = on ? 'Show the timeline again' : 'Expand the details';
+  return `<button type="button" class="ibtn ln-wide" data-side-wide="1" aria-pressed="${on}" aria-label="${label}" title="${label}">${on ? SHRINK : EXPAND}</button>`;
+}
 const PLUS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 /** The From ADO picker: your team's backlog items nobody has started, newest change first, with a search. */
 function pickerHtml(list) {
@@ -369,7 +377,7 @@ export function lanesHtml() {
   if (teach) return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${teachHtml()}</div>`;
   // Builds 8.0.0: the Ledger (ledger.js) is the one view: runs, the open run's timeline and its details under a thin
   // floor strip. Floor and List are gone.
-  return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${projectFilterHtml(workItems())}${ledgerHtml(data, sel, panel)}</div>`;
+  return `<div class="ln-page">${top}<div class="ln-bar">${dropHtml()}${chips}</div>${dropMoreHtml()}${projectFilterHtml(workItems())}${ledgerHtml(data, sel, panel, S.view)}</div>`;
 }
 /** The tab bar's count on Lanes: cards waiting on you. */
 export function lanesCount() { return lanesData('all').counts.mine + teachBlocking(); }

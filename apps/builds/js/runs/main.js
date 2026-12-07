@@ -25,7 +25,7 @@ import { noticedList, observationTask, startArgsOf } from './noticed.js';
 import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel, untestedReasons } from './factory.js';
 import { confirmOutside } from '../../../../shared/outside.js';
 import { useApps } from '../../../../shared/capture.js';
-import { loadView, saveView, pruneView } from './local.js';
+import { loadView, saveView, pruneView, SIDE_MIN, SIDE_MAX } from './local.js';
 import { pickLive } from './live.js';
 import { notebookRoute } from './doc.js';
 import { digestCard, digestHtml } from './digest.js';
@@ -1185,6 +1185,68 @@ async function copy(b) {
   }
 }
 
+/* The Ledger's details panel width (Builds 8.5.0, ledger.js): drag the grip on its left edge, arrow keys on the
+   focused grip, double-click or Home for the default. Repaints wait while the pointer is down (schedule), so the
+   drag moves the live element and the width is saved on release. */
+const SIDE_KEY_STEP = 48;
+function sideBounds(lg) {
+  const r = lg.getBoundingClientRect();
+  const left = lg.querySelector('.lg-left');
+  const room = r.width - (left ? left.getBoundingClientRect().width : 0) - 300; // the timeline keeps 300px
+  return { r, max: Math.max(SIDE_MIN, Math.min(SIDE_MAX, room)) };
+}
+function setSideW(w, lg) {
+  const { max } = sideBounds(lg);
+  const n = w ? Math.round(Math.min(max, Math.max(SIDE_MIN, w))) : 0;
+  S.view.sideW = n;
+  if (n) lg.style.setProperty('--lg-side-w', n + 'px'); else lg.style.removeProperty('--lg-side-w');
+  return n;
+}
+function focusSel(q) { const el = app.querySelector(q); if (el) el.focus(); }
+app.addEventListener('pointerdown', ev => {
+  const grip = ev.target.closest && ev.target.closest('[data-side-grip]');
+  if (!grip || ev.button !== 0) return;
+  const lg = grip.closest('.lg');
+  if (!lg) return;
+  ev.preventDefault();
+  grip.setPointerCapture(ev.pointerId);
+  lg.classList.add('resizing');
+  const move = e => { const { r } = sideBounds(lg); setSideW(r.right - e.clientX, lg); };
+  const done = () => {
+    grip.removeEventListener('pointermove', move);
+    grip.removeEventListener('pointerup', done);
+    grip.removeEventListener('pointercancel', done);
+    lg.classList.remove('resizing');
+    saveViewNow();
+    schedule();
+  };
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('pointerup', done);
+  grip.addEventListener('pointercancel', done);
+});
+app.addEventListener('dblclick', ev => {
+  const grip = ev.target.closest && ev.target.closest('[data-side-grip]');
+  if (!grip) return;
+  setSideW(0, grip.closest('.lg'));
+  saveViewNow(); paint(); focusSel('[data-side-grip]');
+});
+app.addEventListener('keydown', ev => {
+  const grip = ev.target.closest && ev.target.closest('[data-side-grip]');
+  if (!grip) return;
+  const lg = grip.closest('.lg');
+  const side = lg && lg.querySelector('.lg-side');
+  if (!side) return;
+  const cur = side.getBoundingClientRect().width;
+  let w = null;
+  if (ev.key === 'ArrowLeft') w = cur + SIDE_KEY_STEP; // the panel is on the right: left makes it wider
+  else if (ev.key === 'ArrowRight') w = cur - SIDE_KEY_STEP;
+  else if (ev.key === 'Home') w = 0;
+  if (w === null) return;
+  ev.preventDefault();
+  setSideW(w, lg);
+  saveViewNow(); paint(); focusSel('[data-side-grip]');
+});
+
 /* The runs half's input: its own page (#app), and the run cards inside the board's panel (.builds-run, board.js). */
 function listen(type, fn, opts) {
   app.addEventListener(type, fn, opts);
@@ -1252,6 +1314,8 @@ listen('click', ev => {
     paint(); return;
   }
   if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
+  // The Ledger's details panel (Builds 8.5.0): expand it over the timeline, or bring the timeline back.
+  if (t.closest('[data-side-wide]')) { S.view.sideWide = !S.view.sideWide; saveViewNow(); paint(); focusSel('[data-side-wide]'); return; }
   // Set up a product, step by step (Builds 8.4.0, walkthrough.js).
   if (t.closest('[data-walk-open]')) { ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
   if (t.closest('[data-walk-hide]')) { ui().walkHidden = true; ui().walkOpen = false; hideWalk(true); paint(); return; }
