@@ -25,8 +25,11 @@ const bin = path.join(root, "o'pen code");
 fs.mkdirSync(work); fs.mkdirSync(bin);
 const marker = path.join(root, "tui.txt");
 // The stand-in TUI: says it ran, with its arguments, where it ran, and whether it has a console (mode prints the
-// console's size only when there is one).
-fs.writeFileSync(path.join(bin, "opencode.cmd"), `@echo off\r\n(echo ARGS %*& echo CWD %CD%& mode con) > "${marker}"\r\nexit\r\n`);
+// console's size only when there is one). It writes a file beside the marker and renames it at the end, so the
+// marker never shows a half-written file: reading it as soon as the ARGS line landed, before mode con had written
+// its Columns line, made "with a console of its own" fail now and then on CI.
+const partial = `${marker}.partial`;
+fs.writeFileSync(path.join(bin, "opencode.cmd"), `@echo off\r\n(echo ARGS %*& echo CWD %CD%& mode con) > "${partial}"\r\nmove /y "${partial}" "${marker}" > nul\r\nexit\r\n`);
 
 // 1. Open in terminal's own command: & 'C:\...\opencode.cmd' 'attach' 'http://...' '--session' 'ses_...'
 const ps = terminalCommand(path.join(bin, "opencode.cmd"), ["attach", "http://127.0.0.1:4096", "--session", "ses_abc123"]);

@@ -3,6 +3,9 @@
 # if that version is already released, it does nothing. To release by hand instead:
 # Actions > Release > Run workflow. Leave Tag blank: it becomes v<version> from agent/version.mjs at the
 # commit you release. Work mode installs and updates only by these tags (Workshop README, Work mode).
+# A release never stalls quietly: if 'checks' fails on a push to main whose version is not released yet, the
+# 'stuck' job opens an issue "Release vX.Y.Z is stuck" naming the failed jobs (GitHub emails the owner). Re-run the
+# failed jobs or merge a fix; the issue closes when that version is released.
 name: Release
 
 on:
@@ -28,12 +31,58 @@ on:
 permissions:
   contents: write
   actions: read
+  issues: write
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
+  # 'checks' failed on a push to main and its version is not released: say so in an issue instead of skipping quietly.
+  stuck:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Open or update the "Release is stuck" issue
+        run: |
+          version=$(sed -n "s/^export const VERSION = '\\([^']*\\)';.*/\\1/p" agent/version.mjs)
+          tag="v$version"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag is already released: this failure holds no release back."; exit 0
+          fi
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion) (\(.html_url))"')
+          body="checks failed on main at $SHA (attempt $ATTEMPT), so $tag was not released.
+
+          Failed jobs:
+          $failed
+
+          Run: $RUN_URL
+
+          To release: re-run the failed jobs on that run (Release then runs on its own), or merge a fix (the next green push to main releases $tag if the version is unchanged). This issue closes when $tag is released."
+          title="Release $tag is stuck: checks failed on main"
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"Release $tag is stuck\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --assignee "$GITHUB_REPOSITORY_OWNER" ||
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+          echo "::error::$tag was not released: checks failed on main. Failed jobs:%0A${failed//$'\n'/%0A}"
+          exit 1
+
   release:
     # Automatic runs: only after a green 'checks' run on a push to main (not a PR from a branch named main).
     if: >-
@@ -93,3 +142,5 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$sha" --title "$TAG" \
             --notes "${NOTES:-Release $TAG ($sha).}" --generate-notes --latest
           echo "Released $TAG at $sha."
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"Release $TAG is stuck\" in:title" --json number --jq '.[].number' |
+            while read -r n; do gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Released $TAG at $sha."; done || true

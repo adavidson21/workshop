@@ -1152,10 +1152,13 @@ describe("code review at Publish: Send back", { skip: !hasGit }, () => {
 
   test("a held Send back waits for you with revise.md's Needs you line; review.revise starts it again", async () => {
     const s = await call("review.session", { id: "41610", repo: "gateway" });
-    await call("review.submit", { id: "41610", repo: "gateway", feedback: feedback(s, [{ id: "c2", path: "headers.txt", side: "new", startLine: 1, endLine: 1, quotedCode: "x", type: "must_fix", body: "Use the new limiter package" }]) });
+    const prev = (await live()).items[FOLDER].current;
     const before = titles().filter((t) => t === "41610: /revise 41610 auto").length;
-    await waitFor(() => titles().filter((t) => t === "41610: /revise 41610 auto").length === before + 1 || before === 2, "/revise to run again");
-    const sid = (await live()).items[FOLDER].current;
+    await call("review.submit", { id: "41610", repo: "gateway", feedback: feedback(s, [{ id: "c2", path: "headers.txt", side: "new", startLine: 1, endLine: 1, quotedCode: "x", type: "must_fix", body: "Use the new limiter package" }]) });
+    await waitFor(() => titles().filter((t) => t === "41610: /revise 41610 auto").length === before + 1, "/revise to run again");
+    // The title lands before the folder is linked to the new session: wait for the link, or finish() would end the
+    // last /pr session instead and autopilot would never wait (failed now and then on the macOS runner).
+    const sid = await waitFor(async () => { const cur = (await live()).items[FOLDER]?.current; return cur && cur !== prev ? cur : null; }, "the new /revise session to be linked");
     fs.writeFileSync(path.join(ws.work, FOLDER, "revise.md"), "# Revise: 41610 revision 2\n\n- Status: HOLD\n\n## Needs you\n\n- gateway/c2: it needs a new package.\n");
     await finish(sid);
     await waitFor(async () => (await live()).autopilot[FOLDER].status === "waiting", "autopilot to wait");
