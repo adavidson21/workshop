@@ -6,6 +6,7 @@
    button that does it, the same buttons the rest of Builds uses. Pure over S: tested in Node. */
 import { S } from './state.js';
 import { h, plural, copyBtn, aiState } from './view.js';
+import { adoIsOn } from '../../../../shared/ado.js';
 
 const MANUAL_KEY = 'builds.walkthrough';
 let manual = null;
@@ -66,7 +67,8 @@ export function walkSteps(x) {
     { key: 'flows', title: 'Write the acceptance flows: what you would click through by hand', done: (c.total || 0) > 0 },
     { key: 'cover', title: 'Have Tandem write a test for each flow', done: (c.total || 0) > 0 && !c.untested },
     { key: 'proof', title: 'See the flows pass in Ship check', done: (c.pass || 0) + (c.flaky || 0) > 0 || ranFlows },
-    { key: 'pipeline', title: 'Make the tests a required check on PRs in Azure DevOps', done: !!marks.pipeline, manual: true },
+    adoIsOn() ? { key: 'pipeline', title: 'Make the tests a required check on PRs in Azure DevOps', done: !!marks.pipeline, manual: true }
+      : { key: 'pipeline', title: 'Make the tests a required check on PRs', done: !!marks.pipeline, manual: true },
     { key: 'first', title: 'Run your first feature end to end', done: built }
   ];
 }
@@ -80,7 +82,7 @@ function body(key, x) {
   switch (key) {
     case 'connect': return `<p>In PowerShell, bring Workshop and Tandem up to date, then restart opencode so it loads them:</p>${cmd('workshop update')}${cmd('workshop restart --opencode')}` +
       (aiState() === 'off' ? `<p>Then connect a model: run <code>opencode auth login</code> and pick your company's provider.</p>` : '') + '<p class="note">This step ticks itself once Builds sees opencode and a model.</p>';
-    case 'repo': return `<p>Clone each repo straight into your workspace folder, side by side: <code>${h(ws)}</code>. A new repo: create it in Azure DevOps first, with a README so it has a main branch.</p>` +
+    case 'repo': return `<p>Clone each repo straight into your workspace folder, side by side: <code>${h(ws)}</code>. ${adoIsOn() ? 'A new repo: create it in Azure DevOps first' : 'A new repo: create it on your Git host first'}, with a README so it has a main branch.</p>` +
       acts('<button type="button" class="btn primary" data-repo-open="1">Add a repo</button>');
     case 'product': return `<p>A product ties its repos together. In Settings, Products, add it with its repos (the names exactly as Settings, Repos lists them), shared repos first, then the API, then the UI. Notes makes its product note for you.</p>` +
       acts('<button type="button" class="btn primary" data-walk-settings="products">Open Products</button>');
@@ -96,13 +98,15 @@ function body(key, x) {
         (p ? `<label class="sc-add sw-add"><span class="sr-only">Add a flow to ${h(name)}</span><input type="text" data-draft="${h(k)}" maxlength="600" placeholder="Type a flow and press Enter" value="${h((S.ui.drafts && S.ui.drafts[k]) || '')}"></label>` : '') +
         (sp && sp.flows.length ? `<p class="note">${h(plural(sp.flows.length, 'flow'))} so far: ${h(sp.flows.map(f => f.name).join(', '))}.</p>` : '');
     }
-    case 'cover': return `<p>Tandem sets up Playwright in the UI repo if it is not there, writes one test per flow (with the APIs mocked) and adds the Azure DevOps pipeline file. It arrives as a small build on the Ledger: review and publish it.</p>` +
+    case 'cover': return `<p>Tandem sets up Playwright in the UI repo if it is not there, writes one test per flow (with the APIs mocked)${adoIsOn() ? ' and adds the Azure DevOps pipeline file' : ''}. It arrives as a small build on the Ledger: review and publish it.</p>` +
       acts(`<button type="button" class="btn primary" data-ship-cover="${h(name)}">Write the missing tests</button>`);
     case 'proof': return `<p>The tests run on every build. Once the tests PR has run, each flow below shows Passing, Flaky or Failing. Everything still saying No test yet usually means the workspace folder in Settings, opencode is not the one with your repos.</p>` +
       acts(`<button type="button" class="btn" data-ship-goto="${h(p ? p.slug : '')}">Show ${h(name)}'s flows</button>`);
-    case 'pipeline': return `<p>After the tests PR merges, once per UI repo in Azure DevOps:</p><ol class="gone"><li>Pipelines, New pipeline, Azure Repos Git, the repo, Existing Azure Pipelines YAML file, <code>/azure-pipelines-e2e.yml</code>, Save.</li><li>Repos, Branches, main, Branch policies, Build validation, add that pipeline as Required.</li></ol><p class="note">Step 2 is what makes it run on every PR. Your build agents need Node 22, or internet access to download it.</p>` +
+    case 'pipeline': if (!adoIsOn()) return `<p>After the tests PR merges, add the end to end tests to your CI and make that check required on the main branch, so every PR runs them.</p>` +
+      acts(`<button type="button" class="btn primary" data-walk-mark="${h(p ? p.slug : '')}|pipeline">Done</button>`);
+      return `<p>After the tests PR merges, once per UI repo in Azure DevOps:</p><ol class="gone"><li>Pipelines, New pipeline, Azure Repos Git, the repo, Existing Azure Pipelines YAML file, <code>/azure-pipelines-e2e.yml</code>, Save.</li><li>Repos, Branches, main, Branch policies, Build validation, add that pipeline as Required.</li></ol><p class="note">Step 2 is what makes it run on every PR. Your build agents need Node 22, or internet access to download it.</p>` +
       acts(`<button type="button" class="btn primary" data-walk-mark="${h(p ? p.slug : '')}|pipeline">Done in Azure DevOps</button>`);
-    case 'first': return `<p>Paste a story or its ADO number into the box at the top of the Ledger, or open a task and press Send to agents. Then watch it: you approve the plan, Tandem builds, reviews, checks the UI and runs your flows in its Validate step, and you make the ship call. A failed flow or an untested build will not say Publish.</p>` +
+    case 'first': return `<p>Paste a story${adoIsOn() ? ' or its ADO number' : ''} into the box at the top of the Ledger, or open a task and press Send to agents. Then watch it: you approve the plan, Tandem builds, reviews, checks the UI and runs your flows in its Validate step, and you make the ship call. A failed flow or an untested build will not say Publish.</p>` +
       acts('<button type="button" class="btn primary" data-walk-start="1">Start a feature</button>');
   }
   return '';

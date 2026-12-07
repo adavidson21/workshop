@@ -3,6 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { S, resetUi } from '../js/runs/state.js';
+import { setAdo, ADO_WORDS } from '../../../shared/ado.js';
 import { walkSteps, walkProduct, walkthroughHtml, markStep, resetMarks } from '../js/runs/walkthrough.js';
 
 const FIXTURE = JSON.parse(fs.readFileSync(new URL('./fixtures/state.json', import.meta.url), 'utf8'));
@@ -11,7 +12,7 @@ const done = x => Object.fromEntries(walkSteps(x).map(s => [s.key, s.done]));
 beforeEach(() => {
   S.D = clone(FIXTURE); S.L = S.D.liveMode.live; S.conn = 'on'; S.connector = { state: 'ready', message: null };
   S.mode = 'local'; S.embedded = true; S.products = []; S.ship = null;
-  resetUi(); resetMarks(); S.ui.tab = 'ship';
+  resetUi(); resetMarks(); S.ui.tab = 'ship'; setAdo(true);
 });
 
 test('walkthrough: with no product it opens on the first step not done and says what to do', () => {
@@ -57,4 +58,13 @@ test('walkthrough: two products get a picker, and a picked product wins', () => 
   S.ui.walkSlug = 'billing';
   assert.equal(walkProduct().p.slug, 'billing');
   assert.match(walkthroughHtml(), /Set up Billing, step by step/);
+});
+
+test('walkthrough: with Azure DevOps off no step says ADO', () => {
+  setAdo(false);
+  S.products = [{ name: 'Portal', slug: 'portal', repos: [] }];
+  for (const k of ['repo', 'cover', 'pipeline', 'first']) {
+    S.ui.walkStep = k;
+    assert.doesNotMatch(walkthroughHtml(), ADO_WORDS, k);
+  }
 });
