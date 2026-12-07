@@ -1341,10 +1341,10 @@ def agents_checks(b, watch):
         # The Ledger (the only view since Builds 8.0.0): its strip shows each station's count, and nothing open asks you to pick a run.
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
         check('the Ledger has no view switch, the strip lists the code line\'s stations, and a pick prompt shows', af.locator('[data-lane-view]').count() == 0
-              and af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')[:7] == ['Plan desk', 'Build bay', 'Test bench', 'UI check', 'Review', 'Fix shop', 'Loading dock']
+              and af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')[:7] == ['Plan', 'Build', 'Test', 'UI check', 'Review', 'Fix', 'Ship']
               and af.locator('.lg-main .lg-pick').count() == 1)
-        check('a run at Ship is at the Loading dock, a root cause at the Plan desk, a stopped run pulled off the line', 'Loading dock' in af.inner_text('.lg-run[data-lane-open="41610-rate-limit-headers"]')
-              and 'Plan desk' in af.inner_text('.lg-run[data-lane-open="41300-export-retry-fails"]') and 'Pulled off the line' in af.inner_text('.lg-run[data-lane-open="41502-csv-export"]'))
+        check('a run at Ship is at the Ship, a root cause at the Plan, a stopped run stopped', 'Ship' in af.inner_text('.lg-run[data-lane-open="41610-rate-limit-headers"]')
+              and 'Plan' in af.inner_text('.lg-run[data-lane-open="41300-export-retry-fails"]') and 'Stopped' in af.inner_text('.lg-run[data-lane-open="41502-csv-export"]'))
 
         # The Ledger's runs: the drop box, a row per run with its lane, and the run's own card in the panel.
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(400)
@@ -1407,7 +1407,7 @@ def agents_checks(b, watch):
         af.click('.ln-panel .ln-foot [data-open-run="41300-export-retry-fails"]')
         run = af.locator('.run-page')
         seen(af, '.run-page#item-41300')
-        check('a run opens its page with its own Abandon button', run.get_attribute('id') == 'item-41300' and run.locator('.item-head [data-remove]').inner_text() == 'Abandon')
+        check('a run opens its page with its own Delete button', run.get_attribute('id') == 'item-41300' and run.locator('.item-head [data-remove]').inner_text() == 'Delete')
         check('the flow track: checked, current and later steps', run.locator('.fstep.done').count() == 1 and run.locator('.fstep.here .nm').inner_text() == 'Root cause' and run.locator('.fstep.later').count() == 3)
         approve = run.locator('.do [data-run]')
         check('one main button per step; the command is in the tooltip', run.locator('.do .btn.primary').count() == 1 and '/approve 41300' in approve.get_attribute('title'))

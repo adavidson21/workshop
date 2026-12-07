@@ -162,7 +162,7 @@ function buildsDrawer(t){
    Its runs (each the whole task or one part of it), where each is on the agents' floor, and its document right here.
    Send the whole task (B), or type a part (a step, a question) and send only that. An ADO item with Tandem set up
    starts the whole item with Start as feature or bug (eng.js), which keeps the link; a part can still go. */
-const STATE_WORD = {run: 'Working', gate: 'Waiting on you', stuck: 'Pulled off the line', idle: 'Waiting', done: 'Done', starting: 'Starting'};
+const STATE_WORD = {run: 'Working', gate: 'Waiting on you', stuck: 'Stopped', idle: 'Waiting', done: 'Done', starting: 'Starting'};
 let agentPreview = '';  // folder/file of the run whose document is open in the drawer
 let agentPart = '';     // the part typed, kept while the drawer is open
 function buildHtml(t){

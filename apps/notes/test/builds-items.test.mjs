@@ -20,11 +20,11 @@ const n = (p) => index.notes.get(p);
 
 const LOOM = { schema: 'builds.summary', version: 1, items: [
   { id: 'items', kind: 'list', title: 'Tandem items', rows: [
-    { id: 'L7-checkout-api', title: '#L7 Checkout API', route: 'L7', note: 'Loading dock: Publish', flag: 'urgent', product: 'shop', epic: '', docs: [] },
-    { id: 'scope-pay', title: 'Pay epic', route: 'scope-pay', note: 'Out tray', product: '', epic: '', docs: [] },
-    { id: 'L9-pay-api', title: '#L9 Pay API', route: 'L9', note: 'Build bay', product: '', epic: 'scope-pay', docs: [] },
+    { id: 'L7-checkout-api', title: '#L7 Checkout API', route: 'L7', note: 'Ship: Publish', flag: 'urgent', product: 'shop', epic: '', docs: [] },
+    { id: 'scope-pay', title: 'Pay epic', route: 'scope-pay', note: 'Read it', product: '', epic: '', docs: [] },
+    { id: 'L9-pay-api', title: '#L9 Pay API', route: 'L9', note: 'Build', product: '', epic: 'scope-pay', docs: [] },
     { id: 'L10-limits', title: '#L10 Limits', route: 'L10', note: 'Shipped', flag: 'done', product: 'shop', epic: '', docs: ['work/limits.md'] },
-    { id: 'L11-admin', title: '#L11 Admin', route: 'L11', note: 'Plan desk', product: 'admin', epic: '', docs: [] },
+    { id: 'L11-admin', title: '#L11 Admin', route: 'L11', note: 'Plan', product: 'admin', epic: '', docs: [] },
     { bad: true }
   ] }
 ] };
@@ -86,14 +86,14 @@ test('the In Builds section: progress, groups, rows open Builds; empty and Build
 
 test('a ws:builds chip says where its item is; other apps keep their name', () => {
   const items = readBuilds(LOOM);
-  assert.deepEqual(chipStatus(items, 'builds', 'L7'), { state: 'you', text: 'Loading dock: Publish' });
+  assert.deepEqual(chipStatus(items, 'builds', 'L7'), { state: 'you', text: 'Ship: Publish' });
   assert.deepEqual(chipStatus(items, 'builds', 'L10'), { state: 'done', text: 'Shipped' });
-  assert.deepEqual(chipStatus(items, 'builds', 'L9'), { state: 'moving', text: 'Build bay' });
+  assert.deepEqual(chipStatus(items, 'builds', 'L9'), { state: 'moving', text: 'Build' });
   assert.equal(chipStatus(items, 'tasks', 'task/t1'), null);
   assert.equal(chipStatus(readBuilds(null), 'builds', 'L7'), null);
   const ctx = { appName: id => ({ builds: 'Builds', tasks: 'Tasks' }[id]), appStatus: (a, p) => chipStatus(items, a, p) };
   const html = renderMarkdown('[Checkout API](ws:builds/L7) and [a task](ws:tasks/task/t1)', ctx);
-  assert.match(html, /<span class="app-chip s-you"><span class="dot" aria-hidden="true"><\/span>Loading dock: Publish<\/span>/);
+  assert.match(html, /<span class="app-chip s-you"><span class="dot" aria-hidden="true"><\/span>Ship: Publish<\/span>/);
   assert.match(html, /<span class="app-chip">Tasks<\/span>/);
 });
 

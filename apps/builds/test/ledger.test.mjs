@@ -51,7 +51,7 @@ test('the strip counts every card on a line once, and marks the stations that wa
   assert.ok(!code.stations.some(s => s.id === 'transit' && !s.n), 'In transit hides while empty');
   const dock = code.stations.find(s => s.id === 'dock');
   assert.ok(dock.hot >= 1, 'the fixture has a build waiting to publish');
-  assert.match(ledgerHtml(lanesData('all'), '', ''), /class="lg-st you hot busy" title="Loading dock: \d+, \d+ waiting on you"/);
+  assert.match(ledgerHtml(lanesData('all'), '', ''), /class="lg-st you hot busy" title="Ship: \d+, \d+ waiting on you"/);
 });
 
 test('with nothing open: runs on the left grouped like List, and a prompt to pick one; no panel', () => {
@@ -94,7 +94,7 @@ test('titles are escaped', () => {
 test('motion on the strip (8.1.0): a pip per card that opens its run, agent stations marked, and markMoves lights up arrivals', () => {
   const html = ledgerHtml(lanesData(), null, '');
   assert.match(html, /<button type="button" class="lg-pip mine" data-lane-open="41300-export-retry-fails" title="Export retry fails after one attempt"/);
-  assert.match(html, /class="lg-st busy at-work" title="Build bay: 1" data-st="code:build" data-n="1"/);
+  assert.match(html, /class="lg-st busy at-work" title="Build: 1" data-st="code:build" data-n="1"/);
   assert.match(html, /class="lg-sline moving"/, 'a line with an agent at work has a moving belt');
   const st = stripData(floorData(lanesData()));
   for (const l of st.lines) for (const s of l.stations) assert.equal(s.pips.length, Math.min(6, s.n), `${l.id}:${s.id}`);

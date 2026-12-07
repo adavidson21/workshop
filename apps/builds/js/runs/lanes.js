@@ -10,7 +10,7 @@
 import { placeName } from '../../../../shared/sent.js';
 import { adoIsOn } from '../../../../shared/ado.js';
 import { S } from './state.js';
-import { h, plural, asking, itemSession, isBusy, autoIs, itemAuto, itemForFolder, adoOn, openAttr } from './view.js';
+import { h, plural, asking, itemSession, isBusy, autoIs, itemAuto, itemForFolder, adoOn, openAttr, manageHtml } from './view.js';
 import { flowOf, stepIndex, isFinished, turnHtml, stepLine } from './flows.js';
 import { workItems, startingSessions, inboxData, inboxFolders, isShip, runCardHtml, asksFor, fileInline, previewFile } from './pages.js';
 import { pickable, boardFeed } from '../board.js';
@@ -19,6 +19,7 @@ import { reviewsHtml } from './pr-reviews.js';
 import { noticedHtml, noticedCount } from './noticed.js';
 import { epicPanelHtml, onboardPickHtml, coverPickHtml } from './floor.js';
 import { ledgerHtml } from './ledger.js';
+import { flowsFailing } from './validation.js';
 import { liveHtml } from './live.js';
 import { docsFor, docsRowHtml, docPickHtml } from './docs.js';
 import { teachHtml, teachCount, teachBlocking, publishOf, adoLinkOf, adoLinkHtml, adoNoticeHtml } from './factory.js';
@@ -128,7 +129,8 @@ function actionOf(it, kind, lane) {
   if (it.blocked || (itemSession(it) && itemSession(it).error && !isBusy(itemSession(it)))) return 'See why it stopped';
   if (asking(it)) return 'Answer';
   if (lane === 'plan') return kind === 'build' && it.stage === 'bug' ? 'Review root cause' : kind === 'docs' ? 'Read the draft' : 'Review spec';
-  if (lane === 'ready') return kind === 'build' ? (publishOf(it) && publishOf(it).published ? 'Open PR' : 'Publish') : kind === 'diagnose' ? 'See the fix' : kind === 'ask' ? 'Read the answer' : kind === 'epic' ? 'Create in ADO' : 'Pick what is next';
+  // Builds 8.4.0: a build that failed one of its product's acceptance flows is not ready to publish.
+  if (lane === 'ready') return kind === 'build' ? (publishOf(it) && publishOf(it).published ? 'Open PR' : flowsFailing(it) ? 'Fix the failing flow' : 'Publish') : kind === 'diagnose' ? 'See the fix' : kind === 'ask' ? 'Read the answer' : kind === 'epic' ? 'Create in ADO' : 'Pick what is next';
   return 'Open';
 }
 
@@ -265,7 +267,6 @@ function panelHtml(key, data) {
   const c = data.cards.find(x => keyOf(x) === key) || (key === 'reviews' ? { reviews: true, kind: 'review', lane: 'ready', title: "Teammates' PRs", id: null } : null);
   // A board item opens the board's own panel as a drawer (board.js setBoardDrawer), not this one.
   if (!c || c.board) return '';
-  const pills = laneDots(c.kind, c.lane).map(d => `<span class="ln-pill ln-${d.lane} ${d.st}" title="${h(d.title)}">${h(LANES.find(l => l.id === d.lane).name)}</span>`).join('');
   // Tandem's questions first: a card that says Answer opens on them, answerable here (not only in the Inbox).
   const asks = asksFor(c.folder, c.session);
   let body = asks ? `<div class="ln-asks">${asks}</div>` : '';
@@ -275,16 +276,20 @@ function panelHtml(key, data) {
     if (hasFirstLook(c.it)) body += `<div class="ln-first"><p class="ln-fh">First look</p>${fileInline(c.it, 'first-look.md')}</div>`;
     // The document reads right here (Builds 6.22.0): a gate's file opens in its card, anything else under it.
     const pf = previewFile(c.it), gate = inboxData().gates.includes(c.it);
+    // Builds 8.4.0: the middle column already shows the run's title, steps and turn, so the panel keeps only the
+    // evidence and actions from the run card (ln-run hides the card's own row, board.css).
     body += `<div class="builds-run ln-run">${runCardHtml(c.folder, true)}</div>` + (pf && !gate ? `<div class="ln-preview">${fileInline(c.it, pf, true)}</div>` : '') + epicPanelHtml(c.it) + docsHtml(c.it) +
       adoLinkHtml(c.it, adoOn()) +
-      `<div class="ln-foot"><button type="button" class="btn ghost" data-open-run="${h(c.folder)}">Open the run</button>${projectChip(c.it)}` +
+      `<div class="ln-foot"><button type="button" class="btn ghost" data-open-run="${h(c.folder)}">Open the run</button>${projectChip(c.it)}${manageHtml(c.it)}` +
       (c.sid ? `<button type="button" class="ibtn" data-open-chat="${h(c.sid)}" aria-label="Open the conversation in Chat" title="Open the conversation in Chat">${CHAT}</button>` : '') + '</div>';
   } else {
     body += asks ? '' : '<p class="dim">Tandem is taking a first look. The card gets its folder in a moment; any question it has shows here.</p>';
   }
+  // Builds 8.4.0: no lane pills (Clarify, Plan, Work, Ready) and no second title: the Ledger's middle column names the
+  // run and its steps; this panel is its evidence and actions.
   return `<aside class="ln-panel" aria-label="${h(c.title)}"><div class="ln-ph"><div class="ln-pt"><span class="ln-kind k-${c.kind}">${h(KINDS[c.kind].name)}</span>` +
-    `<h3>${c.id ? `<span class="num">#${h(c.id)}</span> ` : ''}${h(c.title)}</h3></div><button type="button" class="ibtn" data-lane-close="1" aria-label="Close panel" title="Close">${X}</button></div>` +
-    `<div class="ln-pills">${pills}</div>${c.it ? `<p class="iturn">${turnHtml(c.it)}</p>` : ''}${liveHtml(c.sid, !!(c.it && isBusy(itemSession(c.it))))}${body}</aside>`;
+    `<h3 class="ln-pdetails">Details</h3></div><button type="button" class="ibtn" data-lane-close="1" aria-label="Close panel" title="Close">${X}</button></div>` +
+    `${c.it && !flowsFailing(c.it) ? `<p class="iturn">${turnHtml(c.it)}</p>` : ''}${liveHtml(c.sid, !!(c.it && isBusy(itemSession(c.it))))}${body}</aside>`;
 }
 export const LANE_FILTERS = [['all', 'All'], ['mine', 'Your turn'], ['build', 'Build'], ['diagnose', 'Diagnose'], ['ask', 'Ask'], ['teach', 'Teach'], ['noticed', 'Noticed']];
 /** The start bar (Builds 6.13.0): one line with the text box, the guessed kind (once there is text), Start, and a +
@@ -344,6 +349,12 @@ export function lanesHtml() {
   const data = lanesData(noticed || teach ? 'all' : filter);
   data.counts.noticed = noticedCount();
   data.counts.teach = teachCount();
+  // Builds 8.4.0: a run just started stays open as it gets its session, then its folder (its key changes).
+  const ps = S.ui.pendingSel;
+  if (ps && !noticed && !teach) {
+    const c = data.cards.find(x => (ps.folder && x.folder === ps.folder) || (ps.session && (x.session === ps.session || x.sid === ps.session)) || (ps.id && x.it && String(x.it.id || '') === ps.id));
+    if (c) { S.ui.laneSel = keyOf(c); if (c.folder) S.ui.pendingSel = null; }
+  }
   const sel = noticed || teach ? '' : S.ui.laneSel || '';
   const panel = sel ? panelHtml(sel, data) : '';
   // Builds 6.13.0: a filter with nothing in it hides (All and Your turn always show); Your turn stands out when it has cards.

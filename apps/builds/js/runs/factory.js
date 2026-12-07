@@ -11,6 +11,7 @@ import { S } from './state.js';
 import { h, md, itemForFolder, reviewHref } from './view.js';
 import { hasDraft } from './review-state.js';
 import { outsideMark } from '../../../../shared/outside.js';
+import { validationOf } from './validation.js';
 
 const KIND_NAMES = { fact: 'Fact', term: 'Term', repo: 'Repo', process: 'Process' };
 
@@ -181,6 +182,16 @@ export function publishHtml(it) {
     return `<div class="pub"><p class="sub-h">Ready to merge</p>${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}${fixLine}` +
       `<div class="row"><button type="button" class="btn primary" data-publish="${h(it.folder)}"${busy || working ? ' disabled' : ''} title="Merges every branch in pr.md into its target and pushes the target (never force). No PR.">${busy ? 'Merging…' : mergeLabel(it) + ' ' + outsideMark('git')}</button>` +
       `<span class="dim">No PR: Settings, Factory, When you publish.</span></div></div>`;
+  }
+  // Builds 8.4.0: a failed acceptance flow means not ready. Fixing it is the main action; Ship anyway stays.
+  const v = validationOf(it);
+  if (v && v.failing.length) {
+    const f = v.failing[0];
+    return `<div class="pub not-ready"><p class="sub-h"><span class="flag bad">Not ready</span> ${h(v.failing.length === 1 ? `${v.product}'s ${f.name} flow failed` : `${v.failing.length} of ${v.product}'s flows failed`)}</p>` +
+      `<ul class="gone">${v.failing.map(x => `<li><span class="mono">${h(x.id)}</span> ${h(x.name)}${x.error ? `<br><span class="dim">${h(x.error)}</span>` : ''}</li>`).join('')}</ul>` +
+      `${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}` +
+      `<div class="row"><button type="button" class="btn primary" data-ship-fix="${h(v.slug)}|${h(f.id)}|fail">Ask Tandem to fix it</button>` +
+      `<button type="button" class="btn" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force) with the flow still failing, then opens each PR page">${busy ? 'Publishing…' : 'Ship anyway ' + outsideMark('git')}</button></div></div>`;
   }
   return `<div class="pub"><p class="sub-h">Ready to publish</p>${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}` +
     `<div class="row"><button type="button" class="btn primary" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force), then opens each PR page with the text filled in">${busy ? 'Publishing…' : 'Publish ' + outsideMark('git')}</button>` +

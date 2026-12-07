@@ -122,8 +122,21 @@ export function productCheck(p, note, work) {
   const counts = { total: view.length, pass: count('pass'), flaky: count('flaky'), fail: count('fail'), untested: count('untested') };
   const verdict = !view.length ? 'no-flows' : counts.fail ? 'failing' : counts.untested ? 'gaps' : counts.flaky ? 'flaky' : 'ready';
   const last = runs[0] ? { folder: runs[0].folder, at: new Date(runs[0].result.at).toISOString(), verdict: runs[0].result.verdict, passed: runs[0].result.passed, failed: runs[0].result.failed } : null;
+  // Builds 8.4.0: each build's own last result against this product's flows, so the run's Validate step and its
+  // Publish block can say which flows it broke (runs that ran no [FLOW-n] test are left out).
+  const folders = {};
+  for (const w of runs) {
+    if (w.kind !== 'item' || !w.result.flows.length) continue;
+    const mineFlows = w.result.flows.map(x => {
+      const f = flows.find(y => y.id === x.id);
+      if (!f) return null;
+      const err = x.status !== 'pass' ? (w.result.failures || []).find(e => e.title.toUpperCase().includes(`[${x.id}]`)) : null;
+      return { id: x.id, name: f.name, status: x.status, error: err ? err.error : null };
+    }).filter(Boolean);
+    if (mineFlows.length) folders[w.folder] = { at: new Date(w.result.at).toISOString(), flows: mineFlows, untested: flows.filter(f => !w.result.flows.some(x => x.id === f.id)).length };
+  }
   return {
-    name: p.name, slug: p.slug, repos: p.repos || [], verdict, counts, flows: view, lastRun: last,
+    name: p.name, slug: p.slug, repos: p.repos || [], verdict, counts, flows: view, lastRun: last, folders,
     prs: prs.filter(w => w.review).map(w => ({ id: w.folder.slice(3), title: w.title, link: w.link, ran: !!w.result, recommendation: w.review.recommendation, tests: w.review.tests, ui: w.review.ui, flows: w.review.flows }))
   };
 }
@@ -299,8 +312,8 @@ export function needsOf(products, runs, seen = {}) {
   for (const p of products) {
     for (const f of p.flows) {
       const bad = (f.prs || []).find(x => x.status === 'fail');
-      if (f.status === 'fail') out.push({ key: `fail|${p.slug}|${f.id}|${f.from || ''}|${f.at || ''}`, kind: 'fail', slug: p.slug, product: p.name, flow: f.id, title: `${f.name} fails`, detail: (f.error ? `${f.error.replace(/\.?\s*$/, '.')} ` : '') + (bad ? `Breaks in PR ${bad.pr}.` : `Seen in ${f.from}.`), pr: bad ? bad.pr : null, link: bad ? ((p.prs || []).find(x => x.id === bad.pr) || {}).link || null : null });
-      else if (f.status === 'flaky') out.push({ key: `flaky|${p.slug}|${f.id}|${f.at || ''}`, kind: 'flaky', slug: p.slug, product: p.name, flow: f.id, title: `${f.name} passed only on a retry`, detail: f.error || `Seen in ${f.from}.`, steps: f.steps });
+      if (f.status === 'fail') out.push({ key: `fail|${p.slug}|${f.id}|${f.from || ''}|${f.at || ''}`, kind: 'fail', slug: p.slug, product: p.name, flow: f.id, title: `${f.name} fails`, detail: ((f.error ? `${f.error.replace(/\.?\s*$/, '.')} ` : '') + (bad ? `Breaks in PR ${bad.pr}.` : '')).trim(), pr: bad ? bad.pr : null, folder: bad ? null : (f.from || null), link: bad ? ((p.prs || []).find(x => x.id === bad.pr) || {}).link || null : null });
+      else if (f.status === 'flaky') out.push({ key: `flaky|${p.slug}|${f.id}|${f.at || ''}`, kind: 'flaky', slug: p.slug, product: p.name, flow: f.id, title: `${f.name} passed only on a retry`, detail: f.error || '', folder: f.from || null, steps: f.steps });
       for (const x of (f.prs || []).filter(x => x.status === 'untested')) {
         out.push({ key: `gap|${p.slug}|${x.pr}|${f.id}`, kind: 'gap', slug: p.slug, product: p.name, flow: f.id, pr: x.pr, title: `PR ${x.pr} touches ${f.name}, which has no test`, detail: x.touchedBy ? `Changed: ${x.touchedBy}.` : 'Tandem can write the test before it merges.' });
       }

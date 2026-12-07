@@ -1,12 +1,12 @@
 /* Builds floor (Builds 6.4.0; plan: claude/loom-floor-v1-plan.md in the Workshop project). The same cards as the lanes
    (lanes.js lanesData), drawn as a workshop floor: stations in a line, with each card stacked over the station it is
    at, so a busy station is visibly taller. Two lines:
-   - Code line (Build: feature, bug, quick change): Plan desk, Build bay, Test bench, UI check, Review, Fix shop,
-     Loading dock. Quick changes Tandem is building hands-off ride the express lane above it.
-   - Research line (Ask, Diagnose, Docs, Epic): Plan desk, Investigate, Write, Review, Out tray. It ends in a brief
+   - Code (Build: feature, bug, quick change): Plan, Build, Test, UI check, Review, Fix,
+     Ship. Quick changes Tandem is building hands-off ride the express lane above it.
+   - Research (Ask, Diagnose, Docs, Epic): Plan, Investigate, Write, Review, Read it. It ends in a brief
      or a breakdown, never a PR, and its runs never take a build slot. Always shown, even when empty (6.6.1; it was
      the "paper line" and folded when empty before).
-   Stopped cards leave the line for the "Pulled off the line" bin. Everything else (requests, hand-offs, teammates'
+   Stopped cards leave the line for the "Stopped" bin. Everything else (requests, hand-offs, teammates'
    PRs, other sessions) is a chip under the lines. A card's station follows from its lane, stage, autopilot step and
    what its session says it is doing; nothing is stored. Clicking a card opens the same panel as the lanes
    (data-lane-open), so every button is the one the lanes already use. No DOM: main.js paints what this returns.
@@ -21,7 +21,7 @@
    track (Lanes keeps the four lanes); Onboard a product starts onboarding from Builds.
 
    Builds 6.7.0: the four lanes are gone; Floor and List are the two views. What only the Ready lane had moved here:
-   Publish all ready (beside the Loading dock, and atop Needs you in List) and the runs done today (Shipped today
+   Publish all ready (beside the Ship, and atop Needs you in List) and the runs done today (Shipped today
    under the code line, a Done today group in List).
 
    Builds 8.0.0: Ledger is the only view. Floor and List are gone; this module keeps the data they shared (which line and
@@ -35,21 +35,21 @@ import { publishOf } from './factory.js';
 import { afterOf } from './summary.js';
 
 export const CODE = [
-  { id: 'plan', name: 'Plan desk', you: true, desc: 'Plans to approve' },
-  { id: 'build', name: 'Build bay', desc: 'Building' },
-  { id: 'test', name: 'Test bench', desc: 'Running tests' },
+  { id: 'plan', name: 'Plan', you: true, desc: 'Plans to approve' },
+  { id: 'build', name: 'Build', desc: 'Building' },
+  { id: 'test', name: 'Test', desc: 'Running tests' },
   { id: 'ui', name: 'UI check', desc: 'Screenshots' },
   { id: 'review', name: 'Review', desc: 'Checking the work' },
-  { id: 'fix', name: 'Fix shop', desc: 'Fixing what review found' },
-  { id: 'dock', name: 'Loading dock', you: true, desc: 'Ready to publish' },
+  { id: 'fix', name: 'Fix', desc: 'Fixing what review found' },
+  { id: 'dock', name: 'Ship', you: true, desc: 'Ready to publish' },
   { id: 'transit', name: 'In transit', desc: 'CI and reviewers' }
 ];
 export const PAPER = [
-  { id: 'plan', name: 'Plan desk', you: true, desc: 'Starting up' },
+  { id: 'plan', name: 'Plan', you: true, desc: 'Starting up' },
   { id: 'research', name: 'Investigate', desc: 'Reading the code' },
   { id: 'write', name: 'Write', desc: 'Drafting' },
   { id: 'review', name: 'Review', desc: 'Checking' },
-  { id: 'out', name: 'Out tray', you: true, desc: 'Read it, or split it' }
+  { id: 'out', name: 'Read it', you: true, desc: 'Read it, or split it' }
 ];
 /** The express lane's stations: a hands-off quick change rides it from Build to Fix. */
 const EXPRESS = new Set(['build', 'test', 'ui', 'review', 'fix']);
@@ -125,7 +125,7 @@ export function transitBadge(it) {
 }
 
 /** What a running autopilot is doing right now (Builds 6.14.0), from the command it runs: the item's .work stage only
-    catches up after a step writes its files, so a build approved and running read as still at the Plan desk.
+    catches up after a step writes its files, so a build approved and running read as still at the Plan.
     /quick, /start and /spec are planning (''), /pr-fix after Publish keeps it in transit (''). */
 const AUTO_STATION = { approve: 'build', 'do-task': 'build', review: 'review', pr: 'review', revise: 'fix' };
 export function autoStation(it) {
@@ -144,7 +144,7 @@ export function stationOf(c) {
   const line = lineOf(c);
   const it = c && c.it;
   if (isStuck(it)) return 'stuck';
-  // A run that stopped before it had a folder (Builds 6.22.0): pulled off the line, not left at the Plan desk.
+  // A run that stopped before it had a folder (Builds 6.22.0): stopped, not left at the Plan.
   if (c && !it && c.error) return 'stuck';
   if (line === 'code') {
     // A running autopilot says where the build is before the item's files catch up (in transit stays in transit).
@@ -155,7 +155,7 @@ export function stationOf(c) {
     if (!it) return 'build';
     // Core 4.12.0: Tandem says where the build is (step.md), when it fits the stage the item is at.
     const told = toldStep(it);
-    // A Send back (connector 1.28.0): its fix tasks are built in the Fix shop, whatever step.md says.
+    // A Send back (connector 1.28.0): its fix tasks are built in the Fix, whatever step.md says.
     if (it.stage === 'build' && sentBackOf(it) && (!told || told === 'build')) return 'fix';
     if (told) return told;
     const act = activityOf(it);
@@ -221,7 +221,7 @@ export function floorData(data) {
   for (const s of code.concat(paper)) s.cards.sort(order);
   const auto = (S.L && S.L.autopilot) || {};
   const slots = { running: Object.values(auto).filter(a => a && a.status === 'running').length, queued: Object.values(auto).filter(a => a && a.status === 'queued').length };
-  const name = st => (CODE.find(x => x.id === st) || PAPER.find(x => x.id === st) || { name: st === 'belt' ? 'On the belt' : st === 'stuck' ? 'Pulled off' : 'Done' }).name;
+  const name = st => (CODE.find(x => x.id === st) || PAPER.find(x => x.id === st) || { name: st === 'belt' ? 'On the belt' : st === 'stuck' ? 'Stopped' : 'Done' }).name;
   // Epics building hands-off (connector 1.23.0 `epics`), each story with where it is on the floor.
   const epics = ((S.D && S.D.epics) || []).filter(e => e && e.total).map(e => ({ ...e,
     stories: (e.stories || []).map(x => { const at = where[x.folder] || (x.stage === 'ship' ? 'dock' : 'done'); return { ...x, at, atName: name(at) }; }) }));
@@ -246,7 +246,7 @@ export function flowSummary(fd) {
   }
   for (const c of fd.express) { const i = CODE.findIndex(s => s.id === c.station); add(c, 'code', i, i >= 0 ? CODE[i].name : '', motionOf(c)); }
   for (const c of fd.belt) add(c, 'code', -1, 'On the belt', 'idle');
-  for (const c of fd.stuck) add(c, c.line === 'paper' ? 'paper' : 'code', -1, 'Pulled off the line', 'stuck');
+  for (const c of fd.stuck) add(c, c.line === 'paper' ? 'paper' : 'code', -1, 'Stopped', 'stuck');
   return { label: 'Agents', lines, items };
 }
 
@@ -258,7 +258,7 @@ export function whereMap(fd) {
   for (const [list] of [[fd.code], [fd.paper]]) list.forEach(s => { for (const c of s.cards) add(c, s.name, motionOf(c)); });
   for (const c of fd.express) { const i = CODE.findIndex(s => s.id === c.station); add(c, i >= 0 ? CODE[i].name : '', motionOf(c)); }
   for (const c of fd.belt) add(c, 'On the belt', 'idle');
-  for (const c of fd.stuck) add(c, 'Pulled off the line', 'stuck');
+  for (const c of fd.stuck) add(c, 'Stopped', 'stuck');
   return out;
 }
 
@@ -351,7 +351,7 @@ export function rowsData(data) {
     const cur = a.st === 'belt' ? -1 : stations.findIndex(s => s.id === (a.st === 'stuck' ? a.was : a.st));
     const track = stations.map((s, i) => ({ id: s.id, name: s.name, st: a.st === 'stuck' && i === cur ? 'stuck' : i < cur ? 'done' : i === cur ? 'now' : 'next' }));
     const since = c.it && c.it.step && c.it.step.at ? Date.parse(c.it.step.at) : c.it && c.it.modifiedMs ? c.it.modifiedMs : 0;
-    const where = a.st === 'belt' ? 'On the hand-off belt' : a.st === 'stuck' ? 'Pulled off the line' : cur >= 0 ? stations[cur].name : '';
+    const where = a.st === 'belt' ? 'On the hand-off belt' : a.st === 'stuck' ? 'Stopped' : cur >= 0 ? stations[cur].name : '';
     return { c, line: a.line, track, where, since };
   });
   const order = (x, y) => (y.c.at - x.c.at);

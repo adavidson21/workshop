@@ -19,7 +19,7 @@ import { FLOW_IDS, addOpenQuestion, sendBackCommand, gateFile, setFlowsAdo } fro
 import { closedLine, closedWith, looksLikeLog, prefillFor, safeDecode } from './start-prefill.js';
 import { reviewUrlCheck, reviewAllList, prArg } from './pr-reviews.js';
 import { createCaptureStore } from '../../../../shared/capture-box.js';
-import { buildsLinks, summaryCards } from './summary.js';
+import { buildsLinks, summaryCards, needsYouRows, agentQueue } from './summary.js';
 import { sendWork, workOffer } from './builds-handoff.js';
 import { noticedList, observationTask, startArgsOf } from './noticed.js';
 import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel } from './factory.js';
@@ -36,6 +36,7 @@ import * as Docs from './docs.js';
 import { lanesData, laneOf } from './lanes.js';
 import { rowsData, floorData, flowSummary, whereMap } from './floor.js';
 import { markMoves } from './ledger.js';
+import { flowsFailing } from './validation.js';
 import * as TaskRuns from './task-runs.js';
 import { previewFile } from './pages.js';
 import { flowFromSentence } from '../../../../shared/acceptance-flows.js';
@@ -112,12 +113,23 @@ function tasksCard() {
   if (S.view) S.view.project = 'all';
   let where = new Map();
   try {
-    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' });
+    // Builds 8.4.0: a run that failed one of its product's acceptance flows says so on the task (red), not "Ship".
+    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, w.it && flowsFailing(w.it) ? { station: 'Flow failing', state: 'stuck', file: previewFile(w.it) || '' } : { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' });
   } catch { where = new Map(); } finally { if (S.view) S.view.project = saved; }
   const items = (S.D && S.D.items) || [];
   const done = new Set(items.filter(it => laneOf(it) === 'done').map(it => it.folder));
   const rows = TaskRuns.taskRows(links, { where, done, sessions: (S.L && S.L.sessions) || {}, items });
   return { id: 'tasks', kind: 'list', title: 'Runs started from your tasks', rows, count: rows.length };
+}
+/** Builds 8.4.0: everything that needs you, one list (summary.js needsYouRows): the Ledger's Needs you runs across
+ *  projects, Ship check's Needs your eyes, and gaps a build waits on. Needs you, Tasks, the badge and the dock count it. */
+function needsNow() {
+  const saved = S.view && S.view.project;
+  if (S.view) S.view.project = 'all';
+  let mine = [];
+  try { mine = ((rowsData(lanesData('all')).find(g => g.id === 'mine') || {}).rows || []).map(r => r.c); } catch { mine = []; } finally { if (S.view) S.view.project = saved; }
+  const teach = agentQueue({ gaps: (S.D && S.D.gaps && S.D.gaps.open) || [] });
+  return needsYouRows({ mine, shipNeeds: (S.ship && S.ship.data && S.ship.data.needs) || [], teach });
 }
 /** The items card's entries: every Tandem item with where it is on the floor, across projects (not the filter). */
 function itemEntries() {
@@ -245,10 +257,11 @@ async function loadShip() {
   catch (e) { S.ship = { ...(S.ship || {}), state: e && e.code === 'unavailable' ? 'off' : 'error', error: errText(e) }; }
   schedule();
   clearTimeout(shipTimer);
-  // While the tab is open, results land as builds and reviews finish: look again each minute.
-  // A release check that is running is looked at every 15 seconds.
+  // Results land as builds and reviews finish: look again each minute (Builds 8.4.0: on every tab, since the Ledger's
+  // Validate step, Needs you and the dock read it too). A release check that is running is looked at every 15 seconds.
   const running = S.ship && S.ship.data && (S.ship.data.runs || []).some(r => r.running);
-  if (ui().tab === 'ship') shipTimer = setTimeout(loadShip, running ? 15000 : 60000);
+  if (S.ship.state !== 'off') shipTimer = setTimeout(loadShip, running && ui().tab === 'ship' ? 15000 : 60000);
+  publishSummary();
 }
 function shipRunById(id) { return ((S.ship && S.ship.data && S.ship.data.runs) || []).find(r => r.id === id) || null; }
 function shipRunAct(id, patch, done, busyKey) {
@@ -272,6 +285,15 @@ function publishSummary() {
   clearTimeout(summaryTimer);
   summaryTimer = setTimeout(async () => {
     const cards = summaryCards({ items: (S.D && S.D.items) || [], prompts: prompts(), prs: S.inbox.items || [], now: Date.now(), publish: (S.D && S.D.publish) || {}, gaps: (S.D && S.D.gaps && S.D.gaps.open) || [] });
+    // Builds 8.4.0: Needs you (the `needs` card) and Tasks' Agents card (`agents`) list the same things, the ones the
+    // Ledger and Ship check say need you, so every count agrees. The PR reviews row stays when the Ledger has none.
+    if (S.D && S.mode !== 'browser') {
+      const rows = needsNow();
+      for (const c of cards) {
+        if (c.id === 'needs') { const prs = (c.rows || []).find(r => r.id === 'prs'); c.rows = (prs && !rows.some(r => r.id === 'prs') ? [...rows, prs] : rows).slice(0, 20); c.count = rows.length + (prs && !rows.some(r => r.id === 'prs') ? 1 : 0); }
+        if (c.id === 'agents') { c.rows = rows.slice(0, 50); c.count = rows.length; }
+      }
+    }
     const held = holder && holder.card();
     if (held) cards.push(Object.assign({ updatedAt: Date.now() }, held));
     const tc = tasksCard();
@@ -292,6 +314,7 @@ async function loadSlate() {
   try { S.builds = buildsLinks(await ws.data.get('summary', { app: 'builds' })); schedule(); } catch (e) { /* no Builds here */ }
 }
 loadSlate();
+if (ws.mode !== 'browser') loadShip();
 try { ws.data.subscribe('summary', loadSlate, { app: 'builds' }); } catch (e) { /* no data backend */ }
 
 /* ---------- PRs waiting on you: the tracker connectors' sync.prs (read-only) ----------
@@ -470,7 +493,9 @@ let seen = null, wasBusy = {}, wasAuto = {};
 // Pull requests blocked on you (required reviewer, not waiting on the author): their reviews break through focus.
 const blockingIds = () => new Set((S.inbox.items || []).filter(p => p && p.tier === 'blocking' && !p.waiting).map(p => String(p.id)));
 function updateBadge() {
-  const count = S.L ? inboxCount() : 0;
+  // Builds 8.4.0: the same count as Needs you and the dock (needsNow), not the Inbox's own.
+  let count = 0;
+  try { count = S.L ? (S.D && S.mode !== 'browser' ? needsNow().length : inboxCount()) : 0; } catch { count = S.L ? inboxCount() : 0; }
   const bt = blockingIds().size;
   const key = count + '/' + bt;
   if (key !== S.badgeKey) { S.badgeKey = key; setBadge('runs', count, { breakThrough: bt }); }
@@ -600,6 +625,8 @@ function wantFocus(path) {
   }
   const [head, rest] = [p.split('/')[0], p.split('/').slice(1).join('/')];
   if (!head) return;
+  // Builds 8.4.0: ship/<release check> (from Needs you) opens Ship check with that release check open.
+  if (head === 'ship' && rest) { ui().shipRun = rest; setTab('ship'); return; }
   if ((head === 'work' || OLD_TABS[head]) && rest) { keyWanted = { key: rest, until: Date.now() + 15000 }; tryKey(); return; }
   if (TAB_IDS.includes(head) || OLD_TABS[head]) { setTab(head); return; }
   // The page may not have the item yet: keep trying for a while as data arrives.
@@ -685,6 +712,8 @@ function publishFlow() {
     const saved = S.view && S.view.project;
     if (S.view) S.view.project = 'all';
     try { f = flowSummary(floorData(lanesData('all'))); } catch { f = null; } finally { if (S.view) S.view.project = saved; }
+    // Builds 8.4.0: the dock says "N for you" with the same count as Needs you and the badge.
+    if (f) { try { f.needs = needsNow().length; } catch { /* the dock counts its own */ } }
   }
   const key = f ? JSON.stringify(f) : '';
   if (key === flowSent) return;
@@ -789,7 +818,7 @@ async function startGo() {
 }
 // What the drop box says once a card is started: where it is, and where the next thing shows up.
 const DROP_STARTED = {
-  build: 'Started. It is in Clarify; Tandem asks any questions there, then writes the spec for you in Plan.',
+  build: 'Tandem sets it up and asks any questions, then writes the plan for you to approve.',
   handoff: 'Tandem is drafting what to build. Approve it, then pick who builds it.',
   diagnose: 'Diagnosing the log. The root cause and a fix come to Ready, configuration first.',
   ask: 'Looking into it. The answer comes to Ready.'
@@ -819,8 +848,14 @@ async function dropGo() {
     delete ui().drafts['lanes:drop'];
     ui().dropKind = null; ui().dropGuess = null; ui().dropAdo = null; ui().dropKeep = false;
     // Sent from a task: say so, with the way back, since the task now shows the run's progress (Tasks' Agents section).
+    // Builds 8.4.0: open what was just started, so you watch it instead of picking it out of the list.
+    if (out && !out.board && out.res) {
+      const r0 = out.res;
+      ui().pendingSel = { folder: typeof r0.folder === 'string' ? r0.folder : '', session: typeof r0.session === 'string' ? r0.session : '', id: r0.id != null ? String(r0.id) : '' };
+      ui().laneSel = ui().pendingSel.folder || (ui().pendingSel.session ? 'session:' + ui().pendingSel.session : ui().laneSel);
+    }
     if (fromTask) sentToast(ws, { app: 'tasks', path: 'task/' + fromTask.task, text: `Started from your task. ${DROP_STARTED[kind] || ''} Its progress shows on the task too.`.replace(/\s+/g, ' ').trim(), label: 'Back to task', kind: 'info' });
-    else toast(DROP_STARTED[kind] || 'Started.');
+    else toast(kind === 'build' ? `Started. ${DROP_STARTED.build}` : DROP_STARTED[kind] || 'Started.');
   } catch (e) {
     toast(`Could not start the ${((KINDS[kind] || {}).name || 'work').toLowerCase()}: ${errText(e)}`, true);
   }
@@ -1209,12 +1244,13 @@ listen('click', ev => {
   const lo = t.closest('[data-lane-open]');
   if (lo) {
     const k = lo.getAttribute('data-lane-open');
+    ui().pendingSel = null;
     ui().laneSel = ui().laneSel === k ? null : k;
     // A board item opens the board's own panel as a drawer over Lanes.
     setBoardDrawer(ui().laneSel && ui().laneSel.startsWith('board:') ? ui().laneSel.slice(6) : '');
     paint(); return;
   }
-  if (t.closest('[data-lane-close]')) { ui().laneSel = null; setBoardDrawer(''); paint(); return; }
+  if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
   const lf = t.closest('[data-lane-filter]');
   if (lf) { ui().laneFilter = lf.getAttribute('data-lane-filter'); paint(); return; }
   // Onboard a product from Builds (6.6.0): the picker lists your products from Settings; a pick runs product.onboard.

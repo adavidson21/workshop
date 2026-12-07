@@ -40,7 +40,7 @@ const where = () => {
   return out;
 };
 
-test('two lines: the code line ends at the Loading dock, the research line at the Out tray; your gates are the ends', () => {
+test('two lines: the code line ends at the Ship, the research line at the Read it; your gates are the ends', () => {
   assert.deepEqual(CODE.map(s => s.id), ['plan', 'build', 'test', 'ui', 'review', 'fix', 'dock', 'transit']);
   assert.deepEqual(PAPER.map(s => s.id), ['plan', 'research', 'write', 'review', 'out']);
   assert.deepEqual(CODE.filter(s => s.you).map(s => s.id), ['plan', 'dock']);
@@ -50,7 +50,7 @@ test('two lines: the code line ends at the Loading dock, the research line at th
   for (const k of ['request', 'handoff', 'review', 'other']) assert.equal(lineOf({ kind: k }), 'other', k);
 });
 
-test('every fixture run is at the station its lane and step say; a stopped one is pulled off the line', () => {
+test('every fixture run is at the station its lane and step say; a stopped one is stopped', () => {
   assert.deepEqual(where(), {
     '41455-audit-log-filter': 'code:plan',
     '41300-export-retry-fails': 'code:plan',
@@ -62,7 +62,7 @@ test('every fixture run is at the station its lane and step say; a stopped one i
   });
 });
 
-test('what the session is doing picks Test bench, UI check and the Fix shop', () => {
+test('what the session is doing picks Test, UI check and the Fix', () => {
   const it = S.D.items.find(i => i.folder === '41207-fix-login-timeout');
   S.L.sessions.ses_0001abc.activity = 'Running the tests (npm test)';
   assert.equal(stationOf(card(it.folder)), 'test');
@@ -72,9 +72,9 @@ test('what the session is doing picks Test bench, UI check and the Fix shop', ()
   S.L.sessions.ses_0001abc.activity = 'Reading the diff';
   assert.equal(stationOf(card(it.folder)), 'review');
   S.L.autopilot = { [it.folder]: { status: 'running', fixRounds: 1 } };
-  assert.equal(stationOf(card(it.folder)), 'fix', 'a review round after the first is the Fix shop');
+  assert.equal(stationOf(card(it.folder)), 'fix', 'a review round after the first is the Fix');
   S.L.autopilot[it.folder].status = 'stopped';
-  assert.equal(stationOf(card(it.folder)), 'stuck', 'a stopped autopilot is pulled off the line');
+  assert.equal(stationOf(card(it.folder)), 'stuck', 'a stopped autopilot is stopped');
 });
 
 test('a running autopilot moves the card with the command it runs, before the item files catch up (6.14.0)', async () => {
@@ -94,7 +94,7 @@ test('a running autopilot moves the card with the command it runs, before the it
   S.L.autopilot[it.folder].command = '/do-task 41207 2';
   assert.equal(stationOf(card(it.folder)), 'test');
   S.L.autopilot[it.folder].fixRounds = 1;
-  assert.equal(stationOf(card(it.folder)), 'fix', 'fix tasks after a review are the Fix shop');
+  assert.equal(stationOf(card(it.folder)), 'fix', 'fix tasks after a review are the Fix');
   S.L.autopilot[it.folder].status = 'queued';
   assert.equal(stationOf(card(it.folder)), 'plan', 'queued waits where its files say');
 });
@@ -105,7 +105,7 @@ test('express lane: a quick change autopilot is building rides above the line; a
   S.L.autopilot = { [it.folder]: { status: 'running' } };
   assert.equal(where()[it.folder], 'express:build');
   it.stage = 'quick';
-  assert.equal(where()[it.folder], 'code:plan', 'a quick plan that was not clean waits at the Plan desk');
+  assert.equal(where()[it.folder], 'code:plan', 'a quick plan that was not clean waits at the Plan');
 });
 
 
@@ -128,7 +128,7 @@ test('stories wear the brand outline; one not started yet rides the hand-off bel
   const fd = floorData(lanesData('all'));
   assert.deepEqual(fd.belt.map(c => c.folder), ['L51-invite']);
   assert.ok(fd.code.find(s => s.id === 'build').cards.some(c => c.folder === 'L50-create'));
-  assert.deepEqual(fd.epics[0].stories.map(x => [x.story, x.at, x.atName]), [['1.1', 'build', 'Build bay'], ['1.2', 'belt', 'On the belt']]);
+  assert.deepEqual(fd.epics[0].stories.map(x => [x.story, x.at, x.atName]), [['1.1', 'build', 'Build'], ['1.2', 'belt', 'On the belt']]);
   const html = lanesHtml();
   assert.match(html, /<article class="fl-epic" aria-label="Epic Team workspaces">.*?<span class="fl-eready">0 of 2 ready<\/span>/);
   assert.match(html, /data-lane-open="L51-invite"><span class="fl-sid">1\.2<\/span><span class="fl-stitle">Story 1\.2<\/span><span class="fl-sat at-belt">On the belt<\/span>/);
@@ -180,7 +180,7 @@ test("Tandem's step.md places a build at its station, when it fits the item's st
   assert.equal(stationOf(card(it.folder)), 'ui');
   it.step = { name: 'build', at: '2026-10-21T11:50:00Z' };
   S.D.reviews = { [it.folder]: { 'web-app': { status: 'revising', revision: 1, sentBack: 2 } } };
-  assert.equal(stationOf(card(it.folder)), 'fix', 'a Send back builds its fix tasks in the Fix shop');
+  assert.equal(stationOf(card(it.folder)), 'fix', 'a Send back builds its fix tasks in the Fix');
   delete S.D.reviews;
   it.step = { name: 'ui', at: '2026-10-21T11:50:00Z' };
   it.stage = 'review';
@@ -194,17 +194,17 @@ test('rows are grouped Needs you, Running and Also waiting, each with its statio
   const groups = rowsData(lanesData('all'));
   assert.deepEqual(groups.map(g => g.id), ['mine', 'running']);
   const pub = groups[0].rows.find(r => r.c.folder === '41610-rate-limit-headers');
-  assert.equal(pub.where, 'Loading dock');
+  assert.equal(pub.where, 'Ship');
   assert.deepEqual(pub.track.map(t => t.st), ['done', 'done', 'done', 'done', 'done', 'done', 'now', 'next']);
   const stuck = groups[0].rows.find(r => r.c.folder === '41502-csv-export');
-  assert.equal(stuck.where, 'Pulled off the line');
+  assert.equal(stuck.where, 'Stopped');
   assert.ok(stuck.track.some(t => t.st === 'stuck'), 'the station it stopped at is marked');
   const spike = groups[0].rows.find(r => r.c.folder === 'spike-cache-options');
   assert.equal(spike.track.length, 5, 'paper runs use the research line');
   const html = lanesHtml();
   assert.doesNotMatch(html, /data-lane-view/, 'one view, no switch (Builds 8.0.0)');
   assert.match(html, /<section class="lg-group" aria-label="Needs you"><h2>Needs you <span class="lg-n">\d+<\/span><\/h2>/);
-  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready"[^>]*>.*?Loading dock/);
+  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready"[^>]*>.*?Ship/);
 });
 
 test('Onboard a product lists your products with repos that are not onboarding yet; a pick starts it', () => {
@@ -334,7 +334,7 @@ test('flowSummary: the floor for the shell\'s agents dock, every card with its l
 });
 
 
-test('Builds 6.22.0: only runs still starting stand at the Plan desk; a finished Teach or backlog run leaves, a failed one is pulled off', async () => {
+test('Builds 6.22.0: only runs still starting stand at the Plan; a finished Teach or backlog run leaves, a failed one is pulled off', async () => {
   const { stillStarting } = await import('../js/runs/pages.js');
   const o = (command, s) => ({ command, s });
   assert.equal(stillStarting(o('/spike how', { status: 'busy' })), true);
@@ -358,6 +358,6 @@ test('Builds 6.22.0: only runs still starting stand at the Plan desk; a finished
 test('Builds 6.23.0: whereMap says where each run is, for the task it came from', () => {
   load();
   const m = whereMap(floorData(lanesData('all')));
-  assert.deepEqual(m.get('41300-export-retry-fails') && [m.get('41300-export-retry-fails').station, m.get('41300-export-retry-fails').state], ['Plan desk', 'gate']);
+  assert.deepEqual(m.get('41300-export-retry-fails') && [m.get('41300-export-retry-fails').station, m.get('41300-export-retry-fails').state], ['Plan', 'gate']);
   assert.equal(m.get('41502-csv-export').state, 'stuck');
 });

@@ -84,8 +84,8 @@ test('the items card: needs you first, then running, then shipped in the last 14
   const now = Date.parse('2026-11-21T12:00:00Z');
   const links = linksOf(withLink(blank(), 'L7-checkout', 'plans/checkout.md', true));
   const card = itemsCard([
-    { it: { kind: 'item', id: 'L8', folder: 'L8-a', title: 'Running one', modifiedMs: now - 1000 }, where: 'Build bay' },
-    { it: { kind: 'item', id: 'L7', folder: 'L7-checkout', title: 'Checkout', modifiedMs: now - 5000, story: { epic: 'scope-pay' } }, where: 'Loading dock', mine: true, action: 'Publish' },
+    { it: { kind: 'item', id: 'L8', folder: 'L8-a', title: 'Running one', modifiedMs: now - 1000 }, where: 'Build' },
+    { it: { kind: 'item', id: 'L7', folder: 'L7-checkout', title: 'Checkout', modifiedMs: now - 5000, story: { epic: 'scope-pay' } }, where: 'Ship', mine: true, action: 'Publish' },
     { it: { kind: 'item', id: 'L1', folder: 'L1-old', title: 'Old', modifiedMs: now - 20 * 864e5 }, done: true },
     { it: { kind: 'item', id: 'L2', folder: 'L2-new', title: 'New', modifiedMs: now - 864e5 }, done: true },
     { it: { kind: 'pr', folder: 'pr-1', title: 'PR' } }
@@ -93,8 +93,8 @@ test('the items card: needs you first, then running, then shipped in the last 14
   assert.equal(card.id, 'items');
   assert.equal(card.kind, 'list');
   assert.deepEqual(card.rows.map(r => [r.id, r.route, r.note, r.flag || '']), [
-    ['L7-checkout', 'L7', 'Loading dock: Publish', 'urgent'], ['L8-a', 'L8', 'Build bay', ''], ['L2-new', 'L2', 'Shipped', 'done']]);
-  assert.deepEqual(card.rows[0], { id: 'L7-checkout', title: '#L7 Checkout', route: 'L7', note: 'Loading dock: Publish', product: 'shop', epic: 'scope-pay', docs: ['plans/checkout.md'], flag: 'urgent' });
+    ['L7-checkout', 'L7', 'Ship: Publish', 'urgent'], ['L8-a', 'L8', 'Build', ''], ['L2-new', 'L2', 'Shipped', 'done']]);
+  assert.deepEqual(card.rows[0], { id: 'L7-checkout', title: '#L7 Checkout', route: 'L7', note: 'Ship: Publish', product: 'shop', epic: 'scope-pay', docs: ['plans/checkout.md'], flag: 'urgent' });
 });
 
 test('the Docs row: chips open Notes, only Builds links have an x, Link a doc only with Notes, nothing without either', () => {

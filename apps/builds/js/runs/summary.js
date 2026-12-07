@@ -33,6 +33,32 @@ export function summaryCards({ items = [], prompts = [], prs = [], now = Date.no
   ];
 }
 
+/* Builds 8.4.0: one "needs you" list for every place that counts it (Needs you, Tasks' Agents card, the Agents tab
+   badge and the dock): the Ledger's Needs you runs, Ship check's Needs your eyes, and gaps a build waits on. */
+const NEED_WORD = { decide: 'Your decision', confirm: 'Confirm the flows', fail: 'Failing flow', gap: 'Touched with no test', flaky: 'Flaky flow' };
+const URGENT_ACTIONS = new Set(['Answer', 'See why it stopped', 'Fix the failing flow']);
+/** mine: the Ledger's Needs you cards (floor.js rowsData, group mine); shipNeeds: GET /api/ship `needs`; teach: the
+ *  queue's teach rows (agentQueue). Returns [{id, title, note, route, flag}]. */
+export function needsYouRows({ mine = [], shipNeeds = [], teach = [] } = {}) {
+  const rows = [];
+  const seen = new Set();
+  const add = r => { if (!r.id || seen.has(r.id)) return; seen.add(r.id); rows.push(r); };
+  for (const c of mine) {
+    if (!c || !c.title) continue;
+    const it = c.it;
+    const id = c.reviews ? 'prs' : c.folder || (c.board ? String(c.board) : c.session ? 'session:' + c.session : '');
+    const route = c.reviews ? 'reviews' : it ? (it.id ? String(it.id) : it.folder) : c.board ? 'item/' + c.board : '';
+    const note = c.action || 'Open';
+    add({ id, title: (c.id ? `#${c.id} ${c.title}` : String(c.title)).slice(0, 200), note, route, ...(URGENT_ACTIONS.has(note) ? { flag: 'urgent' } : {}) });
+  }
+  for (const n of shipNeeds) {
+    if (!n || n.kind === 'noflows' || !NEED_WORD[n.kind]) continue;
+    add({ id: ('ship:' + n.key).slice(0, 200), title: String(n.title || '').slice(0, 200), note: `${NEED_WORD[n.kind]} · ${n.product || ''}`.replace(/ · $/, ''), route: n.run ? 'ship/' + n.run : 'ship', ...(n.kind === 'fail' || n.kind === 'decide' ? { flag: 'urgent' } : {}) });
+  }
+  for (const t of teach) if (t && t.route === 'teach') add({ ...t });
+  return rows;
+}
+
 /** The factory's queue (Builds 6.2.0): answer, approve the plan, publish, teach. Asking first, then gates, then ready. */
 export function agentQueue({ items = [], asking = new Map(), publish = {}, gaps = [] } = {}) {
   const name = it => (it.id ? `#${it.id} ${it.title || ''}`.trim() : (it.title || it.folder));

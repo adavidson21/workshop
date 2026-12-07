@@ -124,7 +124,7 @@ export function statusDraft(week, { name = '', now = new Date() } = {}) {
   const head = `# Weekly status${name ? `: ${name}` : ''}, week of ${new Date(now.getTime() - 6 * 864e5).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   if (!week.length) return `${head}
 
-Nothing logged this week yet. Finish tasks in Tasks, decide in Builds, ship with Dispatch, and it shows up here.
+Nothing logged this week yet. Finish tasks in Tasks or ship with your agents, and it shows up here.
 `;
   const parts = [head, ''];
   for (const w of week) {

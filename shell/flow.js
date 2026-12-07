@@ -5,12 +5,12 @@
    stations in order, and each item says which line it is on, the station it is at (an index) and its state:
      run    an agent is working on it (its dot pulses)
      gate   it waits on you (amber)
-     stuck  it was pulled off the line (red)
+     stuck  it was stopped (red)
      idle   queued, or waiting on CI and people
    A click opens the app at the item's route. The dock knows nothing about Tandem: any app could send a flow. */
 
 const STATES = new Set(['run', 'gate', 'stuck', 'idle']);
-const STATE_WORD = { run: 'Working', gate: 'Waiting on you', stuck: 'Pulled off the line', idle: 'Waiting' };
+const STATE_WORD = { run: 'Working', gate: 'Waiting on you', stuck: 'Stopped', idle: 'Waiting' };
 /** How many items the dock lists before "N more in <app>". */
 export const DOCK_MAX = 6;
 
@@ -37,7 +37,9 @@ export function cleanFlow(p) {
       route: str(it.route, 300), tag: str(it.tag, 24)
     });
   }
-  return { lines, items, label: str(p.label, 40) };
+  // needs: how many things wait on you in the app (Builds 8.4.0: the same count as Needs you), when it knows better
+  // than counting the gate items here (it includes stopped runs and Ship check's Needs your eyes).
+  return { lines, items, label: str(p.label, 40), ...(Number.isInteger(p.needs) && p.needs >= 0 ? { needs: Math.min(p.needs, 999) } : {}) };
 }
 
 /** Which item comes first: waiting on you, then stuck, then working, then the rest (each in the order sent). */
@@ -65,8 +67,9 @@ export function createFlowDock(el, { go, esc, names = id => id }) {
     const sorted = sortItems(all.map(x => Object.assign({}, x.it, { _app: x.app, _lines: x.lines })));
     const shown = sorted.slice(0, DOCK_MAX);
     const working = sorted.filter(x => x.state === 'run').length;
-    const yours = sorted.filter(x => x.state === 'gate').length;
     const first = flows.keys().next().value;
+    const told = [...flows.values()].filter(f => Number.isInteger(f.needs));
+    const yours = told.length === flows.size ? told.reduce((n, f) => n + f.needs, 0) : sorted.filter(x => x.state === 'gate').length;
     const label = (flows.get(first) && flows.get(first).label) || 'Agents';
     const sum = sorted.length ? [working && `${working} working`, yours && `${yours} for you`].filter(Boolean).join(', ') || `${sorted.length} waiting` : 'Nothing on the line';
     const row = it => {
@@ -84,7 +87,7 @@ export function createFlowDock(el, { go, esc, names = id => id }) {
       + `<span class="fd-title">${esc(label)}</span><span class="fd-sum${working ? ' busy' : ''}${yours ? ' you' : ''}">${working ? '<span class="fd-pulse" aria-hidden="true"></span>' : ''}${esc(sum)}</span>`
       + `<span class="fd-n" aria-hidden="true">${sorted.length || ''}</span></button>`
       + (shown.length ? `<ul class="fd-list">${shown.map(row).join('')}</ul>` : '')
-      + (sorted.length > shown.length ? `<button type="button" class="fd-more" data-flow-app="${esc(first)}" data-flow-path="">${sorted.length - shown.length} more in ${esc(names(first))}</button>` : '');
+      + (sorted.length > shown.length ? `<button type="button" class="fd-more" data-flow-app="${esc(first)}" data-flow-path="">${sorted.length - shown.length} more in ${esc(label)}</button>` : '');
     // Same markup: leave it, so hover and focus survive the frequent updates.
     if (next !== html) { el.innerHTML = next; html = next; }
   }
