@@ -1527,7 +1527,7 @@ def agents_checks(b, watch):
         # The branch reaches origin before Publish answers; wait for its toast so it cannot replace the next one.
         toast_has(pg, 'Approved and published')
         af.locator('[data-act=back]').click()
-        af.wait_for_selector('.ln-panel [data-open-run="41610-rate-limit-headers"]', timeout=20000)
+        af.wait_for_selector('.ln-panel .ln-foot [data-open-run="41610-rate-limit-headers"]', timeout=20000)
         check('Back to Builds returns to the run (its panel in Lanes, Builds 6.4.0)', af.locator('.ln-panel .ln-foot [data-open-run="41610-rate-limit-headers"]').count() == 1)
 
         # Remove: the dialog, typing the name, and the folder gone (from the spike's page: at its findings fork, the
@@ -1592,7 +1592,7 @@ def agents_checks(b, watch):
               and sp.locator('.lg-run[data-lane-open="41207-fix-login-timeout"]').count() == 0)
         sp.click('[data-filter-project=all]'); sp.wait_for_timeout(300)
         sp.click('.lg-run[data-lane-open="41207-fix-login-timeout"]'); sp.wait_for_timeout(400)
-        sp.click('.ln-panel [data-move="41207-fix-login-timeout"] >> nth=0'); sp.click('[data-move-to]:has-text("Orders API")'); sp.wait_for_timeout(800)
+        sp.click('.ln-panel .ln-foot [data-move="41207-fix-login-timeout"]'); sp.click('[data-move-to]:has-text("Orders API")'); sp.wait_for_timeout(800)
         sp.click('.fchip:has-text("Orders API")'); sp.wait_for_timeout(300)
         runs = [k for k in sp.eval_on_selector_all('.lg-run[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)') if not k.startswith(('board:', 'session:', 'reviews'))]
         check('a run moves to a project from its panel, and the filter shows only it', runs == ['41207-fix-login-timeout'])
