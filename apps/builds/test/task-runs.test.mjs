@@ -30,11 +30,11 @@ test('rows say where each run is; a gate is urgent; a finished run says Done; a 
     { task: 't_2', part: 'Old', folder: 'gone', at: 0 },
     { task: 't_3', part: 'Shipped', folder: 'f3', at: 3 }
   ];
-  const where = new Map([['f1', { station: 'Plan desk', state: 'gate', file: 'plan.md' }], ['session:s2', { station: 'Plan desk', state: 'run', file: '' }]]);
+  const where = new Map([['f1', { station: 'Plan', state: 'gate', file: 'plan.md' }], ['session:s2', { station: 'Plan', state: 'run', file: '' }]]);
   const rows = taskRows(links, { where, done: new Set(['f3']), now: 2 * DAY });
   assert.deepEqual(rows.map(r => [r.id, r.title, r.note, r.state, r.flag || '']), [
-    ['t_1', 'Write it', 'Plan desk · Waiting on you', 'gate', 'urgent'],
-    ['t_1', 'Ask', 'Plan desk · Working', 'run', ''],
+    ['t_1', 'Write it', 'Plan · Waiting on you', 'gate', 'urgent'],
+    ['t_1', 'Ask', 'Plan · Working', 'run', ''],
     ['t_3', 'Shipped', 'Done', 'done', '']
   ]);
   assert.equal(rows[0].file, 'plan.md');

@@ -179,16 +179,20 @@ body[data-builds-tab=lanes] #runs-root > #hub { display: none; }
 #runs-root .ln-pt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 #runs-root .ln-pt h3 { margin: 0; font: 700 18px/1.25 var(--display, var(--sans)); }
 #runs-root .ln-ph .ibtn { width: 36px; height: 36px; }
-#runs-root .ln-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-#runs-root .ln-pill { font: 500 12px/1 var(--sans); border-radius: 999px; padding: 4px 10px; border: 1px solid var(--ln); color: var(--ln); }
-#runs-root .ln-pill.now { background: var(--ln); color: var(--surface); font-weight: 700; }
-#runs-root .ln-pill.done { background: color-mix(in srgb, var(--ln) 14%, var(--surface)); border-color: transparent; }
-#runs-root .ln-pill.skip { color: var(--muted); border: 1px dashed var(--line); text-decoration: line-through; }
 #runs-root .ln-panel .iturn { margin: 0; }
+/* Builds 8.4.0: the panel beside the Ledger's open run skips the run card's own row (title, turn, Open): the middle
+   column has them. The evidence and actions under it stay. */
+#runs-root .lg-side .ln-run > .rows { display: none; }
+#runs-root .ln-ph h3.ln-pdetails { font-size: 13px; font-weight: 600; color: var(--muted); }
 #runs-root .ln-run .icard { margin: 0; border: 0; padding: 0; box-shadow: none; background: transparent; }
 #runs-root .ln-run .icard .src { display: none; }
 #runs-root .ln-run .icard .iturn { display: none; }
-#runs-root .ln-foot { display: flex; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+#runs-root .ln-foot { display: flex; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; flex-wrap: wrap; align-items: center; }
+/* Builds 8.4.0: Stop, Retry, Pause or Resume, Delete: together, small, Delete last and quiet until hovered. */
+:where(#runs-root, .builds-run) .run-manage { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+:where(#runs-root, .builds-run) .run-manage .btn { font-size: 12.5px; padding: 4px 10px; }
+:where(#runs-root, .builds-run) .run-manage .btn.remove { color: var(--muted); }
+:where(#runs-root, .builds-run) .run-manage .btn.remove:hover:not(:disabled) { color: var(--stop); border-color: var(--stop); }
 #runs-root .ln-pt h3 { display: block; }
 #runs-root .ln-pt h3 .num { display: inline; color: var(--muted); font-weight: 500; margin-right: 4px; font-size: inherit; }
 #runs-root .ln-asks .asks.inline { margin: 0; }
@@ -433,6 +437,13 @@ body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
 #runs-root .lg-step.gate .lg-sst, #runs-root .lg-step.now .lg-sst { color: var(--ink); }
 #runs-root .lg-step.stuck .lg-sst { color: var(--stop); }
 #runs-root .lg-what { font-size: 13.5px; color: var(--muted); margin-top: 4px !important; max-width: 40rem; }
+/* Builds 8.4.0: the Validate step's flows, one line each, colored by result. */
+#runs-root .lg-flows { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+#runs-root .lg-flows li { display: flex; gap: 6px; align-items: baseline; }
+#runs-root .lg-flows li::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none; transform: translateY(-1px); background: var(--go, #3fb950); }
+#runs-root .lg-flows li.warn::before { background: var(--gate); }
+#runs-root .lg-flows li.bad::before { background: var(--stop); }
+#runs-root .lg-flows .mono { font-size: 12px; color: var(--muted); }
 
 #runs-root .lg-side { flex: 1 1 380px; max-width: 520px; min-width: 0; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 2%, var(--surface)); padding: 16px; }
 #runs-root .lg-side .ln-panel { max-width: none; flex: none; border: 0; box-shadow: none; padding: 0; background: transparent; }
@@ -444,3 +455,17 @@ body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
   #runs-root .lg-sline { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   #runs-root .lg-stuck { margin-left: 0; }
 }
+
+/* Set up a product, step by step (Builds 8.4.0, walkthrough.js), on top of Ship check. */
+#runs-root .setup-walk { max-width: none; margin: 0 0 24px; padding: 18px 20px 6px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--raise); animation: none; }
+#runs-root .setup-walk .gstep { position: relative; }
+#runs-root .setup-walk .ghead { padding: 11px 4px; gap: 12px; }
+#runs-root .setup-walk .gt { font: 600 14.5px/1.35 var(--sans); letter-spacing: 0; }
+#runs-root .setup-walk .gnum { width: 24px; height: 24px; font-size: 11.5px; }
+#runs-root .setup-walk .gbody { padding: 0 4px 16px 40px; gap: 10px; font-size: 14px; }
+#runs-root .setup-walk .gbody ul, #runs-root .setup-walk .gbody ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+#runs-root .setup-walk .gstep > .lnk { position: absolute; right: 52px; top: 13px; font-size: 12px; color: var(--muted); }
+#runs-root .setup-walk .sw-pick { margin: 0 0 10px; }
+#runs-root .setup-walk .sw-add input { width: 100%; }
+#runs-root .setup-walk [data-walk-hide] { font-size: 12px; color: var(--muted); }
+@media (max-width: 600px) { #runs-root .setup-walk .gbody { padding-left: 4px; } }

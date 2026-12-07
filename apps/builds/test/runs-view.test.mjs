@@ -136,7 +136,7 @@ test('3.0 a run opens its own page: the flow track is its navigation, the step s
   assert.match(html, /data-sb-toggle="41300-export-retry-fails" aria-expanded="false">Send back with a note</);
   S.ui.open['sb:41300-export-retry-fails'] = true;
   assert.match(render(), /<textarea rows="3" data-draft="sb:41300-export-retry-fails".*data-sendback="41300-export-retry-fails"[^>]*>Send back to Tandem<.*Runs <code>\/bug 41300<\/code>/s);
-  assert.match(pickupHtml(item('41300-export-retry-fails')), /class="btn remove" data-remove="41300-export-retry-fails"[^>]*>Abandon</);
+  assert.match(pickupHtml(item('41300-export-retry-fails')), /class="btn remove" data-remove="41300-export-retry-fails"[^>]*>Delete</);
 });
 test('1.2.0 the remove dialog lists work still in the repos and the commands to delete branches', () => {
   const it = item('41207-fix-login-timeout');

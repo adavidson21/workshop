@@ -48,7 +48,7 @@ export function folderOf(link, { sessions = {}, items = [] } = {}) {
   return '';
 }
 
-const WORD = { run: 'Working', gate: 'Waiting on you', stuck: 'Pulled off the line', idle: 'Waiting', done: 'Done', starting: 'Starting' };
+const WORD = { run: 'Working', gate: 'Waiting on you', stuck: 'Stopped', idle: 'Waiting', done: 'Done', starting: 'Starting' };
 /**
  * The `tasks` card's rows. `where`: folder or 'session:<id>' -> {station, state, file} from the floor; `done`: folders
  * finished. A run the floor no longer has and that never finished drops out after a day.

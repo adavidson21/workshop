@@ -59,6 +59,11 @@ test('shipCheck: newest result per flow, only from the product\'s folders, PR re
   assert.equal(p.lastRun.folder, 'L2-cover', 'billing\'s newer run is not Portal\'s');
   assert.deepEqual(p.prs.map(x => `${x.id}:${x.recommendation}`), ['77:Request changes']);
   assert.deepEqual(p.flows[3].prs.map(x => `${x.pr}=${x.status}`), ['77=untested']);
+  // Builds 8.4.0: each build's own result against the flows, for its Validate step.
+  assert.deepEqual(Object.keys(p.folders).sort(), ['L1-old', 'L2-cover']);
+  assert.deepEqual(p.folders['L2-cover'].flows.map(x => `${x.id}=${x.status}`), ['FLOW-1=pass', 'FLOW-3=fail', 'FLOW-2=flaky']);
+  assert.equal(p.folders['L2-cover'].flows[1].name, 'Refund');
+  assert.equal(p.folders['L2-cover'].untested, 1);
   const one = await shipCheck(f.deps, { product: 'portal' });
   assert.equal(one.products.length, 1);
 });

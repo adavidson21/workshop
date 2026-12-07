@@ -9,6 +9,7 @@
    HTML strings from S, no DOM: tested in Node. */
 import { S } from './state.js';
 import { h, plural, ago } from './view.js';
+import { walkthroughHtml } from './walkthrough.js';
 
 export const VERDICT = {
   failing: ['bad', 'Failing'],
@@ -77,12 +78,19 @@ export const NEED = {
   decide: ['bad', 'Your decision'], confirm: ['warn', 'Confirm flows'], fail: ['bad', 'Failing flow'],
   gap: ['warn', 'Touched with no test'], flaky: ['warn', 'Flaky'], noflows: ['info', 'No flows yet']
 };
+/** A work folder's run as Builds names it: "#41610 Send rate limit headers", else the folder. */
+function runName(folder) {
+  const it = ((S.D && S.D.items) || []).find(x => x && x.folder === folder);
+  return it ? (it.id ? `#${it.id} ${it.title || ''}`.trim() : it.title || folder) : folder;
+}
 function needActions(n) {
   const busy = S.ui.busy || {};
   const b = [];
   if (n.kind === 'decide' || n.kind === 'confirm') b.push(`<button type="button" class="btn primary" data-ship-open="${h(n.run)}">${n.kind === 'decide' ? 'See the evidence' : 'Pick the flows'}</button>`);
   if (n.kind === 'fail' && n.link) b.push(`<button type="button" class="btn" data-ship-run="${h(n.link)}"${busy['ship-run'] ? ' disabled' : ''}>Run PR ${h(n.pr)} again</button>`);
   if (n.kind === 'fail' || n.kind === 'flaky') b.push(`<button type="button" class="btn" data-ship-fix="${h(n.slug)}|${h(n.flow)}|${h(n.kind)}">Ask Tandem to fix it</button>`);
+  // Builds 8.4.0: the build whose tests showed it, so the failure and the run that says Fix it are one click apart.
+  if ((n.kind === 'fail' || n.kind === 'flaky') && n.folder) b.push(`<button type="button" class="btn" data-open-run="${h(n.folder)}" title="${h(runName(n.folder))}">Open the run</button>`);
   if (n.kind === 'gap') b.push(`<button type="button" class="btn primary" data-ship-cover="${h(n.product)}"${busy['ship-cover'] ? ' disabled' : ''}>Write the missing test</button>`);
   if (n.kind === 'fail') b.push(`<button type="button" class="btn" data-ship-goto="${h(n.slug)}">The flow is wrong, edit it</button>`);
   if (n.kind === 'noflows') b.push(`<button type="button" class="btn primary" data-ship-goto="${h(n.slug)}">Add flows</button>`);
@@ -96,7 +104,7 @@ export function needsHtml(d) {
   return `<section class="sc-needs" aria-label="Needs your eyes"><p class="sc-sub">Needs your eyes <span class="cnt">${list.length}</span></p><ul role="list">${list.map(n => {
     const [cls, word] = NEED[n.kind] || NEED.fail;
     return `<li class="sc-need ${cls}"><p class="sc-nk"><span class="sc-verdict ${cls}">${h(word)}</span> <span class="dim">${h(n.product)}</span></p>` +
-      `<p class="sc-nt">${h(n.title)}</p>${n.detail ? `<p class="sc-nd dim">${h(n.detail)}</p>` : ''}<div class="sc-acts">${needActions(n)}</div></li>`;
+      `<p class="sc-nt">${h(n.title)}</p>${n.detail || n.folder ? `<p class="sc-nd dim">${h([n.detail, n.folder ? `Seen in ${runName(n.folder)}.` : ''].filter(Boolean).join(' '))}</p>` : ''}<div class="sc-acts">${needActions(n)}</div></li>`;
   }).join('')}</ul></section>`;
 }
 
@@ -245,7 +253,8 @@ export function shipHtml() {
   const d0 = s.data;
   const open = S.ui.shipRun && d0 && (d0.runs || []).find(r => r.id === S.ui.shipRun);
   if (open) return runPageHtml(open, d0.products.find(p => p.slug === open.slug) || null);
-  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">The flows you would click through before a release, and what Tandem last proved about each. Add one in a sentence and press Enter.</p></div>`;
+  const walk = walkthroughHtml();
+  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">The flows you would click through before a release, and what Tandem last proved about each. Add one in a sentence and press Enter.${walk ? '' : ' <button type="button" class="lnk plain" data-walk-open="1">Set up a product, step by step</button>'}</p></div>` + walk;
   if (s.state === 'loading' && !s.data) return `<div class="sc">${head}<p class="dim">Loading…</p></div>`;
   if (s.state === 'off') return `<div class="sc">${head}<p class="dim">Ship check needs Workshop running on this computer.</p></div>`;
   if (s.state === 'error' && !s.data) return `<div class="sc">${head}<p class="flag bad">${h(s.error || 'Could not load the ship check.')}</p></div>`;

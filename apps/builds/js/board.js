@@ -53,7 +53,9 @@ export function mergeCards(board = [], runs = []) {
     if (b.kind === 'list' && r.kind === 'list') {
       const seen = new Set();
       const rows = [...(r.rows || []), ...(b.rows || [])].filter(x => { const k = x && x.id; if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; });
-      const count = (Number(b.count) || (b.rows || []).length) + (Number(r.count) || (r.rows || []).length);
+      // A row in both halves counts once (Builds 8.4.0: the runs half's Needs you also lists board items that need you).
+      const extra = h => Math.max(0, (Number(h.count) || (h.rows || []).length) - (h.rows || []).length);
+      const count = rows.length + extra(b) + extra(r);
       out[i] = { ...b, title: b.id === 'needs' ? `Needs you in ${placeName('builds')}` : b.title, rows: rows.slice(0, 20), count, ...(b.updatedAt || r.updatedAt ? { updatedAt: Math.max(Number(b.updatedAt) || 0, Number(r.updatedAt) || 0) || undefined } : {}) };
       if (out[i].updatedAt === undefined) delete out[i].updatedAt;
     } else if (b.kind === 'held' && r.kind === 'held') {

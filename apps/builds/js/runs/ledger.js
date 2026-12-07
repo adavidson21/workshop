@@ -1,7 +1,7 @@
 /* Builds Ledger (Builds 7.0.0): the default view of the Agents tab. One calm page in three columns under a thin floor
    strip:
    - The floor strip: both lines' stations with how many cards are at each, so the factory still reads at a glance.
-     Stations where a person acts (Plan desk, Loading dock, Out tray) are marked, and light up when a card waits there.
+     Stations where a person acts (Plan, Ship, Read it) are marked, and light up when a card waits there.
    - Runs (left): every card, grouped Needs you, Running, Also waiting and Done today (floor.js rowsData).
    - The open run (middle): its flow as a timeline, oldest step first, with the step that waits on you called out.
    - Details (right): the run's panel (lanes.js panelHtml).
@@ -12,13 +12,14 @@ import { flowOf, stepIndex, stepsOf } from './flows.js';
 import { KINDS, keyOf } from './lanes.js';
 import { floorData, rowsData, isStuck, epicsHtml, newLinesHtml } from './floor.js';
 import { publishAllHtml } from './factory.js';
+import { validationOf, validationLine, validationState, flowsProduct } from './validation.js';
 
 const TYPE = c => (c.it && c.it.story) ? 'Story' : c.quick || (c.it && c.it.lane === 'quick') ? 'Quick change' : c.kind === 'build' ? (c.it && c.it.lane === 'bug' ? 'Bug' : 'Feature') : KINDS[c.kind] ? KINDS[c.kind].name : 'Run';
 
 const PIPS = 6;
 
 /** The strip: each line's stations with their card counts. `hot` counts the cards there waiting on you. In transit only
-    shows while something is in it. Belt stories count at the code line's Plan desk; stuck cards get their own chip. */
+    shows while something is in it. Belt stories count at the code line's Plan; stuck cards get their own chip. */
 export function stripData(fd) {
   const line = (id, name, list) => ({
     id, name,
@@ -31,7 +32,7 @@ export function stripData(fd) {
       return { id: s.id, name: s.name, you: !!s.you, n: cards.length, hot: cards.filter(c => c.mine).length, pips };
     })
   });
-  return { lines: [line('code', 'Code line', fd.code), line('paper', 'Research line', fd.paper)], stuck: fd.stuck.length };
+  return { lines: [line('code', 'Code', fd.code), line('paper', 'Research', fd.paper)], stuck: fd.stuck.length };
 }
 
 /** The open run's timeline: its flow's steps, each done, now (or gate when it waits on you, stuck when it stopped)
@@ -42,15 +43,29 @@ export function timelineData(it) {
   const steps = stepsOf(f, it.lane);
   const i = stepIndex(it);
   const stuck = isStuck(it);
-  return steps.map((s, k) => {
+  const out = steps.map((s, k) => {
     let st = k < i ? 'done' : k === i ? 'now' : 'next';
     if (st === 'now' && stuck) st = 'stuck';
     else if (st === 'now' && s.you === true) st = 'gate';
     return { key: s.key, name: s.name, what: s.what || '', you: s.you === true, st };
   });
+  // Builds 8.4.0: Validate, right before Ship, when the run's product has Acceptance flows (Ship check). Its state is
+  // the run's own last flow results; a failing flow is red even while Ship waits on you.
+  const ship = out.findIndex(s => s.key === 'ship');
+  const v = validationOf(it);
+  const prod = v ? null : flowsProduct(it);
+  if (ship >= 0 && (v || prod)) {
+    const st = v ? validationState(v) : out[ship].st === 'next' || ship > i ? 'next' : 'gate';
+    const what = v ? validationLine(v) + (v.failing.length ? '. ' + v.failing.map(f => f.error).filter(Boolean).slice(0, 2).join(' ') : '.')
+      : `Runs ${prod.name}'s ${prod.flows.length} acceptance flow${prod.flows.length === 1 ? '' : 's'}.` + (st === 'gate' ? ' No flow test ran on this build yet.' : '');
+    out.splice(ship, 0, { key: 'validate', name: 'Validate', what, you: false, st, flows: v ? v.flows : null });
+  }
+  return out;
 }
 
 const STEP_WORD = { done: 'Done', now: 'Working now', gate: 'Waiting for you', stuck: 'Stopped', next: '' };
+// The Validate step's words (Builds 8.4.0): its state is the flows' result, not a session's.
+const VALIDATE_WORD = { done: 'Every flow passed', gate: 'Check it', stuck: 'A flow failed', next: '' };
 
 /* Motion (Builds 8.1.0): agents at work show as a moving belt under the line and a shimmer on stations where an agent
    is working; a station waiting on you breathes; markMoves() lights a station up when a card arrives. All of it stops
@@ -63,7 +78,7 @@ function stripHtml(sd) {
       `<li class="lg-st${s.you ? ' you' : ''}${s.hot ? ' hot' : ''}${s.n ? ' busy' : ''}${s.n > s.hot && !s.you ? ' at-work' : ''}" title="${h(s.name)}: ${s.n}${s.hot ? `, ${s.hot} waiting on you` : ''}" data-st="${h(l.id)}:${h(s.id)}" data-n="${s.n}">` +
       `<span class="lg-stn">${h(s.name)}</span><span class="lg-pips">${s.pips.map(pip).join('')}${s.n > s.pips.length ? `<span class="lg-more">+${s.n - s.pips.length}</span>` : ''}</span><span class="lg-stc">${s.n}</span></li>`).join('')}</ol></div>`;
   };
-  const stuck = sd.stuck ? `<span class="lg-stuck">${sd.stuck} pulled off the line</span>` : '';
+  const stuck = sd.stuck ? `<span class="lg-stuck">${sd.stuck} stopped</span>` : '';
   return `<section class="lg-strip" aria-label="Where the work is">${sd.lines.map(line).join('')}${stuck}</section>`;
 }
 
@@ -107,8 +122,9 @@ function mainHtml(data, sel) {
   if (!steps.length) return head + '<p class="dim">This one has no steps to show. Its details are on the right.</p>';
   return head + `<ol class="lg-tl" aria-label="Steps">${steps.map(s => `<li class="lg-step ${s.st}">` +
     `<span class="lg-dot" aria-hidden="true"></span><div class="lg-sbody"><p class="lg-sname2">${h(s.name)}${s.you ? '<span class="lg-you">You approve</span>' : ''}</p>` +
-    (STEP_WORD[s.st] ? `<p class="lg-sst">${h(STEP_WORD[s.st])}</p>` : '') +
-    (s.what && (s.st === 'now' || s.st === 'gate' || s.st === 'stuck') ? `<p class="lg-what">${h(s.what)}</p>` : '') + '</div></li>').join('')}</ol>`;
+    ((s.key === 'validate' ? VALIDATE_WORD : STEP_WORD)[s.st] ? `<p class="lg-sst">${h((s.key === 'validate' ? VALIDATE_WORD : STEP_WORD)[s.st])}</p>` : '') +
+    (s.what && (s.st === 'now' || s.st === 'gate' || s.st === 'stuck' || s.key === 'validate') ? `<p class="lg-what">${h(s.what)}</p>` : '') +
+    (s.flows ? `<ul class="lg-flows" role="list">${s.flows.map(f => `<li class="${f.status === 'pass' ? 'ok' : f.status === 'flaky' ? 'warn' : 'bad'}"><span class="mono">${h(f.id)}</span> ${h(f.name)} <span class="dim">${h(f.status === 'pass' ? 'passed' : f.status === 'flaky' ? 'passed on a retry' : 'failed')}</span></li>`).join('')}</ul>` : '') + '</div></li>').join('')}</ol>`;
 }
 
 /** After a paint: mark stations whose count went up (a card arrived) so they light up once. prev: the counts from

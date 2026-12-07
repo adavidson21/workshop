@@ -22,7 +22,7 @@ test('routes: the board half owns items, Health, Sprints, Board and Roadmaps lin
     assert.equal(splitRoute(p).half, 'runs', p);
 });
 
-test('summary: needs rows join (runs first, each id once), counts add up, other cards pass through', () => {
+test('summary: needs rows join (runs first, each id once), a row in both counts once (Builds 8.4.0), other cards pass through', () => {
   const board = [{ id: 'needs', kind: 'list', title: 'Needs you in Agents', rows: [{ id: 'w1', title: 'Decide' }, { id: 'shared', title: 'B' }], count: 2 },
     { id: 'runs', kind: 'list', title: 'Runs in Builds', rows: [] }];
   const runs = [{ id: 'needs', kind: 'list', title: 'Needs you in Dispatch', rows: [{ id: 'f1', title: 'Asking' }, { id: 'shared', title: 'R' }], count: 2, updatedAt: 5 },
@@ -31,7 +31,7 @@ test('summary: needs rows join (runs first, each id once), counts add up, other 
   const needs = out.find(c => c.id === 'needs');
   assert.equal(needs.title, 'Needs you in Agents');
   assert.deepEqual(needs.rows.map(r => [r.id, r.title]), [['f1', 'Asking'], ['shared', 'R'], ['w1', 'Decide']]);
-  assert.equal(needs.count, 4);
+  assert.equal(needs.count, 3);
   assert.equal(needs.updatedAt, 5);
   assert.deepEqual(out.map(c => c.id), ['needs', 'runs', 'done-week']);
 });

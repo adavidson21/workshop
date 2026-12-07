@@ -478,12 +478,31 @@ export function prHtml(it) {
 }
 
 // ------------------------------------------------------------- remove
-function removeLabel(it) { return bucketOf(it) === 'ship' ? 'Remove' : it.kind === 'item' ? 'Abandon' : 'Remove'; }
+// Builds 8.4.0: one plain word everywhere; the confirm sheet still says what goes.
+function removeLabel() { return 'Delete'; }
 export function removeBtn(it) {
   const s = itemSession(it);
   const why = autoIs(it, 'running') ? 'Autopilot is running this item. Stop it first.' : isBusy(s) ? 'The agent is still working. Stop it first.' : '';
   const tip = why || (bucketOf(it) === 'ship' ? "PR merged? Delete this item's .work folder" : "Delete this item's .work folder");
   return `<button type="button" class="btn remove" data-remove="${h(it.folder)}" title="${h(tip)}"${why ? ' disabled' : ''}>${removeLabel(it)}</button>`;
+}
+/** Builds 8.4.0: a run's controls in one row, on the Ledger's panel and the run's page: Stop while it works, Retry when
+ *  it stopped, Pause or Resume, and Delete. Each button is one the run page already had (data-abort, data-auto,
+ *  data-run with /pause, /resume or the next step, data-remove), so the clicks need no new handlers. */
+export function manageHtml(it) {
+  if (!it || !it.folder) return '';
+  const s = itemSession(it);
+  const busy = isBusy(s);
+  const auto = autoIs(it, 'running') || autoIs(it, 'queued');
+  const stuck = !!it.blocked || !!(s && s.error && !busy) || autoIs(it, 'stopped');
+  const b = [];
+  if (busy && s) b.push(`<button type="button" class="btn" data-abort="${h(s.id)}" title="Stops the agent now. Nothing is deleted; Retry runs the step again.">Stop</button>`);
+  else if (auto) b.push(autoBtn(it, 'stop', 'Stop', '', 'The current step finishes. Nothing runs after it.'));
+  const n = it.next || {};
+  if (stuck && !busy && !auto && !it.paused && n.command) b.push(runBtn(it, n.command, 'Retry', true));
+  if (it.kind === 'item' && it.id && !busy && !auto) b.push(it.paused ? runBtn(it, '/resume ' + it.id, 'Resume', true) : runBtn(it, '/pause ' + it.id, 'Pause', true));
+  b.push(removeBtn(it));
+  return `<div class="run-manage" role="group" aria-label="Manage this run">${b.join('')}</div>`;
 }
 // What the user types to confirm a remove: the item id, or the folder for spikes, docs and TSDs.
 export function removeKey(it) { return it.id ? String(it.id) : it.folder; }
@@ -494,7 +513,7 @@ export function removeSheetHtml() {
   const name = it.id ? '#' + it.id + ' ' + it.title : it.title;
   const key = removeKey(it);
   const typed = (S.ui.drafts['rm:' + it.folder] || '').trim();
-  let out = `<div class="sheet-head"><h3 id="rm-h">${h((ship ? 'Clean up ' : it.kind === 'item' ? 'Abandon ' : 'Remove ') + name)}?</h3><button type="button" class="ibtn" data-close-sheet="1" aria-label="Close">${ICON.x}</button></div>`;
+  let out = `<div class="sheet-head"><h3 id="rm-h">${h((ship ? 'Clean up ' : it.kind === 'item' ? 'Delete ' : 'Remove ') + name)}?</h3><button type="button" class="ibtn" data-close-sheet="1" aria-label="Close">${ICON.x}</button></div>`;
   out += `<p>This permanently deletes <code>.work/${h(it.folder)}</code>${it.files && it.files.length ? ' (' + h(it.files.join(', ')) + ')' : ''}` +
     " and the sessions and autopilot state Workshop keeps for it. It cannot be undone.</p>";
   // Work that lives in the repos is not touched, but say so when there is some.
@@ -518,7 +537,7 @@ export function removeSheetHtml() {
   out += `<label class="confirm"><span>Type <code>${h(key)}</code> to confirm</span><input type="text" autocomplete="off" spellcheck="false" data-draft="rm:${h(it.folder)}" value="${h(typed)}" aria-label="Type ${h(key)} to confirm"></label>`;
   const ok = typed === key;
   const foot = '<span class="grow"></span><button type="button" class="btn" data-close-sheet="1">Cancel</button>' +
-    `<button type="button" class="btn destroy" data-remove-go="${h(it.folder)}" data-confirm="${h(key)}"${ok ? '' : ' disabled'}>${ship ? 'Delete the folder' : it.kind === 'item' ? 'Abandon and delete' : 'Delete the folder'}</button>`;
+    `<button type="button" class="btn destroy" data-remove-go="${h(it.folder)}" data-confirm="${h(key)}"${ok ? '' : ' disabled'}>${ship ? 'Delete the folder' : it.kind === 'item' ? 'Delete it' : 'Delete the folder'}</button>`;
   return `<div class="modal" data-sheet="1"><div class="backdrop" data-close-sheet="1"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rm-h">${out}<footer>${foot}</footer></div></div>`;
 }
 

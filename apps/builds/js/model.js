@@ -1001,7 +1001,7 @@ export function summaryCards(items, { columnOf, agentOf = () => null, now = new 
   for (const it of items) {
     const h = [...(it.history || [])].reverse().find(x => ['delegated', 'dev', 'decide', 'resolved', 'done'].includes(x.stage) && x.at >= week);
     if (!h) continue;
-    const what = h.stage === 'delegated' ? 'Delegated' : h.stage === 'dev' ? 'Taking it on myself' : h.stage === 'decide' ? 'Defined and published' : h.stage === 'resolved' ? 'Resolved: merged to main' : 'Closed';
+    const what = h.stage === 'delegated' ? 'Delegated' : h.stage === 'dev' ? (agentOf(it) ? 'Sent to agents' : 'Taking it on myself') : h.stage === 'decide' ? 'Defined and published' : h.stage === 'resolved' ? 'Resolved: merged to main' : 'Closed';
     done.push({ ...row(it, what), due: h.at });
   }
   done.sort((a, b) => b.due.localeCompare(a.due));

@@ -10,7 +10,7 @@
 import { adoIsOn } from '../../../../shared/ado.js';
 import { S } from './state.js';
 import { h, md, plural, ago, stamp, fileBtn, fileOf, asking, itemSession, isBusy, itemKey, itemForFolder, stateVar, track, nextHtml, nextBtns, autoHtml, agentHtml, leftOffHtml,
-  permHtml, questionHtml, sessionBox, reposTable, tasksHtml, kitHtml, filesHtml, prHtml, removeBtn, briefText, buildsChip, buildsOf, idLink, safeUrl, link, runBtn, runFork, autoIs,
+  permHtml, questionHtml, sessionBox, reposTable, tasksHtml, kitHtml, filesHtml, prHtml, removeBtn, manageHtml, briefText, buildsChip, buildsOf, idLink, safeUrl, link, runBtn, runFork, autoIs,
   activityHtml, onboardHtml, pickItem, pickupHtml, looseSessions, openAttr, bucketOf, reviewHref } from './view.js';
 import { projectChip, projectFilterHtml, inProject, runStatus, statusDot, runLabel } from './projects.js';
 import { shipHtml, shipCount } from './ship.js';
@@ -45,11 +45,11 @@ export const isShip = it => it.kind === 'item' && (it.stage === 'ship' || it.buc
 export const workItems = () => all().filter(it => it.kind !== 'pr' && !isSlateFolder(it));
 /** Sessions Dispatch started that have no .work folder yet: a spike, epic, doc or TSD before its folder exists, and repo guides. */
 /** Runs that never make a folder and are not work on a line (Builds 6.22.0): a Teach answer, product notes, a 1:1
- *  draft, and prompts with no command (People's Tidy notes). They showed at the Plan desk for a day. */
+ *  draft, and prompts with no command (People's Tidy notes). They showed at the Plan for a day. */
 const OFF_LINE = /^\/(teach|product-notes|one-on-one)\b/;
 const MAKES_FOLDER = /^\/(spike|docs|tsd|scope|shape|triage|refine|slice|handoff|start|quick|bug)\b/;
 /** Whether a loose session is still starting: working, asking you, or stopped with an error. One that finished without
- *  a folder is done; it left the floor instead of sitting at the Plan desk until the connector forgot it (24 hours). */
+ *  a folder is done; it left the floor instead of sitting at the Plan until the connector forgot it (24 hours). */
 export function stillStarting(o, asks = 0) {
   const c = String((o && o.command) || ''), s = (o && o.s) || {};
   if (!c.startsWith('/') || OFF_LINE.test(c)) return false;
@@ -526,7 +526,7 @@ export function runPageHtml(it) {
   const back = { inbox: ['inbox', 'Inbox'], work: ['work', 'All runs'], health: ['health', 'Health'] }[S.ui.back] || ['board', 'Board'];
   const meta = [`<span class="tag">${h(flowTag(it))}</span>`];
   if (it.adoState && adoIsOn()) meta.push(`<span title="ADO state when the item was fetched">ADO: ${h(it.adoState)}</span>`);
-  meta.push(`<span title="${h(stamp(it.modifiedMs))}">Touched ${ago(it.modifiedMs)}</span>`, projectChip(it), buildsChip(it), removeBtn(it));
+  meta.push(`<span title="${h(stamp(it.modifiedMs))}">Touched ${ago(it.modifiedMs)}</span>`, projectChip(it), buildsChip(it), manageHtml(it));
   const title = safeUrl(it.url) ? link(it.url, it.title) : h(it.title);
   let main;
   if (f && stepIndex(it) >= 0) {
