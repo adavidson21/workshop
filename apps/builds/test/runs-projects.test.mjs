@@ -168,13 +168,18 @@ test('project sheet: create sends only what was typed; edit sends only what chan
 });
 
 test('view prefs: the project filter and the Ledger (Floor and List gone in 8.0.0); bad storage gives the defaults; the 1.x sidebar key is removed', () => {
-  assert.deepEqual(cleanView({ project: 'orders-api', folders: [1] }), { v: 2, project: 'orders-api', lanes: 'ledger', hideSetup: false });
-  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { v: 2, project: 'all', lanes: 'ledger', hideSetup: false }, 'a stored List opens the Ledger');
+  assert.deepEqual(cleanView({ project: 'orders-api', folders: [1] }), { v: 2, project: 'orders-api', lanes: 'ledger', hideSetup: false, sideW: 0, sideWide: false });
+  assert.deepEqual(cleanView({ project: 'all', lanes: 'list' }), { v: 2, project: 'all', lanes: 'ledger', hideSetup: false, sideW: 0, sideWide: false }, 'a stored List opens the Ledger');
   assert.equal(cleanView({ v: 2, lanes: 'floor' }).lanes, 'ledger', 'a stored Floor opens the Ledger');
   assert.equal(cleanView({ hideSetup: true }).hideSetup, true, 'Hide on setup is remembered');
   assert.equal(cleanView({ hideSetup: 'yes' }).hideSetup, false);
   assert.equal(cleanView({ lanes: 'grid' }).lanes, 'ledger', 'anything else is the Ledger');
   assert.deepEqual(cleanView({ project: 'bad id!' }), emptyView());
+  assert.deepEqual([cleanView({ sideW: 700.4, sideWide: true }).sideW, cleanView({ sideW: 700.4, sideWide: true }).sideWide], [700, true]);
+  assert.equal(cleanView({ sideW: 100 }).sideW, 0, 'too narrow: the default');
+  assert.equal(cleanView({ sideW: 'wide' }).sideW, 0);
+  assert.equal(cleanView({ sideW: 99999 }).sideW, 2400);
+  assert.equal(cleanView({ sideWide: 'yes' }).sideWide, false);
   assert.deepEqual(cleanView('nope'), emptyView());
   const throwing = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
   assert.deepEqual(loadView(throwing), emptyView());
@@ -185,7 +190,7 @@ test('view prefs: the project filter and the Ledger (Floor and List gone in 8.0.
   assert.deepEqual(loadView(ms), emptyView());
   assert.equal(ms.m.has(OLD_KEY), false, 'the old sidebar state is gone');
   assert.ok(saveView(ms, { project: 'billing' }));
-  assert.deepEqual(loadView(ms), { v: 2, project: 'billing', lanes: 'ledger', hideSetup: false });
+  assert.deepEqual(loadView(ms), { v: 2, project: 'billing', lanes: 'ledger', hideSetup: false, sideW: 0, sideWide: false });
 });
 
 test('project names are escaped', () => {

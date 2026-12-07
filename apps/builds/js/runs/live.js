@@ -4,8 +4,9 @@
 import { S } from './state.js';
 import { h } from './view.js';
 
-const THINK_MAX = 600;
-const TEXT_MAX = 400;
+// Builds 8.5.0: the panel is about twice as wide, so it keeps more of what the agent said and thought.
+const THINK_MAX = 2000;
+const TEXT_MAX = 1600;
 const tail = (s, n) => { const t = String(s || '').replace(/\s+\n/g, '\n').trim(); return t.length > n ? '…' + t.slice(-n).replace(/^\S*\s/, '') : t; };
 
 /** The newest assistant work after the last thing you (or a command) sent: {busy, activity, think, tools, text}. */
@@ -23,7 +24,7 @@ export function pickLive(r) {
     else if (p.type === 'tool') tools.push({ name: String(p.title || p.tool || 'Tool'), status: p.status || 'completed' });
     else if (p.type === 'subtask') tools.push({ name: 'Handed to ' + (p.agent || 'a subagent'), status: 'running' });
   }
-  return { busy: !!r.busy, activity: r.activity || '', think: tail(think, THINK_MAX), tools: tools.slice(-4), text: tail(text, TEXT_MAX), at: Date.now() };
+  return { busy: !!r.busy, activity: r.activity || '', think: tail(think, THINK_MAX), tools: tools.slice(-6), text: tail(text, TEXT_MAX), at: Date.now() };
 }
 
 /** The session's feed, or null before the first read. */

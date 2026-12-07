@@ -67,7 +67,7 @@ test('an open run shows its flow as a timeline and its panel', () => {
   const html = lanesHtml();
   assert.match(html, /class="lg-run on mine" data-lane-open="41610-rate-limit-headers"/);
   assert.match(html, /<ol class="lg-tl" aria-label="Steps">/);
-  assert.match(html, /<div class="lg-side"><aside class="ln-panel"/);
+  assert.match(html, /<div class="lg-side"><div class="lg-grip" role="separator"[^>]*data-side-grip="1"[^>]*><\/div><aside class="ln-panel"/);
   const steps = timelineData(card('41610-rate-limit-headers').it);
   assert.ok(steps.length >= 4);
   assert.equal(steps[0].st, 'done');
@@ -108,4 +108,26 @@ test('motion on the strip (8.1.0): a pip per card that opens its run, agent stat
   markMoves(root, first);
   assert.deepEqual([...els[0].cls], ['arrive']);
   assert.equal(els[1].cls.size, 0);
+});
+
+test('the details panel: default width, a dragged width, and expanded over the timeline (Builds 8.5.0)', () => {
+  S.ui.laneSel = '41610-rate-limit-headers';
+  S.view = { sideW: 0, sideWide: false };
+  let html = lanesHtml();
+  assert.match(html, /<div class="lg has-panel">/, 'no width set: the CSS default');
+  assert.match(html, /data-side-wide="1" aria-pressed="false" aria-label="Expand the details"/);
+  S.view = { sideW: 700, sideWide: false };
+  html = lanesHtml();
+  assert.match(html, /<div class="lg has-panel" style="--lg-side-w:700px">/);
+  assert.match(html, /data-side-grip="1"[^>]*aria-valuenow="700"/);
+  S.view = { sideW: 700, sideWide: true };
+  html = lanesHtml();
+  assert.match(html, /<div class="lg has-panel wide" style="--lg-side-w:700px">/);
+  assert.doesNotMatch(html, /data-side-grip/, 'expanded: nothing to drag');
+  assert.match(html, /<p class="ln-wtitle">Send rate limit headers<\/p>/, 'expanded: the panel names its run');
+  assert.match(html, /data-side-wide="1" aria-pressed="true" aria-label="Show the timeline again"/);
+  S.ui.laneSel = '';
+  S.view = { sideW: 700, sideWide: true };
+  assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /wide|--lg-side-w/, 'no open run: no panel settings');
+  S.view = undefined;
 });
