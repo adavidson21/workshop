@@ -150,7 +150,7 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
         ${p.repos.length ? `<div class="pc-row"><span class="pc-k">Repos</span><span class="pc-v">${chips(p.repos, 'repo')}</span></div>` : ''}
         ${p.areas.length ? `<div class="pc-row"><span class="pc-k">Area paths</span><span class="pc-v">${chips(p.areas, 'area')}</span></div>` : ''}
         ${knowLine(p) ? `<div class="pc-row"><span class="pc-k">For Tandem</span><span class="pc-v">${esc(knowLine(p))}</span></div>` : ''}
-        <div class="pc-row"><span class="pc-k">Note</span><span class="pc-v">${esc(P.notePath(p))}${hasNote ? '' : `<span class="dim">${notes ? ', made the next time Notes opens' : ''}</span>`}</span></div>
+        <div class="pc-row"><span class="pc-k">Note</span><span class="pc-v"><span>${esc(P.notePath(p))}${hasNote ? '' : `<span class="dim">${notes ? ', made the next time Notes opens' : ''}</span>`}</span></span></div>
       </div>
       ${todo.length && !p.archived ? `<p class="pc-todo">To finish: ${esc(todo.join(', '))}</p>` : ''}
       ${drafting === p.id ? `<div class="pc-confirm" role="group" aria-label="Draft from sources"><p>Tandem reads ${esc(p.name)}'s READMEs, docs folders${p.docsFolder ? ' and product docs' : ''} and proposes lines for its note, each with its source. You review them in Notes. Nothing else changes.</p>

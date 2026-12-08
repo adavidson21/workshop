@@ -26,13 +26,31 @@ export function hostsOf(config) {
   return [...out];
 }
 
+/** The variable and secret names of fields marked x-workshop-optional: the connector works without them. */
+export function optionalNames(schema, value, out = new Set()) {
+  if (!schema) return out;
+  if (schema.type === 'object') {
+    const v = value && typeof value === 'object' ? value : {};
+    for (const [k, s] of Object.entries(schema.properties || {})) optionalNames(s, v[k], out);
+  } else if (schema['x-workshop-optional'] === true) {
+    const n = typeof value === 'string' && value ? value : typeof schema.default === 'string' ? schema.default : '';
+    if (n) out.add(n);
+  }
+  return out;
+}
+
 /** One row per connector: {id, name, enabled, state, message, hosts, tokens: [{label, ok, note}], lastUsed, agentReads, agentAsks}. */
 export function connectionRows(list, views, lastUsed) {
   return list.map(c => {
     const v = views[c.id] || {};
     const tokens = [];
-    for (const [n, s] of Object.entries(v.env || {})) tokens.push({ label: `Variable ${n}`, ok: !!(s && s.set), note: s && s.set ? 'set' : 'not set' });
+    const optional = optionalNames(v.schema, v.config);
+    for (const [n, s] of Object.entries(v.env || {})) {
+      if (!(s && s.set) && optional.has(n)) continue; // optional and not added: nothing to warn about
+      tokens.push({ label: `Variable ${n}`, ok: !!(s && s.set), note: s && s.set ? 'set' : 'not set' });
+    }
     for (const [n, s] of Object.entries(v.secrets || {})) {
+      if (!(s && s.set) && optional.has(n)) continue;
       const d = s && typeof s.daysLeft === 'number' ? s.daysLeft : null;
       tokens.push({ label: `Secret ${n}`, ok: !!(s && s.set) && !(d !== null && d < 0), note: !s || !s.set ? 'not saved on this computer' : d !== null && d < 0 ? `expired ${s.expires}` : d !== null && d <= 14 ? `expires in ${d} days` : `in ${s.store || 'your secret store'}${s.expires ? `, until ${s.expires}` : ''}` });
     }
@@ -45,16 +63,20 @@ export function connectionRows(list, views, lastUsed) {
   });
 }
 
+// The same words Status uses (pages.js statusRow), so one state reads the same everywhere in Settings.
+const WORD = { ready: 'Ready', error: 'Needs attention', off: 'Off', starting: 'Starting', stopped: 'Stopped' };
+const word = st => WORD[st] || st;
+
 export function overviewHtml(rows, servers, esc, { now = Date.now() } = {}) {
   // Azure DevOps's row is the one place it is named while it is off (shared/ado.js): Settings opens its switch.
   const row = r => `<li class="cx-row${r.enabled ? '' : ' off'}"${r.id === 'ado' ? ' data-ado-switch' : ''}>
-    <div class="cx-main"><b>${esc(r.name)}</b> <span class="cx-state" data-state="${esc(r.enabled ? r.state : 'off')}">${esc(r.enabled ? r.state : 'off')}</span>
+    <div class="cx-main"><b>${esc(r.name)}</b> <span class="cx-state" data-state="${esc(r.enabled ? r.state : 'off')}">${esc(word(r.enabled ? r.state : 'off'))}</span>
       ${r.message ? `<div class="sub">${esc(r.message)}</div>` : ''}
       <div class="cx-meta">${r.hosts.length ? `Reaches ${r.hosts.map(h => `<code>${esc(h)}</code>`).join(', ')}` : 'Stays on this computer'}${r.tokens.length ? ` · ${r.tokens.map(t => `<span class="${t.ok ? '' : 'warn'}">${esc(t.label)}: ${esc(t.note)}</span>`).join(' · ')}` : ''}</div>
       <div class="cx-meta">Last used ${esc(ago(r.lastUsed, now))}${r.agentReads || r.agentAsks ? ` · Tandem may ${[r.agentReads ? `read (${r.agentReads})` : '', r.agentAsks ? `ask to change (${r.agentAsks})` : ''].filter(Boolean).join(' and ')}` : ' · Not open to Tandem'}</div>
     </div>
     <button type="button" class="btn" data-goto-page="c-${esc(r.id)}" data-cx-open="${esc(r.id)}">Settings</button></li>`;
-  const srv = s => `<li class="cx-row${s.enabled === false ? ' off' : ''}"><div class="cx-main"><b>${esc(s.name)}</b> <span class="cx-state" data-state="${esc(s.ok === false ? 'error' : s.enabled === false ? 'off' : 'ready')}">${esc(s.enabled === false ? 'off' : s.ok === false ? 'error' : 'ready')}</span>
+  const srv = s => `<li class="cx-row${s.enabled === false ? ' off' : ''}"><div class="cx-main"><b>${esc(s.name)}</b> <span class="cx-state" data-state="${esc(s.ok === false ? 'error' : s.enabled === false ? 'off' : 'ready')}">${esc(word(s.enabled === false ? 'off' : s.ok === false ? 'error' : 'ready'))}</span>
       <div class="cx-meta">Reaches <code>${esc(s.host)}</code>${s.tokenSecret ? ` · Secret ${esc(s.tokenSecret)}` : ' · No token'}${typeof s.tools === 'number' ? ` · ${s.tools} tools, ${s.readOnly || 0} read-only` : ''}</div>
       ${s.error ? `<div class="sub warn">${esc(s.error)}</div>` : ''}</div></li>`;
   return `<ul class="cx-list">${rows.map(row).join('')}</ul>

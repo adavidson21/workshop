@@ -79,3 +79,14 @@ test('with Azure DevOps off, its token row is not named', async () => {
     assert.doesNotMatch(JSON.stringify(html), /Azure DevOps|\bADO\b/);
   } finally { setAdo(true); }
 });
+
+test('an optional token (x-workshop-optional) that is not added reads Optional, with no red and no primary button', () => {
+  const data = { secrets: [], signins: [], uses: [
+    { connector: 'opencode', connectorName: 'opencode', enabled: true, path: 'opencode.passwordEnv', title: '2.x service password environment variable', kind: 'env', secretKind: 'token', name: 'env-opencode-server-password', env: 'OPENCODE_SERVER_PASSWORD', optional: true },
+    { connector: 'ado', connectorName: 'Azure DevOps', enabled: true, path: 'connections[0].patEnv', title: 'PAT', kind: 'env', secretKind: 'token', name: 'env-ado-pat', env: 'ADO_PAT' }
+  ] };
+  const rows = connectionRows(data);
+  assert.deepEqual(rows.map(r => r.state), [{ text: 'Optional', tone: 'muted' }, { text: 'Not added', tone: 'bad' }]);
+  const h = pageHtml(data, esc);
+  assert.equal((h.connections.match(/class="btn primary" data-sd-add/g) || []).length, 1);
+});

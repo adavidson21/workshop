@@ -69,3 +69,17 @@ test('Routines: schedule in words, next and last run, and a form only on this co
   const f = { elements: { name: { value: ' N ' }, run: { value: '/standup' }, agent: { value: '' }, days: { value: 'mon' }, time: { value: '09:15' }, enabled: { checked: false } } };
   assert.deepEqual(fromForm(f, 'rt-0000000b'), { id: 'rt-0000000b', name: 'N', run: '/standup', schedule: { days: 'mon', time: '09:15' }, enabled: false });
 });
+
+test('All connections: optional variables that are not set are left out, and states read like Status', async () => {
+  const { optionalNames } = await import('../js/connections-page.js');
+  const schema = { type: 'object', properties: { opencode: { type: 'object', properties: {
+    passwordEnv: { type: 'string', 'x-workshop-env': true, 'x-workshop-optional': true, default: 'OPENCODE_SERVER_PASSWORD' },
+    tokenEnv: { type: 'string', 'x-workshop-env': true, default: 'OC_TOKEN' } } } } };
+  assert.deepEqual([...optionalNames(schema, {})], ['OPENCODE_SERVER_PASSWORD']);
+  const rows = connectionRows([{ id: 'opencode', name: 'opencode', enabled: true, status: { state: 'error' }, actions: [] }],
+    { opencode: { schema, config: {}, env: { OPENCODE_SERVER_PASSWORD: { set: false }, OC_TOKEN: { set: false } }, secrets: {} } }, {});
+  assert.deepEqual(rows[0].tokens.map(t => t.label), ['Variable OC_TOKEN']);
+  const html = overviewHtml(rows, [], esc);
+  assert.match(html, />Needs attention</);
+  assert.doesNotMatch(html, />error</);
+});

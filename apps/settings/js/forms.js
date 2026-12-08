@@ -24,7 +24,7 @@
 
    render(schema, value, env, opts) returns a DOM element whose `readValue()` gives the current config
    back as a plain object. Each control carries its own reader, so reading never re-parses the DOM.
-   In read-only mode every control is disabled. Values are never typed into the form itself: Add token opens a
+   In read-only mode every control is disabled. With opts.hosted only fields marked x-workshop-hosted stay editable. Values are never typed into the form itself: Add token opens a
    dialog that sends the value straight to Workshop's secret store, and the form keeps only the name. */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let seq = 0;
@@ -64,7 +64,24 @@ export function render(schema, value, env, opts) {
 // Public: read the current values from a rendered form.
 export function readValue(node) { return node.readValue ? node.readValue() : null; }
 
+/** Whether any field in this schema can be changed from a hosted page (x-workshop-hosted on it or a parent). */
+export function hostedEditable(schema) {
+  if (!schema) return false;
+  if (schema['x-workshop-hosted'] === true) return true;
+  return schema.type === 'object' && Object.values(schema.properties || {}).some(hostedEditable);
+}
+
 function control(schema, value, env, o) {
+  // opts.hosted: Workshop on another site, paired with this computer. Only fields marked x-workshop-hosted (and
+  // everything inside one) can be changed there; the agent refuses the rest (lockedChanges in agent/lib/connectors.mjs).
+  // A locked field is drawn disabled and hands back the value it came with, so a save never touches it.
+  if (o.hosted && schema['x-workshop-hosted'] === true) o = Object.assign({}, o, { hosted: false, readOnly: false });
+  else if (o.hosted && schema.type !== 'object') {
+    const node = control(schema, value, env, Object.assign({}, o, { hosted: false, readOnly: true }));
+    node.readValue = () => value;
+    node.dataset.locked = '';
+    return node;
+  }
   if (schema.type === 'object') return objectField(schema, value || {}, env, o);
   if (schema.type === 'array') return arrayField(schema, Array.isArray(value) ? value : [], env, o);
   return leafField(schema, value, env, o);
@@ -186,8 +203,9 @@ function leafField(schema, value, env, o) {
       const n = input.value.trim();
       const known = env && Object.prototype.hasOwnProperty.call(env, n);
       const e = known ? env[n] : null;
-      status.textContent = !n ? '' : !known ? 'save to check' : e.stored ? secretState(e).text : e.set ? 'set on this computer' : 'not added yet';
-      status.className = 'cfg-env-status ' + (!known ? '' : e.set ? 'ok' : 'warn');
+      const opt = schema['x-workshop-optional'] === true;
+      status.textContent = !n ? '' : !known ? 'save to check' : e.stored ? secretState(e).text : e.set ? 'set on this computer' : opt ? 'optional' : 'not added yet';
+      status.className = 'cfg-env-status ' + (!known ? '' : e.set ? 'ok' : opt ? '' : 'warn');
       if (btn) { btn.textContent = secretButton('token', !!(e && e.stored)); btn.disabled = ro || !n || !known; }
     };
     input.addEventListener('input', render); render();
