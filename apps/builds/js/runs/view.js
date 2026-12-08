@@ -305,7 +305,7 @@ export function autoStartKind(it) {
   const gate = it.lane === 'bug' ? (it.gates || {}).bug : it.lane === 'quick' ? (it.gates || {}).quick : (it.gates || {}).plan;
   return gate === 'APPROVED' && n.stage !== 'ship' ? 'start' : null;
 }
-function autoBtn(it, act, label, cls, tip, off) {
+export function autoBtn(it, act, label, cls, tip, off) {
   const dis = off || (!ocReady() && act !== 'stop' && act !== 'dismiss' ? 'opencode is not connected' : (S.ui.busy['a:' + it.folder] ? 'Working' : ''));
   return `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-auto="${h(it.folder)}" data-act="${act}" title="${h(dis || tip)}"${dis ? ' disabled' : ''}>${h(label)}</button>`;
 }

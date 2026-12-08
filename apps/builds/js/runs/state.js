@@ -8,7 +8,7 @@ const freshUi = () => ({
   tab: 'inbox', run: null, back: null, step: {}, walk: null,
   // Lanes (lanes.js): laneSel, the card open in the panel (a folder, or session:<id>); laneFilter: all, mine or a kind;
   // dropKind: the kind picked in the drop box (null: guessed from the text); dropBusy: Start is running.
-  laneSel: null, pendingSel: null, laneFilter: 'all', dropKind: null, dropBusy: false,
+  laneSel: null, laneDetails: null, pendingSel: null, laneFilter: 'all', dropKind: null, dropBusy: false,
   // flow: the Work tab's flow filter ('all' or a flow id).
   flow: 'all',
   // Ship check (Builds 8.3.0): shipRun, the release check open in place; shipStart, its start form is open;

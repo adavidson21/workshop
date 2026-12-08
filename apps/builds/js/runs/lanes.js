@@ -46,6 +46,8 @@ export const KINDS = {
   handoff: { name: 'Hand off', lanes: ['clarify', 'plan', 'work', 'ready'] },
   request: { name: 'Request', lanes: ['clarify', 'plan', 'work', 'ready'] },
   review: { name: 'Review', lanes: ['ready'] },
+  // Builds 9.0.0: a product being onboarded is a run of its own (Add, Scan, Fill the gaps, Trial run, Live).
+  onboard: { name: 'Onboarding', lanes: ['clarify', 'work', 'ready'] },
   other: { name: 'Run', lanes: ['clarify', 'work', 'ready'] }
 };
 /** The kinds the drop box starts (the other flows are under Other flows). */
@@ -156,12 +158,15 @@ export function lanesData(filter = 'all') {
     cards.push({ it, ado: !!(link && link.linked), sid: ses && ses.id ? ses.id : null, folder: it.folder, kind, lane, mine, title: it.title || it.folder, id: it.id || null, status: statusOf(it, lane), action: mine ? actionOf(it, kind, lane) : '', dots: laneDots(kind, lane), at: it.modifiedMs || 0 });
   }
   for (const o of startingSessions()) {
+    // Builds 9.0.0: /onboard-product is the product's onboarding card below, not a "Feature" with no steps.
+    if (/^\/onboard-product\b/.test(o.command || '')) continue;
     const s = o.s || {};
     const kind = /^\/spike\b/.test(o.command || '') ? (/--log\b/.test(o.command || '') ? 'diagnose' : 'ask') : /^\/(docs|tsd)\b/.test(o.command || '') ? 'docs' : /^\/scope\b/.test(o.command || '') ? 'epic' : 'build';
     const perms = S.L ? S.L.permissions.filter(p => p.sessionID === o.session).length + S.L.questions.filter(q => q.sessionID === o.session).length : 0;
     cards.push({ it: null, session: o.session, folder: '', kind, lane: 'clarify', mine: perms > 0, title: s.title || o.command || 'Starting', id: null, error: !isBusy(s) && !perms && s.error ? String(s.error) : '',
       status: perms ? 'Tandem has a question for you' : isBusy(s) ? 'Taking a first look' : s.error ? 'Stopped before it started' : 'Starting', action: perms ? 'Answer' : '', dots: laneDots(kind, 'clarify'), at: o.at || 0 });
   }
+  for (const c of onboardCards(cards)) cards.push(c);
   // Prompts and questions from sessions no card holds (Chat, a PR review, the terminal): a card each, in Clarify,
   // so nothing that waits on you is only in a retired Inbox (Builds 6.0.0).
   const held = new Set(cards.map(c => c.session).filter(Boolean));
@@ -187,6 +192,29 @@ export function lanesData(filter = 'all') {
   const counts = { all: cards.length, mine: cards.filter(c => c.mine).length };
   for (const k of Object.keys(KINDS)) counts[k] = cards.filter(c => c.kind === k).length;
   return { lanes, done, doneList, counts, cards, prs: d.prs || 0 };
+}
+
+/** Builds 9.0.0: each product being onboarded (connector `onboarding`) as a run: its five steps, its session (so it
+ *  has Stop), and your turn when it has gaps to answer, a question, stopped, or its trial run waits on you. A product
+ *  that went live leaves the list. `cards`: the item cards so far (to see whether the trial run waits on you). */
+export function onboardCards(cards = []) {
+  const out = [];
+  for (const o of (S.D && S.D.onboarding) || []) {
+    if (!o || !o.product || o.live) continue;
+    const s = o.session && S.L && S.L.sessions ? S.L.sessions[o.session] || null : null;
+    const busy = isBusy(s);
+    const perms = o.session && S.L ? S.L.permissions.filter(p => p.sessionID === o.session).length + S.L.questions.filter(q => q.sessionID === o.session).length : 0;
+    const stopped = !busy && !!(s && s.error);
+    const trial = o.trial && o.trial.folder ? cards.find(c => c.folder === o.trial.folder) : null;
+    const cur = (o.steps || []).find(x => x.st === 'now') || null;
+    const gaps = Number(o.gaps) || 0;
+    const action = perms ? 'Answer' : gaps ? `Answer ${plural(gaps, 'gap')}` : stopped ? 'See why it stopped' : trial && trial.mine ? 'Check the trial run' : '';
+    const status = perms ? 'Tandem has a question for you' : stopped ? 'Stopped: ' + String(s.error).slice(0, 90)
+      : busy ? (s.activity || (cur ? cur.name : 'Working')) : cur ? cur.name : 'Starting';
+    out.push({ it: null, onboard: o, session: o.session || null, sid: o.session || null, folder: '', kind: 'onboard', lane: busy ? 'work' : 'clarify',
+      mine: !!action, title: 'Onboard ' + o.product, id: null, status, action, error: stopped ? String(s.error) : '', dots: laneDots('onboard', busy ? 'work' : 'clarify'), at: Date.parse(o.at || '') || 0 });
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ the drop box
@@ -248,7 +276,7 @@ export function dropStart(text, kind, opts = {}) {
 const CHAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
 const X = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 /** A card's key in the lanes (its folder; board:<id>, reviews or session:<id> for the rest). */
-export const keyOf = c => c.folder || (c.board ? 'board:' + c.board : c.reviews ? 'reviews' : 'session:' + c.session);
+export const keyOf = c => c.folder || (c.board ? 'board:' + c.board : c.reviews ? 'reviews' : c.onboard ? 'onboard:' + String(c.onboard.product || '').toLowerCase() : 'session:' + c.session);
 /** A card's docs (Builds 6.17.0, docs.js): its product note and plan docs, from Notes' summary and Builds' own links. */
 export function docsInfo(it) {
   const d = S.docs || {};
@@ -282,14 +310,36 @@ function panelHtml(key, data) {
       adoLinkHtml(c.it, adoOn()) +
       `<div class="ln-foot"><button type="button" class="btn ghost" data-open-run="${h(c.folder)}">Open the run</button>${projectChip(c.it)}${manageHtml(c.it)}` +
       (c.sid ? `<button type="button" class="ibtn" data-open-chat="${h(c.sid)}" aria-label="Open the conversation in Chat" title="Open the conversation in Chat">${CHAT}</button>` : '') + '</div>';
+  } else if (c.onboard) {
+    body += onboardBodyHtml(c);
   } else {
     body += asks ? '' : '<p class="dim">Tandem is taking a first look. The card gets its folder in a moment; any question it has shows here.</p>';
+    // Builds 9.0.0: a run with no folder yet can be stopped too.
+    if (c.session && isBusy(S.L && S.L.sessions ? S.L.sessions[c.session] : null)) body += `<div class="ln-foot"><div class="run-manage" role="group" aria-label="Manage this run">${stopSessionBtn(c.session)}</div></div>`;
   }
   // Builds 8.4.0: no lane pills (Clarify, Plan, Work, Ready) and no second title: the Ledger's middle column names the
   // run and its steps; this panel is its evidence and actions.
   return `<aside class="ln-panel" aria-label="${h(c.title)}"><div class="ln-ph"><div class="ln-pt"><span class="ln-kind k-${c.kind}">${h(KINDS[c.kind].name)}</span>` +
     `<h3 class="ln-pdetails">Details</h3><p class="ln-wtitle">${h(c.title)}</p></div>${wideBtn()}<button type="button" class="ibtn" data-lane-close="1" aria-label="Close panel" title="Close">${X}</button></div>` +
     `${c.it && !flowsFailing(c.it) ? `<p class="iturn">${turnHtml(c.it)}</p>` : ''}${liveHtml(c.sid, !!(c.it && isBusy(itemSession(c.it))))}${body}</aside>`;
+}
+/** Stop for a session (Builds 9.0.0): the agent stops now; nothing is deleted. */
+export function stopSessionBtn(sid) {
+  return sid ? `<button type="button" class="btn" data-abort="${h(sid)}" title="Stops the agent now. Nothing is deleted.">Stop</button>` : '';
+}
+/** An onboarding run's panel body (Builds 9.0.0): what each step means, its gaps and trial run, and Stop or Hide. */
+export function onboardBodyHtml(c) {
+  const o = c.onboard;
+  const s = o.session && S.L && S.L.sessions ? S.L.sessions[o.session] : null;
+  const gaps = Number(o.gaps) || 0;
+  const bits = [];
+  if (gaps) bits.push(`<button type="button" class="btn primary" data-lane-filter="teach">Answer ${h(plural(gaps, 'gap'))}</button>`);
+  if (o.trial && o.trial.folder) bits.push(`<button type="button" class="btn" data-lane-open="${h(o.trial.folder)}">Open trial run ${h(o.trial.id || '')}</button>`);
+  if (isBusy(s)) bits.push(stopSessionBtn(o.session));
+  bits.push(`<button type="button" class="btn" data-onboard-dismiss="${h(o.product)}" title="Takes it off the Ledger. The product stays onboarded as far as it got.">Hide</button>`);
+  const repos = (o.repos || []).length ? `<p class="dim">Scanned: ${h(o.repos.join(', '))}</p>` : '';
+  return `<div class="ln-onb"><p>Tandem reads each repo and drafts its guide, drafts the product note, lists what it could not find, then starts a small trial run. The product is live once the trial run is ready to publish.</p>${repos}` +
+    `<div class="ln-foot"><div class="run-manage" role="group" aria-label="Manage this run">${bits.join('')}</div></div></div>`;
 }
 export const LANE_FILTERS = [['all', 'All'], ['mine', 'Your turn'], ['build', 'Build'], ['diagnose', 'Diagnose'], ['ask', 'Ask'], ['teach', 'Teach'], ['noticed', 'Noticed']];
 /** The start bar (Builds 6.13.0): one line with the text box, the guessed kind (once there is text), Start, and a +
@@ -336,7 +386,7 @@ const EXPAND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stro
 const SHRINK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
 function wideBtn() {
   const on = !!(S.view && S.view.sideWide);
-  const label = on ? 'Show the timeline again' : 'Expand the details';
+  const label = on ? 'Show the runs again' : 'Expand the details';
   return `<button type="button" class="ibtn ln-wide" data-side-wide="1" aria-pressed="${on}" aria-label="${label}" title="${label}">${on ? SHRINK : EXPAND}</button>`;
 }
 const PLUS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -365,7 +415,8 @@ export function lanesHtml() {
     if (c) { S.ui.laneSel = keyOf(c); if (c.folder) S.ui.pendingSel = null; }
   }
   const sel = noticed || teach ? '' : S.ui.laneSel || '';
-  const panel = sel ? panelHtml(sel, data) : '';
+  // Builds 9.0.0: a click opens the run in place in the list; the details panel opens only from its Details button.
+  const panel = sel && S.ui.laneDetails === sel ? panelHtml(sel, data) : '';
   // Builds 6.13.0: a filter with nothing in it hides (All and Your turn always show); Your turn stands out when it has cards.
   const shown = LANE_FILTERS.filter(([k]) => k === 'all' || k === 'mine' || k === filter || data.counts[k]);
   const chips = `<div class="chips ln-chips" role="group" aria-label="Show">${shown.map(([k, label]) =>

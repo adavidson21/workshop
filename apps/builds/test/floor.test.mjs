@@ -146,26 +146,46 @@ test('an epic with an approved breakdown offers Build the stories here; once ask
   assert.equal(epicPanelHtml(S.D.items.find(i => i.folder === '41207-fix-login-timeout')), '', 'only epics');
 });
 
-test('products being onboarded are new lines on top, their five steps lit, gaps and the trial run one click away', () => {
+test('Builds 9.0.0: a product being onboarded is a run in the list, its five steps lit, gaps and the trial run one click away', () => {
   S.D.onboarding = [{ product: 'Sample <Portal>', gaps: 2, repos: ['api'], live: null, trial: { folder: '41207-fix-login-timeout', id: 'L52', stage: 'build' },
     steps: [{ id: 'add', name: 'Add', st: 'done' }, { id: 'scan', name: 'Scan', st: 'done' }, { id: 'gaps', name: 'Fill the gaps', st: 'now' }, { id: 'trial', name: 'Trial run', st: 'now' }, { id: 'live', name: 'Live', st: 'next' }] },
     { product: 'Billing', gaps: 0, live: '2026-11-19', trial: null, steps: [{ id: 'add', name: 'Add', st: 'done' }, { id: 'live', name: 'Live', st: 'done' }] }];
-  const html = lanesHtml();
-  assert.ok(html.indexOf('lg-left') < html.indexOf('fl-new'), 'the runs come first; new lines sit under them');
-  assert.match(html, /<span class="fl-nlname">Sample &lt;Portal&gt;<\/span>/);
-  assert.match(html, /<li class="fl-step now" aria-label="Fill the gaps: now">/);
-  assert.match(html, /<li class="fl-step next" aria-label="Live: next">/);
-  assert.match(html, /data-lane-filter="teach">2 gaps to answer</);
-  assert.match(html, /data-lane-open="41207-fix-login-timeout">Trial run L52</);
-  assert.match(html, /<span class="fl-live">Live<\/span><button type="button" class="lnk plain" data-onboard-dismiss="Billing">Hide</);
+  let html = lanesHtml();
+  assert.doesNotMatch(html, /fl-new|New lines/, 'no box under the list');
+  const needs = html.slice(html.indexOf('aria-label="Needs you"'), html.indexOf('aria-label="Running"'));
+  assert.match(needs, /data-lane-open="onboard:sample &lt;portal&gt;"[^>]*><span class="lg-rt">Onboard Sample &lt;Portal&gt;<\/span><span class="lg-rm">Onboarding · /);
+  assert.match(needs, /<button type="button" class="btn primary" data-lane-filter="teach">Answer 2 gaps<\/button>/);
+  assert.match(needs, /<i class="d" title="Scan"><\/i><i class="w" title="Fill the gaps"><\/i><i class="n" title="Trial run"><\/i><i class="" title="Live"><\/i>/);
+  assert.doesNotMatch(html, /Onboard Billing/, 'a live product leaves the list');
+  S.ui.laneSel = 'onboard:sample <portal>';
+  html = lanesHtml();
+  assert.match(html, /data-lane-open="41207-fix-login-timeout">Open trial run L52</);
+  assert.match(html, /data-onboard-dismiss="Sample &lt;Portal&gt;"[^>]*>Hide</);
 });
 
-test('Hide on setup hides every onboarding section at once: New lines and Getting set up', async () => {
+test('Builds 9.0.0: /onboard-product is the onboarding run, not a Feature card; a working one has Stop', () => {
+  S.L.others = [{ session: 'ses_onb', command: '/onboard-product Billing', at: Date.parse('2026-10-21T11:55:00Z') }];
+  S.L.sessions.ses_onb = { id: 'ses_onb', title: '/onboard-product Billing', status: 'busy', activity: 'Reading billing-api', busySince: Date.parse('2026-10-21T11:57:00Z'), command: '/onboard-product Billing' };
+  S.D.onboarding = [{ product: 'Billing', gaps: 0, live: null, trial: null, session: 'ses_onb', at: '2026-10-21T11:55:00Z',
+    steps: [{ id: 'add', name: 'Add', st: 'done' }, { id: 'scan', name: 'Scan', st: 'now' }, { id: 'gaps', name: 'Fill the gaps', st: 'next' }, { id: 'trial', name: 'Trial run', st: 'next' }, { id: 'live', name: 'Live', st: 'next' }] }];
+  const cards = lanesData('all').cards;
+  assert.equal(cards.filter(c => /onboard-product/.test(c.title)).length, 0, 'no "/onboard-product Billing" card');
+  const c = cards.find(x => x.kind === 'onboard');
+  assert.equal(c.title, 'Onboard Billing');
+  assert.equal(c.mine, false);
+  const html = lanesHtml();
+  const running = html.slice(html.indexOf('aria-label="Running"'));
+  assert.match(running, /Onboard Billing<\/span><span class="lg-rm">Onboarding<\/span>/);
+  assert.match(running, /data-abort="ses_onb"[^>]*>Stop</);
+  assert.match(running, /<b>Scan, step 2 of 5<\/b><code>\/onboard-product Billing<\/code><span>Reading billing-api<\/span><\/span><span class="lg-since">3m<\/span>/);
+});
+
+test('Hide on setup hides Getting set up; onboarding runs stay in the list', async () => {
   const { onboardHtml } = await import('../js/runs/view.js');
   S.D.onboarding = [{ product: 'Billing', gaps: 0, live: null, trial: null, steps: [{ id: 'add', name: 'Add', st: 'done' }] }];
-  assert.match(lanesHtml(), /<h2>New lines<\/h2><button type="button" class="lnk plain" data-setup-hide="1"/);
   S.view.hideSetup = true;
   assert.doesNotMatch(lanesHtml(), /fl-new/);
+  assert.match(lanesHtml(), /Onboard Billing/);
   assert.equal(onboardHtml(), '');
 });
 
@@ -203,7 +223,7 @@ test('rows are grouped Needs you, Running and Also waiting, each with its statio
   assert.equal(spike.track.length, 5, 'paper runs use the research line');
   const html = lanesHtml();
   assert.doesNotMatch(html, /data-lane-view/, 'one view, no switch (Builds 8.0.0)');
-  assert.match(html, /<section class="lg-group" aria-label="Needs you"><h2>Needs you <span class="lg-n">\d+<\/span><\/h2>/);
+  assert.match(html, /<section class="lg-group lg-g-mine" aria-label="Needs you"><h2>Needs you <span class="lg-n">\d+<\/span>/);
   assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready"[^>]*>.*?Ship/);
 });
 
@@ -269,7 +289,7 @@ test('after Publish (connector 1.28.0): In transit with what its PR waits on, Pu
   rec.watch.fix = { state: 'ready', text: 'bbb222 the test read the old constant' };
   assert.deepEqual(transitBadge(it), { cls: 'warn', text: 'Fix ready to push' });
   const html = lanesHtml();
-  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers"[\s\S]*?<span class="lg-ract">Push fix<\/span>/);
+  assert.match(html, /class="lg-run mine" data-lane-open="41610-rate-limit-headers"[\s\S]*?data-lane-details="41610-rate-limit-headers">Push fix<\/button>/);
   assert.match(publishHtml(it), /data-push-fix="41610-rate-limit-headers" data-repo="gateway" data-out>Push fix <span class="out-mark" data-out="git"/);
   assert.equal(agentQueue({ items: S.D.items, publish: S.D.publish })[0].note, 'Push fix: Tandem fixed the failing CI', 'first: urgent');
   rec.watch = watch({ ci: 'passed', review: 'changes', comments: 2 });
@@ -281,7 +301,7 @@ test('after Publish (connector 1.28.0): In transit with what its PR waits on, Pu
   S.D.adoLinks = { [F]: { linked: true, ado: '41610', was: null } };
   const fd = lanesHtml();
   assert.doesNotMatch(fd, /data-lane-open="41610-rate-limit-headers"/);
-  assert.match(fd, /aria-label="Delivered today"><h2>Delivered today <span class="lg-n">1<\/span>[\s\S]*?data-open-run="41610-rate-limit-headers"/);
+  assert.match(fd, /<summary><h2>Delivered today <span class="lg-n">1<\/span>[\s\S]*?data-open-run="41610-rate-limit-headers"/);
   assert.match(publishHtml(it), /Merged<\/span>[\s\S]*data-ado-resolve="41610-rate-limit-headers" data-ado="41610" data-out>Resolve in ADO/);
   delete S.D.publish;
   delete S.D.adoLinks;
@@ -298,7 +318,7 @@ test("Builds 6.17.0: the open card shows its docs (Notes' links, Builds' own, th
       { id: 'mentions', kind: 'list', title: 'M', rows: [{ id: 'x', title: 'Rate limits plan', route: 'plans/limits.md', note: 'builds/41610' }] }] }),
     links: linksOf(withLink(blank(), '41610-rate-limit-headers', 'plans/more.md', true))
   };
-  S.ui.laneSel = '41610-rate-limit-headers';
+  S.ui.laneSel = S.ui.laneDetails = '41610-rate-limit-headers';
   let html = lanesHtml();
   assert.match(html, /class="dc-row" aria-label="Docs"/);
   assert.match(html, /data-doc-open="products\/shop.md"/, "the plan doc's product names the product note");
