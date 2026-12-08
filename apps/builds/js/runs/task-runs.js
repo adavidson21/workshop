@@ -74,6 +74,21 @@ export function folderOf(link, { sessions = {}, items = [] } = {}) {
   return '';
 }
 
+/* Builds 8.7.0: the run panel's fields (main.js runDetail), carried onto the row when the floor has them. A run that
+   finished keeps its steps (all done) but no session or controls. */
+function detailOf(w, l, finished) {
+  const out = {};
+  if (w && Array.isArray(w.steps) && w.steps.length) out.steps = finished ? w.steps.map(s => ({ n: s.n, st: 'done' })) : w.steps;
+  if (finished) return out;
+  if (w && w.what) out.what = w.what;
+  const session = (w && w.session) || l.session || '';
+  if (session) out.session = session;
+  if (w && w.busy) out.busy = true;
+  if (w && w.since) out.since = w.since;
+  if (w && w.pause) out.pause = w.pause;
+  if (w && w.resume) out.resume = w.resume;
+  return out;
+}
 const WORD = { run: 'Working', gate: 'Waiting on you', stuck: 'Stopped', idle: 'Waiting', done: 'Done', starting: 'Starting' };
 /**
  * The `tasks` card's rows. `where`: folder or 'session:<id>' -> {station, state, file} from the floor; `done`: folders
@@ -90,7 +105,7 @@ export function taskRows(links, { where = new Map(), done = new Set(), sessions 
     const station = finished ? 'Done' : w ? w.station : l.error ? 'Could not start' : 'Starting';
     rows.push({ id: l.task, title: l.part || 'Agent run', note: [station, WORD[state]].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ').slice(0, 80),
       route: folder || '', ...(state === 'gate' ? { flag: 'urgent' } : {}), station: String(station || '').slice(0, 40), state, folder, file: (w && w.file) || '', at: l.at || 0,
-      ...(l.sendId ? { send: l.sendId } : {}) });
+      ...(l.sendId ? { send: l.sendId } : {}), ...detailOf(w, l, finished) });
   }
   return rows.slice(0, 100);
 }

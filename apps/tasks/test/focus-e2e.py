@@ -137,10 +137,12 @@ def main():
         # One breadcrumb system: working on a task when focus runs into lunch asks once, through the breadcrumb prompt.
         view(pg, '1'); tick(pg, 600)
         pg.evaluate(f"() => {P}.openDrawer('wk1')"); tick(pg, 400)
+        check('First step, Focus, Flags and Repeat wait under More (Tasks 13.6.0)', pg.locator('#drawer .d-first').count() == 0 and pg.locator('#drawer [data-d=more]').count() == 1)
+        jsclick(pg, '#drawer [data-d=more]'); tick(pg, 300)
         pg.fill('#drawer .d-first', 'Open the <i>grammar</i> file'); tick(pg, 600)
         pg.evaluate("() => document.querySelector('#drawer .d-first').blur()"); tick(pg, 600)
-        check('the drawer has a First step field under the title, saved on the task',
-              pg.evaluate("() => { const d = document.querySelector('#drawer .d-title'); return d.nextElementSibling.classList.contains('d-first'); }")
+        check('More has a First step field, saved on the task',
+              pg.locator('#drawer .dmore .d-first').count() == 1
               and pg.evaluate(f"() => {P}.state.tasks.find(t => t.id === 'wk1').firstStep") == 'Open the <i>grammar</i> file')
         jsclick(pg, '#drawer [data-d=focus-start]'); tick(pg, 400)
         pg.keyboard.press('Escape'); tick(pg, 300)

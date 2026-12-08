@@ -35,7 +35,7 @@ import * as Products from '../../../../shared/products.js';
 import * as Docs from './docs.js';
 import { lanesData, laneOf } from './lanes.js';
 import { rowsData, floorData, flowSummary, whereMap } from './floor.js';
-import { markMoves } from './ledger.js';
+import { markMoves, timelineData } from './ledger.js';
 import { flowsFailing } from './validation.js';
 import { markStep, hideWalk } from './walkthrough.js';
 import * as TaskRuns from './task-runs.js';
@@ -174,12 +174,27 @@ function tasksCard() {
   let where = new Map();
   try {
     // Builds 8.4.0: a run that failed one of its product's acceptance flows says so on the task (red), not "Ship".
-    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, w.it && flowsFailing(w.it) ? { station: 'Flow failing', state: 'stuck', file: previewFile(w.it) || '' } : w.it && laneOf(w.it) === 'ready' && untestedReasons(w.it).length ? { station: 'Not tested', state: 'gate', file: previewFile(w.it) || '' } : { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' });
+    for (const [k, w] of whereMap(floorData(lanesData('all')))) where.set(k, Object.assign(w.it && flowsFailing(w.it) ? { station: 'Flow failing', state: 'stuck', file: previewFile(w.it) || '' } : w.it && laneOf(w.it) === 'ready' && untestedReasons(w.it).length ? { station: 'Not tested', state: 'gate', file: previewFile(w.it) || '' } : { station: w.station, state: w.state, file: w.it ? previewFile(w.it) || '' : '' }, runDetail(w.it, k)));
   } catch { where = new Map(); } finally { if (S.view) S.view.project = saved; }
   const items = (S.D && S.D.items) || [];
   const done = new Set(items.filter(it => laneOf(it) === 'done').map(it => it.folder));
   const rows = TaskRuns.taskRows(links, { where, done, sessions: (S.L && S.L.sessions) || {}, items });
   return { id: 'tasks', kind: 'list', title: 'Runs started from your tasks', rows, count: rows.length };
+}
+/** Builds 8.7.0: what a task's run panel shows (Tasks 13.6.0): the run's steps as the Ledger draws them, what the
+ *  current step does, its opencode session (Tasks reads "Right now" from it), whether it works now, when it last
+ *  changed, and the commands behind Pause and Resume. */
+function runDetail(it, key) {
+  if (!it) return String(key || '').startsWith('session:') ? { session: key.slice(8), busy: true } : {};
+  let steps = [];
+  try { steps = timelineData(it); } catch { steps = []; }
+  const now = steps.find(s => s.st !== 'done' && s.st !== 'next');
+  const ses = itemSession(it);
+  const busy = isBusy(ses);
+  const out = { steps: steps.slice(0, 12).map(s => ({ n: String(s.name).slice(0, 24), st: s.st })), what: now ? String(now.what || '').slice(0, 160) : '', busy, since: it.modifiedMs || 0 };
+  if (ses && ses.id) out.session = ses.id;
+  if (it.kind === 'item' && it.id && !busy) out[it.paused ? 'resume' : 'pause'] = (it.paused ? '/resume ' : '/pause ') + it.id;
+  return out;
 }
 /** Builds 8.4.0: everything that needs you, one list (summary.js needsYouRows): the Ledger's Needs you runs across
  *  projects, Ship check's Needs your eyes, and gaps a build waits on. Needs you, Tasks, the badge and the dock count it. */

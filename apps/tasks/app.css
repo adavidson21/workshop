@@ -1453,3 +1453,67 @@ button.hpill:hover{color:var(--ink);background:var(--surface);border-color:var(-
 .tagents.other{margin:.6rem 0 .2rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .tagents.other .agent-open{padding:.55rem .2rem;font-size:.88rem;color:var(--ink)}
 .tagents.other .aoth{color:var(--muted);margin-right:.35rem}
+
+/* Tasks 13.6.0 (UX review 3B): the drawer leads with a line of pills; one opens its control right under the line. */
+.dpills{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .6rem}
+.dpill{min-height:28px;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:.82rem;font-weight:600;cursor:pointer;max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpill:hover{background:var(--hover)}
+.dpill.empty{font-weight:500;color:var(--muted);border-style:dashed}
+.dpill.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.dpill.open{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.dpop{margin:-.2rem 0 .7rem;padding:.55rem .6rem;border-radius:12px;background:var(--panel,var(--hover))}
+.dpop .drow{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.dpop .drow input[type=text]{flex:1;min-width:10rem}
+.dpop .dfld{margin:0}
+.dmore-t{display:flex;align-items:baseline;gap:.6rem;width:100%;margin:.8rem 0 0;padding:.45rem 0;border:0;border-top:1px solid var(--line);background:none;font:600 .82rem var(--sans);color:var(--ink);text-align:left;cursor:pointer}
+.dmore-t::before{content:'▸';font-size:.7rem;color:var(--muted)}
+.dmore-t[aria-expanded=true]::before{content:'▾'}
+.dmore-t .hint{font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmore .d-first{margin:0}
+
+/* Tasks 13.6.0 (UX review 1B): the task's run, live: where it is, its steps, Right now, and Stop or Pause. */
+.rpanel{display:flex;flex-direction:column;gap:.45rem}
+.rp-h{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.rp-h b{font-size:.92rem}
+.rp-hdot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;align-self:center}
+.rpanel.s-run .rp-hdot{background:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rpanel.s-gate .rp-hdot{background:#d89a2b}
+.rpanel.s-gate .rp-h b{color:#b07813}
+.rpanel.s-stuck .rp-hdot{background:var(--danger,#c0392b)}
+.rpanel.s-done .rp-hdot{background:var(--ok,#3c8d5a)}
+.rp-where{font-size:.82rem;color:var(--muted)}
+.rp-title{margin:0;font-size:.86rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-steps{list-style:none;margin:.1rem 0;padding:0;display:flex;flex-direction:column}
+.rp-step{position:relative;display:flex;align-items:baseline;gap:.5rem;padding:.12rem 0 .12rem 1.1rem;font-size:.85rem;color:var(--muted)}
+.rp-step::before{content:'';position:absolute;left:4px;top:-.1rem;bottom:-.1rem;width:2px;background:var(--line)}
+.rp-step:first-child::before{top:.6rem}
+.rp-step:last-child::before{bottom:auto;height:.6rem}
+.rp-dot{position:absolute;left:0;top:.42rem;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--line);box-sizing:border-box}
+.rp-step.done{color:var(--ink)}
+.rp-step.done .rp-dot{background:var(--ok,#3c8d5a);border-color:var(--ok,#3c8d5a)}
+.rp-step.now,.rp-step.gate,.rp-step.stuck{color:var(--ink);font-weight:600}
+.rp-step.now .rp-dot{background:var(--accent);border-color:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rp-step.gate .rp-dot{background:#d89a2b;border-color:#d89a2b}
+.rp-step.stuck .rp-dot{background:var(--danger,#c0392b);border-color:var(--danger,#c0392b)}
+.rp-ss{font-weight:500;font-size:.78rem;color:var(--muted)}
+.rp-step.gate .rp-ss{color:#b07813}
+.rp-what{margin:0;font-size:.84rem}
+.rp-live{padding:.45rem .6rem;border-radius:10px;background:var(--hover,rgba(0,0,0,.035));font-size:.82rem}
+.rp-lh{display:flex;align-items:center;gap:.45rem;margin:0 0 .25rem;font-weight:600}
+.rp-ldot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.rp-live.on .rp-ldot{background:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rp-act{font-weight:400;color:var(--muted)}
+.rp-ago{margin-left:auto;font-weight:400;color:var(--muted);font-size:.76rem}
+.rp-tools{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.1rem;font-family:var(--mono);font-size:.76rem}
+.rp-tools li{display:flex;gap:.4rem;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rp-tst{width:6px;height:6px;border-radius:50%;background:var(--ok,#3c8d5a);flex:none}
+.rp-tools .s-running .rp-tst,.rp-tools .s-pending .rp-tst{background:var(--accent)}
+.rp-tools .s-error .rp-tst{background:var(--danger,#c0392b)}
+.rp-think,.rp-said{margin:.3rem 0 0;white-space:pre-wrap;max-height:7.5rem;overflow:auto;color:var(--muted)}
+.rp-acts{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.rp-doc{font-size:.82rem}
+.asend{align-items:center;flex-wrap:wrap}
+.asend .lnk{font-size:.82rem}
+@media (prefers-reduced-motion:reduce){.rpanel.s-run .rp-hdot,.rp-step.now .rp-dot,.rp-live.on .rp-ldot{animation:none}}
+:root[data-theme=dark] .rpanel.s-gate .rp-h b,:root[data-theme=dark] .rp-step.gate .rp-ss{color:#f0c46b}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .rpanel.s-gate .rp-h b,:root:not([data-theme]) .rp-step.gate .rp-ss{color:#f0c46b}}

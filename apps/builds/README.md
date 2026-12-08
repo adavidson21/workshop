@@ -1,5 +1,7 @@
 # Builds
 
+**8.7.0 (a task's run panel).** Each row of the `tasks` summary card also carries the run's steps as the Ledger draws them, what the current step does, its opencode session, whether it works now, when it last changed, and the Pause or Resume command (`runs/main.js` runDetail, `runs/task-runs.js` detailOf). Tasks draws them as a live panel in the task. "Right now"'s `pickLive` moved to `shared/live-feed.js` so both apps read the same gist.
+
 **8.6.0 (sends from Tasks start here).** Tasks can send a task to the agents without leaving Tasks (Card sort's **G**, Quick add's **Ctrl+Enter**): an accepted `agent-run` handoff in `tasks.handoffs`. Builds, which loads in the background, claims each one in its `task-runs` collection (so a second window never starts it twice), starts it as the drop box would, its kind guessed, and links the run to the task. A send that cannot start shows on the task as "Could not start" (`runs/main.js` startSends, `runs/task-runs.js` cleanSend, withClaim, withSendError).
 
 **8.5.0 (a bigger details panel).** The Ledger's details panel, with what the agent is doing right now, takes about half the page by default (it was 380 to 520px). Drag its left edge to make it wider or narrower (arrow keys on the focused edge work too; double-click or Home for the default). The expand button in its header gives it the timeline's room as well, and names the run there; press it again for the timeline. Both are kept in this browser. Right now keeps more of the agent's thinking and last words, and its last six tool calls.

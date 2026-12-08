@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "builds",
   "name": "Builds",
-  "version": "8.6.0",
+  "version": "8.7.0",
   "description": "Tandem's runs as a ledger: each run's steps and what it needs from you, under a strip of where the work is, plus Health.",
   "tabOf": {
     "app": "tasks",
