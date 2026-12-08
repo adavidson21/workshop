@@ -49,12 +49,18 @@ export const agentsLinked = () => linked;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** The Agents section on Today (above Reviews). Empty when Builds has nothing, or outside Workshop. */
-export function agentsHtml() {
-  const rows = agentRows();
-  if (!linked || !rows.length) return '';
-  return `<section class="treviews tagents" aria-label="What your builds need from you"><header class="tblk-h"><b>Agents</b><span class="tbn">${rows.length} need${rows.length === 1 ? 's' : ''} you</span></header>
-    <div class="rows">${rows.map(r => `<div class="row agent${r.flag ? ' urgent' : ''}"><button class="lnk agent-open" data-agent-open="${esc(r.route)}" title="${esc(r.note)}: ${esc(r.title)}. Open it in ${esc(placeName('builds'))}"><b>${esc(r.note)}</b> <span>${esc(r.title)}</span></button></div>`).join('')}</div></section>`;
+/** What a run needs from you, by its folder ("Publish", "Review root cause"), for the step chip on its task's row. */
+export const agentNote = folder => { const r = folder ? agentRows().find(x => x.id === folder) : null; return r ? r.note : ''; };
+
+/** Tasks 13.5.0 (UX review 2A): agent work that needs you and was not started from a task, as one row at the bottom
+ *  of Today (a run started from a task shows on that task's row instead, so it is never listed twice). `linked`: the
+ *  folders of runs started from tasks. Empty when there is none, or outside Workshop. */
+export function agentsHtml(linked = new Set()) {
+  const rows = agentRows().filter(r => !linked.has(r.id));
+  if (!linked || !rows.length || !agentsLinked()) return '';
+  const first = rows[0], more = rows.length - 1;
+  return `<section class="tagents other" aria-label="Other agent work"><div class="row agent${rows.some(r => r.flag) ? ' urgent' : ''}"><button class="lnk agent-open" data-agent-open="${more ? '' : esc(first.route)}" data-tip="${esc(rows.map(r => `${r.note}: ${r.title}`).join('. '))}. Open in ${esc(placeName('builds'))}">`
+    + `<span class="aoth">Other agent work</span> <b>${esc(first.note)}</b> <span>${esc(first.title)}</span>${more ? ` <span class="soft">and ${more} more</span>` : ''}</button></div></section>`;
 }
 
 /** One line when personal tasks are off, so a hidden list is never a surprise. */

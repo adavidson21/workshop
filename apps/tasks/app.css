@@ -1422,3 +1422,98 @@ button.hpill:hover{color:var(--ink);background:var(--surface);border-color:var(-
 @keyframes apulse{50%{opacity:.35}}
 :root[data-theme=dark] .arun.s-gate .arun-w{color:#f0c46b}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .arun.s-gate .arun-w{color:#f0c46b}}
+
+/* Tasks 13.5.0 (UX review 11A): inside Workshop there is no Tasks sidebar. Its places are tabs at the top of the page,
+   with the files, work item sync and Settings buttons at the right of the same bar. */
+.ptop{display:flex;align-items:center;gap:.75rem;padding:.7rem var(--gutter) 0;min-height:2.9rem}
+.ptop[hidden]{display:none}
+.ptabs{display:flex;gap:.2rem;flex-wrap:wrap;flex:1;min-width:0}
+.ptab{display:inline-flex;align-items:center;gap:.4rem;min-height:2.1rem;padding:.3rem .8rem;border-radius:999px;color:var(--muted);font-weight:500;font-size:.92rem;white-space:nowrap}
+.ptab:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.ptab.on{color:var(--ink);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.ptab .badge{font-family:var(--mono);font-size:.72rem;min-width:1.3rem;text-align:center;padding:0 .35rem;border-radius:4px;background:var(--accent);color:var(--on-accent)}
+.ptools{display:flex;align-items:center;gap:.25rem}
+.ptools .setbtn .lbl{display:none}
+.app.nosb{grid-template-columns:minmax(0,1fr) auto}
+.app.nosb .side,.app.nosb .scrim,.app.nosb .phead .menu-btn{display:none}
+.app.nosb .phead{padding-top:.9rem}
+
+/* Tasks 13.5.0 (UX review 2A): Today is the wide column. To sort and Up next stack on its left, so titles and each
+   run's step have room. Its left edge still resizes it (ui.todayW). */
+@container today3 (min-width:901px){
+  .today3:not(.lensed),.today3.inbox-held:not(.lensed){grid-template-columns:minmax(16rem,22rem) minmax(22rem,var(--tw,1fr));grid-template-areas:"inbox today" "rank today";grid-template-rows:auto 1fr;row-gap:1.6rem}
+  .today3.tw:not(.lensed){grid-template-columns:minmax(16rem,1fr) minmax(20rem,var(--tw))}
+  .today3:not(.lensed) .col-inbox{grid-area:inbox}
+  .today3:not(.lensed) .col-rank{grid-area:rank}
+  .today3:not(.lensed) .col-today{grid-area:today}
+  .today3:not(.lensed) .col.rail{position:static;width:auto;justify-self:stretch}
+  .today3:not(.lensed) .col.rail .railbtn{flex-direction:row;justify-content:flex-start;width:auto;padding:.45rem .7rem}
+  .today3:not(.lensed) .col.rail .railbtn .rl{writing-mode:horizontal-tb;transform:none}
+}
+.tagents.other{margin:.6rem 0 .2rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tagents.other .agent-open{padding:.55rem .2rem;font-size:.88rem;color:var(--ink)}
+.tagents.other .aoth{color:var(--muted);margin-right:.35rem}
+
+/* Tasks 13.6.0 (UX review 3B): the drawer leads with a line of pills; one opens its control right under the line. */
+.dpills{display:flex;flex-wrap:wrap;gap:.35rem;margin:.2rem 0 .6rem}
+.dpill{min-height:28px;padding:.15rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:.82rem;font-weight:600;cursor:pointer;max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpill:hover{background:var(--hover)}
+.dpill.empty{font-weight:500;color:var(--muted);border-style:dashed}
+.dpill.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.dpill.open{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.dpop{margin:-.2rem 0 .7rem;padding:.55rem .6rem;border-radius:12px;background:var(--panel,var(--hover))}
+.dpop .drow{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.dpop .drow input[type=text]{flex:1;min-width:10rem}
+.dpop .dfld{margin:0}
+.dmore-t{display:flex;align-items:baseline;gap:.6rem;width:100%;margin:.8rem 0 0;padding:.45rem 0;border:0;border-top:1px solid var(--line);background:none;font:600 .82rem var(--sans);color:var(--ink);text-align:left;cursor:pointer}
+.dmore-t::before{content:'▸';font-size:.7rem;color:var(--muted)}
+.dmore-t[aria-expanded=true]::before{content:'▾'}
+.dmore-t .hint{font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmore .d-first{margin:0}
+
+/* Tasks 13.6.0 (UX review 1B): the task's run, live: where it is, its steps, Right now, and Stop or Pause. */
+.rpanel{display:flex;flex-direction:column;gap:.45rem}
+.rp-h{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
+.rp-h b{font-size:.92rem}
+.rp-hdot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;align-self:center}
+.rpanel.s-run .rp-hdot{background:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rpanel.s-gate .rp-hdot{background:#d89a2b}
+.rpanel.s-gate .rp-h b{color:#b07813}
+.rpanel.s-stuck .rp-hdot{background:var(--danger,#c0392b)}
+.rpanel.s-done .rp-hdot{background:var(--ok,#3c8d5a)}
+.rp-where{font-size:.82rem;color:var(--muted)}
+.rp-title{margin:0;font-size:.86rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-steps{list-style:none;margin:.1rem 0;padding:0;display:flex;flex-direction:column}
+.rp-step{position:relative;display:flex;align-items:baseline;gap:.5rem;padding:.12rem 0 .12rem 1.1rem;font-size:.85rem;color:var(--muted)}
+.rp-step::before{content:'';position:absolute;left:4px;top:-.1rem;bottom:-.1rem;width:2px;background:var(--line)}
+.rp-step:first-child::before{top:.6rem}
+.rp-step:last-child::before{bottom:auto;height:.6rem}
+.rp-dot{position:absolute;left:0;top:.42rem;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--line);box-sizing:border-box}
+.rp-step.done{color:var(--ink)}
+.rp-step.done .rp-dot{background:var(--ok,#3c8d5a);border-color:var(--ok,#3c8d5a)}
+.rp-step.now,.rp-step.gate,.rp-step.stuck{color:var(--ink);font-weight:600}
+.rp-step.now .rp-dot{background:var(--accent);border-color:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rp-step.gate .rp-dot{background:#d89a2b;border-color:#d89a2b}
+.rp-step.stuck .rp-dot{background:var(--danger,#c0392b);border-color:var(--danger,#c0392b)}
+.rp-ss{font-weight:500;font-size:.78rem;color:var(--muted)}
+.rp-step.gate .rp-ss{color:#b07813}
+.rp-what{margin:0;font-size:.84rem}
+.rp-live{padding:.45rem .6rem;border-radius:10px;background:var(--hover,rgba(0,0,0,.035));font-size:.82rem}
+.rp-lh{display:flex;align-items:center;gap:.45rem;margin:0 0 .25rem;font-weight:600}
+.rp-ldot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.rp-live.on .rp-ldot{background:var(--accent);animation:apulse 1.4s ease-in-out infinite}
+.rp-act{font-weight:400;color:var(--muted)}
+.rp-ago{margin-left:auto;font-weight:400;color:var(--muted);font-size:.76rem}
+.rp-tools{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.1rem;font-family:var(--mono);font-size:.76rem}
+.rp-tools li{display:flex;gap:.4rem;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rp-tst{width:6px;height:6px;border-radius:50%;background:var(--ok,#3c8d5a);flex:none}
+.rp-tools .s-running .rp-tst,.rp-tools .s-pending .rp-tst{background:var(--accent)}
+.rp-tools .s-error .rp-tst{background:var(--danger,#c0392b)}
+.rp-think,.rp-said{margin:.3rem 0 0;white-space:pre-wrap;max-height:7.5rem;overflow:auto;color:var(--muted)}
+.rp-acts{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.rp-doc{font-size:.82rem}
+.asend{align-items:center;flex-wrap:wrap}
+.asend .lnk{font-size:.82rem}
+@media (prefers-reduced-motion:reduce){.rpanel.s-run .rp-hdot,.rp-step.now .rp-dot,.rp-live.on .rp-ldot{animation:none}}
+:root[data-theme=dark] .rpanel.s-gate .rp-h b,:root[data-theme=dark] .rp-step.gate .rp-ss{color:#f0c46b}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .rpanel.s-gate .rp-h b,:root:not([data-theme]) .rp-step.gate .rp-ss{color:#f0c46b}}

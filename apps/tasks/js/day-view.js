@@ -13,7 +13,7 @@ import { cmdOpen } from './command-bar.js';
 import { acceptOffer, dismissOffer, offers } from './offers.js';
 import { SENDERS, applyOffer, matchFor } from './offers-model.js';
 import { closeMenu, closeModal, confirmBox, menuEl, modal, popMenu, showModal, toast } from './overlays.js';
-import { main, render, row, scopeLabel, sel, setSel } from './render.js';
+import { dayModeHtml, main, render, row, scopeLabel, sel, setSel } from './render.js';
 import { commit, findTask, isWaiting, orderedLists, scopeOpen, state } from './state.js';
 import { EFFORTS, VALUE } from './constants.js';
 import { $, esc, fmtLong, plural, todayStr } from './util.js';
@@ -62,7 +62,7 @@ function dayHead(){
     <div class="ptitle"><div class="ptl"><h1>${esc(name)}</h1><span class="pdate">${esc(date)}${d === todayStr() ? ', planning today' : ''}</span></div>
       <div class="psub"><span class="hpill quiet">${esc(where)}</span><button class="scopebtn" data-scopemenu aria-label="Lists: ${esc(scopeLabel())}">${esc(scopeLabel())}${ICON.chevD}</button></div></div>
     <div class="htools">
-      <button class="btn small" data-view="today" data-tip="Back to Today. Shortcut: 1">${ICON.chevL}<span>Today</span></button>
+      ${dayModeHtml(true)}
       <div class="dnav"><button class="ibtn" data-dp="prev" aria-label="Previous working day" data-tip="Previous working day ([)">${ICON.chevL}</button>
         <input type="date" id="dpDate" value="${d}" aria-label="Day to plan">
         <button class="ibtn" data-dp="next" aria-label="Next working day" data-tip="Next working day (])">${ICON.chevR}</button>

@@ -12,6 +12,7 @@ import { trackerReview } from './tracker.js';
 import { fmtUntil, focusNow, heldUntil } from './focus-hours.js';
 import { holdsAll, isHeldNow } from '../../../shared/focus.js';
 import { agentsHtml, personalOffHtml, personalShown, shippedRows } from './agent-queue.js';
+import { runFolders } from './agent-runs.js';
 /* Tasks: The views: Today (Inbox, Up next and Today), Done with the weekly recap, People.
 
    Today is where the day happens (Tasks 7.0.0, Workshop claude/today-home-simplify-v1-plan.md). Work moves left to
@@ -237,12 +238,12 @@ function todayCol(rail){
     <div class="colbody">
       ${left.length ? `<div class="banner carry"><span class="ctext">${ICON.stale}<b>${left.length}</b> left from before</span>
         <button class="ibtn" data-left="clear" aria-label="Send back to their lists" data-tip="Send back to their lists">${ICON.x}</button><button class="btn primary" data-left="carry" data-tip="${plural(left.length, 'unfinished task')} from an earlier day. Keep them on Today, in the same kind of block.">${ICON.sun}<span>Keep</span></button></div>` : ''}
-      ${agentsHtml()}
       ${revs}
       ${personalOffHtml(state.tasks.filter(t => !t.done && !personalShown(t)).length)}
       ${count.length ? `<div class="progress"><i style="width:${Math.round(cdone / count.length * 100)}%"></i></div>` : ''}
       ${body}
       ${count.filter(t => !t.done).length > 5 ? `<p class="soft">${count.filter(t => !t.done).length} tasks on Today. Keep it to 3 to 5.</p>` : ''}
+      ${agentsHtml(runFolders())}
       ${doneGroup(done)}
       <section class="panel waitp">
         <header><h3>Waiting on others</h3>${waiting.length ? `<span class="n">${waiting.length}</span>` : ''}${nudges ? `<span class="sig acc txt" style="margin-left:auto" role="img" aria-label="${plural(nudges, 'follow-up')} due" data-tip="${plural(nudges, 'follow-up')} due">${ICON.bell}<b>${nudges}</b></span>` : ''}</header>
@@ -256,7 +257,7 @@ function renderToday(){
   const plan = planWeek(), q = inboxQueue();
   const lens = plan ? state.lens : 'rank';
   const tw = !plan && ui.todayW ? ` style="--tw:${Math.round(ui.todayW)}px"` : '';
-  main.innerHTML = `<div class="t3wrap">${plan ? '' : inboxBar(q)}<div${tw} class="today3${plan ? ' planweek lensed' : ''}${!plan && heldInbox() ? ' inbox-held' : ''}${inboxOpen ? ' inbox-open' : ''}">${inboxCol(plan)}${rankCol(plan, lens)}${todayCol(plan)}</div></div>`;
+  main.innerHTML = `<div class="t3wrap">${plan ? '' : inboxBar(q)}<div${tw} class="today3${tw ? ' tw' : ''}${plan ? ' planweek lensed' : ''}${!plan && heldInbox() ? ' inbox-held' : ''}${inboxOpen ? ' inbox-open' : ''}">${inboxCol(plan)}${rankCol(plan, lens)}${todayCol(plan)}</div></div>`;
   main.querySelectorAll('.col').forEach(c => c.classList.toggle('colon', c.dataset.col === col));
   if (openQuad){ const i = main.querySelector('.qform input'); if (i) i.focus(); }
 }

@@ -53,7 +53,7 @@
         "manifestVersion": 1,
         "id": "tasks",
         "name": "Tasks",
-        "version": "13.4.0",
+        "version": "13.6.0",
         "description": "Decide what to work on next, and plan your day around it.",
         "icon": "icon.svg",
         "entry": "index.html",
@@ -278,7 +278,8 @@
           "js/ws.js",
           "js/all-model.js",
           "js/all-view.js",
-          "js/agent-runs.js"
+          "js/agent-runs.js",
+          "js/run-panel.js"
         ]
       }
     },
@@ -288,7 +289,7 @@
         "manifestVersion": 1,
         "id": "builds",
         "name": "Builds",
-        "version": "8.6.0",
+        "version": "8.7.0",
         "description": "Tandem's runs as a ledger: each run's steps and what it needs from you, under a strip of where the work is, plus Health.",
         "tabOf": {
           "app": "tasks",

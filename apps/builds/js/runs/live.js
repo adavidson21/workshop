@@ -4,28 +4,9 @@
 import { S } from './state.js';
 import { h } from './view.js';
 
-// Builds 8.5.0: the panel is about twice as wide, so it keeps more of what the agent said and thought.
-const THINK_MAX = 2000;
-const TEXT_MAX = 1600;
-const tail = (s, n) => { const t = String(s || '').replace(/\s+\n/g, '\n').trim(); return t.length > n ? '…' + t.slice(-n).replace(/^\S*\s/, '') : t; };
-
-/** The newest assistant work after the last thing you (or a command) sent: {busy, activity, think, tools, text}. */
-export function pickLive(r) {
-  if (!r || !Array.isArray(r.turns)) return null;
-  const turns = r.turns;
-  let i = turns.length - 1;
-  while (i >= 0 && turns[i].role !== 'you') i--;
-  const parts = turns.slice(i + 1).filter(t => t.role === 'tandem').flatMap(t => t.parts || []);
-  let think = '', text = '';
-  const tools = [];
-  for (const p of parts) {
-    if (p.type === 'reasoning' && p.text) think = p.text;
-    else if (p.type === 'text' && p.text) text = p.text;
-    else if (p.type === 'tool') tools.push({ name: String(p.title || p.tool || 'Tool'), status: p.status || 'completed' });
-    else if (p.type === 'subtask') tools.push({ name: 'Handed to ' + (p.agent || 'a subagent'), status: 'running' });
-  }
-  return { busy: !!r.busy, activity: r.activity || '', think: tail(think, THINK_MAX), tools: tools.slice(-6), text: tail(text, TEXT_MAX), at: Date.now() };
-}
+// Builds 8.5.0: the panel is about twice as wide, so it keeps more (shared/live-feed.js: 2000 chars of thinking, 1600
+// of last words). Tasks 13.6.0 reads the same gist for a task's run panel.
+export { pickLive } from '../../../../shared/live-feed.js';
 
 /** The session's feed, or null before the first read. */
 export const liveOf = sid => (sid && S.liveFeed && S.liveFeed[sid]) || null;
