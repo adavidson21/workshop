@@ -1153,3 +1153,24 @@ body { font-size: 15px; line-height: 1.5; }
 @keyframes sc-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { :where(#runs-root, .builds-run) .sc-spin { animation: none; } }
 @media (max-width: 760px) { :where(#runs-root, .builds-run) .sc-steps-bar { grid-template-columns: repeat(3, 1fr); } }
+/* Ship check 9.2.0: Ready to ship leads; products fold with their verdict, proof and setup. */
+:where(#runs-root, .builds-run) .sc-ready ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+:where(#runs-root, .builds-run) .sc-ready .cnt, :where(#runs-root, .builds-run) .sc-products .cnt { font-weight: 600; margin-left: 4px; color: var(--ink); }
+:where(#runs-root, .builds-run) .sc-ready.empty p.dim { margin: 0; font-size: 13.5px; }
+:where(#runs-root, .builds-run) .sc-ready-row { border: 1px solid var(--line); border-left: 3px solid var(--go); border-radius: 10px; background: var(--surface); padding: 10px 14px; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+:where(#runs-root, .builds-run) .sc-ready-row.stale { border-left-color: var(--gate); }
+:where(#runs-root, .builds-run) .sc-ready-row.bad { border-left-color: var(--stop); }
+:where(#runs-root, .builds-run) .sc-rt { flex: 1 1 260px; min-width: 0; }
+:where(#runs-root, .builds-run) .sc-rt > .lnk { font-size: 14.5px; font-weight: 600; color: var(--ink); text-align: left; }
+:where(#runs-root, .builds-run) .sc-rt p { margin: 2px 0 0; font-size: 13px; }
+:where(#runs-root, .builds-run) .sc-ra { display: flex; gap: 8px; flex-wrap: wrap; }
+:where(#runs-root, .builds-run) .sc-products { display: grid; gap: 8px; }
+:where(#runs-root, .builds-run) .sc-fold { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+:where(#runs-root, .builds-run) .sc-fold > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; cursor: pointer; font-size: 14px; }
+:where(#runs-root, .builds-run) .sc-fold > summary .sc-fn { font-weight: 600; }
+:where(#runs-root, .builds-run) .sc-fold > summary .sc-fp { font-size: 12.5px; flex: 1 1 200px; }
+:where(#runs-root, .builds-run) .sc-fold > .sc-card { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin: 0; }
+:where(#runs-root, .builds-run) .sc-setup { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--gate); background: var(--gate-soft); color: var(--ink); cursor: pointer; }
+:where(#runs-root, .builds-run) .lg-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+:where(#runs-root, .builds-run) .lg-tag.stale { background: var(--gate-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--gate); }
+:where(#runs-root, .builds-run) .lg-tag.bad { color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }

@@ -1403,7 +1403,7 @@ listen('click', ev => {
   // The Ledger's details panel (Builds 8.5.0): expand it over the timeline, or bring the timeline back.
   if (t.closest('[data-side-wide]')) { S.view.sideWide = !S.view.sideWide; saveViewNow(); paint(); focusSel('[data-side-wide]'); return; }
   // Set up a product, step by step (Builds 8.4.0, walkthrough.js).
-  if (t.closest('[data-walk-open]')) { ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
+  if (t.closest('[data-walk-open]')) { const ws = t.closest('[data-walk-open]').getAttribute('data-walk-product'); if (ws) ui().walkSlug = ws; ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
   if (t.closest('[data-walk-hide]')) { ui().walkHidden = true; ui().walkOpen = false; hideWalk(true); paint(); return; }
   const wst = t.closest('[data-walk-step]');
   if (wst) { const k = wst.getAttribute('data-walk-step'); ui().walkStep = ui().walkStep === k ? null : k; paint(); return; }
