@@ -1,7 +1,7 @@
 // Tasks 12.0.0: the agent queue (js/agent-queue.js): Builds' agents card, and personal tasks off showing only PR reviews.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentRowsOf, personalShownWith, personalShown, agentsHtml } from '../js/agent-queue.js';
+import { agentRowsOf, personalShownWith, personalShown, agentsHtml, shippedRowsOf } from '../js/agent-queue.js';
 
 test('agents card: rows from Builds\' summary, cleaned', () => {
   const env = { schema: 'builds.summary', version: 1, items: [
@@ -27,4 +27,18 @@ test('personal tasks: off shows only PR reviews; Tasks\' own site shows everythi
   // Not linked to Workshop (no startAgentQueue): everything shows, no Agents section.
   assert.equal(personalShown({ title: 'mine' }), true);
   assert.equal(agentsHtml(), '');
+});
+
+test('Tasks 13.4.0: done-week rows for the weekly recap, cleaned', () => {
+  const env = { schema: 'builds.summary', version: 1, items: [
+    { id: 'done-week', kind: 'list', rows: [
+      { id: '41610', title: '#41610 Send rate limit headers', note: 'PR ready', route: '41610', due: '2026-12-07' },
+      { id: 'x', title: 'Bad date', due: 'soon' }, { id: 3, title: 'bad id' }, { id: 'no-title' }
+    ] }
+  ] };
+  assert.deepEqual(shippedRowsOf(env), [
+    { id: '41610', title: '#41610 Send rate limit headers', note: 'PR ready', route: '41610', due: '2026-12-07' },
+    { id: 'x', title: 'Bad date', note: '', route: '', due: '' }
+  ]);
+  assert.deepEqual(shippedRowsOf(null), []);
 });

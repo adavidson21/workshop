@@ -684,12 +684,16 @@ def main():
               and pg.locator(f'.modal [data-crumb="{fa}"]').count() == 1 and pg.locator(f'.modal [data-pick="{fa}"]:checked').count() == 1)
         pg.fill(f'.modal [data-crumb="{fa}"]', 'pick up at the date edge case')
         unpicked = pg.evaluate("() => { const c = document.querySelector('.modal [data-pick]:not(:checked)'); return c ? c.dataset.pick : null; }")
-        check('each picked task for tomorrow has an optional first step line; unpicked ones do not show it',
-              pg.is_visible(f'.modal [data-step="{fa}"]') and (unpicked is None or not pg.is_visible(f'.modal [data-step="{unpicked}"]')))
+        # Tasks 13.4.0: ticks first. A pick offers "Add a first step"; the line opens only from it.
+        check('each picked task for tomorrow offers Add a first step, with its line hidden; unpicked ones show neither',
+              pg.is_visible(f'.modal [data-addstep="{fa}"]') and not pg.is_visible(f'.modal [data-step="{fa}"]')
+              and (unpicked is None or not (pg.is_visible(f'.modal [data-step="{unpicked}"]') or pg.is_visible(f'.modal [data-addstep="{unpicked}"]'))))
         if unpicked:
             pg.check(f'.modal [data-pick="{unpicked}"]'); pg.wait_for_timeout(100)
-            check('ticking a pick shows its first step line', pg.is_visible(f'.modal [data-step="{unpicked}"]'))
+            check('ticking a pick offers its Add a first step link', pg.is_visible(f'.modal [data-addstep="{unpicked}"]'))
             pg.uncheck(f'.modal [data-pick="{unpicked}"]'); pg.wait_for_timeout(100)
+        pg.click(f'.modal [data-addstep="{fa}"]'); pg.wait_for_timeout(100)
+        check('Add a first step opens the line', pg.is_visible(f'.modal [data-step="{fa}"]') and not pg.is_visible(f'.modal [data-addstep="{fa}"]'))
         pg.fill(f'.modal [data-step="{fa}"]', 'Reread the <b>edge</b> case')
         pg.screenshot(path=os.path.join(tempfile.gettempdir(), 'docket-shutdown.png'))
         pg.click('.modal .shutdown .btn.primary'); pg.wait_for_timeout(400)

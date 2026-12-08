@@ -195,3 +195,16 @@ test('wrap-up for Notes: one accepted note offer per day, replaced by a later wr
   assert.equal(F.wrapNote(log, '2026-11-06'), null);
   assert.equal(log.handoffs.length, 1, "People's receipt offer stays");
 });
+
+test('Tasks 13.4.0: offerAgentRun queues an accepted agent-run offer to Builds, kept 2 days', async () => {
+  const F = await import('../js/focus-model.js');
+  const log = F.freshLog();
+  const h = F.offerAgentRun(log, { sendId: 'abc123', taskId: 't_1', text: 'Fix it\n\nFrom Tasks: ws:tasks/task/t_1', part: 'Fix it' }, '2026-12-07', '2026-12-07T10:00:00.000Z');
+  assert.deepEqual(h, { id: 'a_abc123', to: 'builds', date: '2026-12-07', createdAt: '2026-12-07T10:00:00.000Z', accepted: true, text: 'Fix it',
+    payload: { kind: 'agent-run', task: 't_1', part: 'Fix it', text: 'Fix it\n\nFrom Tasks: ws:tasks/task/t_1' }, source: { app: 'tasks', id: 't_1' } });
+  assert.equal(log.handoffs.length, 1);
+  assert.deepEqual(F.cleanLog(log).handoffs[0], h);
+  assert.equal(F.offerAgentRun(log, { sendId: 'bad id', taskId: 't_1', text: 'x' }, '2026-12-07', '2026-12-07T10:00:00.000Z'), null);
+  assert.equal(F.pruneHandoffs(log, '2026-12-09'), 0);
+  assert.equal(F.pruneHandoffs(log, '2026-12-10'), 1);
+});

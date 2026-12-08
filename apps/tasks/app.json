@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "tasks",
   "name": "Tasks",
-  "version": "13.3.0",
+  "version": "13.4.0",
   "description": "Decide what to work on next, and plan your day around it.",
   "icon": "icon.svg",
   "entry": "index.html",
@@ -76,7 +76,8 @@
   "handoffs": {
     "sends": [
       "people",
-      "notes"
+      "notes",
+      "builds"
     ]
   },
   "capture": [

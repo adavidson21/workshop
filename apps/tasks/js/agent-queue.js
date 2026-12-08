@@ -28,6 +28,18 @@ export function agentRowsOf(e) {
     .map(r => ({ id: r.id, title: str(r.title).slice(0, 200), note: str(r.note).slice(0, 80), route: str(r.route).slice(0, 200), flag: r.flag === 'urgent' ? 'urgent' : '' }));
 }
 
+/** Tasks 13.4.0: what the agents finished this week, from Builds` `done-week` card: [{id, title, note, route, due}]
+ *  (at most 20). The weekly recap lists them under "Agent work this week" and Copy recap includes them. */
+export function shippedRowsOf(e) {
+  if (!e || e.schema !== 'builds.summary' || !Array.isArray(e.items)) return [];
+  const card = e.items.find(c => c && c.id === 'done-week' && c.kind === 'list' && Array.isArray(c.rows));
+  if (!card) return [];
+  const str = v => (typeof v === 'string' ? v : '');
+  return card.rows.filter(r => r && typeof r.id === 'string' && str(r.title)).slice(0, 20)
+    .map(r => ({ id: r.id, title: str(r.title).slice(0, 200), note: str(r.note).slice(0, 80), route: str(r.route).slice(0, 200), due: /^\d{4}-\d{2}-\d{2}$/.test(str(r.due)) ? r.due : '' }));
+}
+export const shippedRows = () => (linked ? shippedRowsOf(env) : []);
+
 /** Whether a task shows with personal tasks on or off: PR reviews always do. */
 export const personalShownWith = (on, t) => !!on || !!(t && t.pr);
 export const personalShown = t => personalShownWith(personal, t);

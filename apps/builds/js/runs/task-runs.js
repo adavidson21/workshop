@@ -25,7 +25,7 @@ export function linksOf(env) {
 }
 
 /** A copy with a new link for a run started from a task, from what the start answered ({id, folder, session}). */
-export function withRun(env, { task, part, res, now = Date.now() }) {
+export function withRun(env, { task, part, res, now = Date.now(), claim = '', send = '' }) {
   const t = cleanTask(task);
   if (!t) return null;
   const r = res || {};
@@ -33,9 +33,35 @@ export function withRun(env, { task, part, res, now = Date.now() }) {
   const session = typeof r.session === 'string' ? r.session : '';
   const id = folder || (session ? 'session:' + session : (r.id != null ? 'id:' + r.id : 't:' + now));
   const next = structuredClone(env || blank());
-  next.items = next.items.filter(i => i.id !== id);
-  next.items.push({ id, task: t, part: String(part || '').split('\n')[0].trim().slice(0, 160), folder, session, ...(r.id != null ? { itemId: String(r.id) } : {}), at: now });
+  next.items = next.items.filter(i => i.id !== id && !(claim && i.id === claim));
+  next.items.push({ id, task: t, part: String(part || '').split('\n')[0].trim().slice(0, 160), folder, session, ...(r.id != null ? { itemId: String(r.id) } : {}), ...(send ? { sendId: String(send).slice(0, 40) } : {}), at: now });
   if (next.items.length > MAX_LINKS) next.items = next.items.sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, MAX_LINKS);
+  return next;
+}
+
+/* Builds 8.6.0: sends from Tasks (Tasks' `agent-sends`, Card sort's G and Quick add's Ctrl+Enter) start here in the
+   background. A send is claimed first with a placeholder link {id: 'send:<id>', task, part, sendId, at}, so a second
+   Builds window never starts it again; the run's link replaces it, or it gets `error` when the start failed. */
+const SEND = /^[A-Za-z0-9_-]{1,40}$/;
+/** A send from Tasks we can start: {id, task, text, part, at}, or null. */
+export function cleanSend(s, now = Date.now()) {
+  if (!s || !SEND.test(String(s.id || '')) || !cleanTask(s.task) || typeof s.text !== 'string' || !s.text.trim()) return null;
+  const at = Number(s.at) || 0;
+  if (now - at > 864e5) return null;
+  return { id: s.id, task: s.task, text: s.text.slice(0, 8000), part: String(s.part || '').slice(0, 160), at };
+}
+/** Whether this send was claimed already (a placeholder or a run carries its id). */
+export const claimed = (env, sendId) => readable(env) && !!env && env.items.some(i => i && i.sendId === sendId);
+/** A copy with the placeholder that claims a send. */
+export function withClaim(env, send, now = Date.now()) {
+  const next = structuredClone(readable(env) && env ? env : blank());
+  next.items.push({ id: 'send:' + send.id, task: send.task, part: send.part || send.text.split('\n')[0].slice(0, 160), folder: '', session: '', sendId: send.id, at: now });
+  return next;
+}
+/** A copy where the send's placeholder says why it could not start. */
+export function withSendError(env, sendId, error) {
+  const next = structuredClone(readable(env) && env ? env : blank());
+  for (const i of next.items) if (i.id === 'send:' + sendId) i.error = String(error || 'Could not start').slice(0, 120);
   return next;
 }
 
@@ -60,10 +86,11 @@ export function taskRows(links, { where = new Map(), done = new Set(), sessions 
     const w = (folder && where.get(folder)) || (l.session && where.get('session:' + l.session)) || null;
     const finished = !!folder && done.has(folder);
     if (!w && !finished && now - (l.at || 0) > 864e5) continue;
-    const state = finished ? 'done' : w ? w.state : 'starting';
-    const station = finished ? 'Done' : w ? w.station : 'Starting';
+    const state = finished ? 'done' : w ? w.state : l.error ? 'stuck' : 'starting';
+    const station = finished ? 'Done' : w ? w.station : l.error ? 'Could not start' : 'Starting';
     rows.push({ id: l.task, title: l.part || 'Agent run', note: [station, WORD[state]].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ').slice(0, 80),
-      route: folder || '', ...(state === 'gate' ? { flag: 'urgent' } : {}), station: String(station || '').slice(0, 40), state, folder, file: (w && w.file) || '', at: l.at || 0 });
+      route: folder || '', ...(state === 'gate' ? { flag: 'urgent' } : {}), station: String(station || '').slice(0, 40), state, folder, file: (w && w.file) || '', at: l.at || 0,
+      ...(l.sendId ? { send: l.sendId } : {}) });
   }
   return rows.slice(0, 100);
 }

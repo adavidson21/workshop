@@ -1,12 +1,16 @@
 import { adoIsOn } from '../../../shared/ado.js';
 import { addTask } from './actions.js';
 import { NAV_KEYS, TOUCH, VALUE } from './constants.js';
-import { peoplePlaceOn } from './ws.js';
+import { embedded, peoplePlaceOn, ws } from './ws.js';
+import { buildsOn } from './tandem-build.js';
+import { queueAgentRun } from './focus.js';
+import { placeName } from '../../../shared/sent.js';
+import { toast } from './overlays.js';
 import { hideTip } from './events.js';
 import { closeMenu, showHelp } from './overlays.js';
 import { parseQuick } from './quick-add.js';
 import { takePasted } from './paste.js';
-import { defaultListId, isWaiting, listById, orderedLists, saveUi, state, ui } from './state.js';
+import { commit, defaultListId, isWaiting, listById, orderedLists, saveUi, state, ui } from './state.js';
 import { col, setView } from './render.js';
 import { $, esc, fmtLong, todayStr } from './util.js';
 import { nameOf, refOf } from './directory-model.js';
@@ -26,8 +30,12 @@ function openCmd(){
   cmd.classList.add('open'); cmdAdded = '';
   cmdInput.value = ''; cmdPreview();
   setCheat(!!ui.cheat, false);
+  const sk = $('#cmdSendKey');
+  if (sk){ sk.hidden = !canSend(); sk.innerHTML = `<kbd>Ctrl Enter</kbd> add and send to ${esc(placeName('builds'))}`; }
   cmdInput.focus();
 }
+// Tasks 13.4.0: Ctrl+Enter (Cmd+Enter) adds the task and sends it to the agents in one go, without leaving Tasks.
+const canSend = () => embedded && buildsOn() && !!ws;
 function closeCmd(){
   cmd.classList.remove('open');
   if (cmdReturn && cmdReturn.isConnected && cmdReturn !== document.body) cmdReturn.focus({preventScroll: true});
@@ -122,7 +130,13 @@ cmdInput.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === '/'){ e.preventDefault(); setCheat(cheat.hidden); return; }
   if (e.key === 'Enter'){
     e.preventDefault();
-    const t = addTask(cmdInput.value, {...(toToday() ? {focusOn: todayStr()} : {}), item: takePasted(cmdInput)});
+    const send = (e.ctrlKey || e.metaKey) && canSend();
+    // Sent work is being done, so it goes on Today, not To sort.
+    const t = addTask(cmdInput.value, {...(toToday() || send ? {focusOn: todayStr()} : {}), item: takePasted(cmdInput)});
+    if (t && send){
+      if (!t.value){ t.value = 3; t.effort = t.effort || 'M'; commit(); }
+      toast(queueAgentRun(t) ? `Added and sent to ${placeName('builds')}. Its progress shows on the task.` : `Added, but could not send it to ${placeName('builds')}. Try again from the task.`);
+    }
     if (t){ cmdAdded = t.title; cmdInput.value = ''; cmdPreview(); }
   }
 });

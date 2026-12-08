@@ -7,6 +7,7 @@
    Builds' summary card `tasks` has one row per run: {id: <task id>, title: <the part sent>, note, route, flag, station,
    state, folder, file}. runsOf is pure (test/agent-runs.test.mjs); the drawer and rows call runsFor. */
 import { docHtml } from '../../../shared/doc-html.js';
+import { forgetSends, pendingSends } from './tandem-build.js';
 
 const STATES = new Set(['run', 'gate', 'stuck', 'idle', 'done', 'starting']);
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -20,7 +21,8 @@ export function runsOf(env) {
   for (const r of card.rows.slice(0, 100)) {
     if (!r || typeof r.id !== 'string' || !r.id) continue;
     const run = { title: str(r.title, 160) || 'Agent run', note: str(r.note, 80), route: str(r.route, 200), station: str(r.station, 40),
-      state: STATES.has(r.state) ? r.state : 'idle', folder: str(r.folder, 200), file: /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.md$/.test(r.file || '') ? r.file : '', at: Number(r.at) || 0 };
+      state: STATES.has(r.state) ? r.state : 'idle', folder: str(r.folder, 200), file: /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.md$/.test(r.file || '') ? r.file : '', at: Number(r.at) || 0,
+      ...(str(r.send, 40) ? { send: str(r.send, 40) } : {}) };
     if (!out.has(r.id)) out.set(r.id, []);
     out.get(r.id).push(run);
   }
@@ -38,8 +40,12 @@ export function chipOf(runs) {
 
 let runs = new Map();
 /** Read from the Builds summary envelope (agent-queue.js passes every read here). */
-export function setRunsEnv(env) { runs = runsOf(env); }
-export const runsFor = id => runs.get(id) || [];
+export function setRunsEnv(env) {
+  runs = runsOf(env);
+  forgetSends(new Set([...runs.values()].flat().map(r => r.send).filter(Boolean)));
+}
+/* Tasks 13.4.0: a send queued here (Card sort's G, Ctrl+Enter) shows as Sending until Builds links its run. */
+export const runsFor = id => [...pendingSends().filter(p => p.task === id).map(p => ({ title: p.part || 'Agent run', note: 'Sending', route: '', station: 'Sending', state: 'starting', folder: '', file: '', at: p.at })), ...(runs.get(id) || [])];
 
 /* Previews: a run's document, read through the opencode connector's file.read (the same action Builds and Notes use)
    when you open it, and kept for the page. */

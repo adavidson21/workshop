@@ -20,6 +20,7 @@ import { dp } from './dayplan.js';
 import { isWorkday, nextWorkday, toMin } from './dayplan-model.js';
 import { embedded, ready, ws } from './ws.js';
 import { ICON } from './constants.js';
+import { addPending, buildText } from './tandem-build.js';
 
 const PREFS_KEY = 'tasks.focus';   // this device only: the wrap-up reminder
 const REMIND_BEFORE_MIN = 30;
@@ -56,6 +57,20 @@ async function focusBoot(wsh, {render, status}){
   return fstore;
 }
 function save(){ if (fstore) fstore.schedule(); onChange(); }
+
+/* Tasks 13.4.0: send a task to Builds' agents from here, without leaving Tasks (Card sort's G, Quick add's
+   Ctrl+Enter): an accepted agent-run offer in Tasks' handoffs (focus-model.js offerAgentRun), saved with the focus
+   log. The row shows Sending until Builds links the run (tandem-build.js pending). Returns true when it was queued. */
+function queueAgentRun(t, part = ''){
+  const text = buildText(t, part);
+  if (!text || !fstore) return false;
+  const at = nowIso(), sendId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const h = F.offerAgentRun(log, {sendId, taskId: t.id, text, part: String(part || '').trim() || t.title}, todayStr(), at);
+  if (!h) return false;
+  addPending({id: h.id, task: t.id, part: h.payload.part || t.title, at: Date.now()});
+  save();
+  return true;
+}
 
 /* ---------- the active task ---------- */
 const activeId = () => F.activeOf(log, todayStr());
@@ -385,8 +400,9 @@ function openShutdown(){
           <input data-crumb="${t.id}" maxlength="${F.CRUMB_LEN}" autocomplete="off" placeholder="${esc((F.lastCrumb(t) || {}).text || 'Next step')}"></label>`).join('')}`
       : '<p class="soft">No unfinished tasks were started today.</p>')}
     ${sec(3, `Tomorrow's top 3 <span class="sd-when">${esc(fmtDay(next))}</span>`, pool.length
-      ? `<p class="soft">A first step for each pick is optional.</p><div class="sd-pick">${pool.map(t => `<div class="sd-pickrow"><label class="chk"><input type="checkbox" data-pick="${t.id}"${picked.has(t.id) ? ' checked' : ''}> <span>${esc(t.title)}</span></label>
-          <input class="sd-step" data-step="${t.id}" maxlength="${FIRST_STEP_LEN}" autocomplete="off" placeholder="First step (optional)" aria-label="First step for ${esc(t.title)}" value="${esc(t.firstStep || '')}"${picked.has(t.id) ? '' : ' hidden'}></div>`).join('')}</div>
+      ? `<div class="sd-pick">${pool.map(t => `<div class="sd-pickrow"><label class="chk"><input type="checkbox" data-pick="${t.id}"${picked.has(t.id) ? ' checked' : ''}> <span>${esc(t.title)}</span></label>
+          <button type="button" class="lnk sd-addstep" data-addstep="${t.id}"${picked.has(t.id) && !t.firstStep ? '' : ' hidden'}>Add a first step</button>
+          <input class="sd-step" data-step="${t.id}" maxlength="${FIRST_STEP_LEN}" autocomplete="off" placeholder="First step" aria-label="First step for ${esc(t.title)}" value="${esc(t.firstStep || '')}"${picked.has(t.id) && t.firstStep ? '' : ' hidden'}></div>`).join('')}</div>
         <p class="soft sd-over" hidden>More than 3 picked.</p>`
       : '<p class="soft">Nothing open.</p>')}
     <label class="chk sd-remind"><input type="checkbox" data-remind${prefs.remind ? ' checked' : ''}> Remind me on this device ${REMIND_BEFORE_MIN} minutes before my day ends (${esc(dp.sprint.dayEnd)}, set in Day settings)</label>
@@ -395,10 +411,22 @@ function openShutdown(){
     f => {
       const over = f.querySelector('.sd-over');
       const count = () => { if (over) over.hidden = f.querySelectorAll('[data-pick]:checked').length <= 3; };
+      // Tasks 13.4.0: ticks first. A first step opens only from its link (or shows when the task has one), and a
+      // receipt's text and kind only once it is ticked, so the wrap-up reads as a checklist, not a form.
+      f.addEventListener('click', e => {
+        const b = e.target.closest('[data-addstep]'); if (!b) return;
+        const step = f.querySelector(`[data-step="${CSS.escape(b.dataset.addstep)}"]`);
+        b.hidden = true;
+        if (step){ step.hidden = false; step.focus(); }
+      });
       f.addEventListener('change', e => {
+        if (e.target.dataset.rcpt !== undefined){ const row = e.target.closest('.sd-rcpt'); if (row) row.classList.toggle('on', e.target.checked); return; }
         if (e.target.dataset.pick === undefined) return;
-        const step = f.querySelector(`[data-step="${CSS.escape(e.target.dataset.pick)}"]`);
-        if (step) step.hidden = !e.target.checked;
+        const id = CSS.escape(e.target.dataset.pick);
+        const step = f.querySelector(`[data-step="${id}"]`), add = f.querySelector(`[data-addstep="${id}"]`);
+        const showStep = e.target.checked && step && step.value.trim();
+        if (step) step.hidden = !showStep;
+        if (add) add.hidden = !e.target.checked || !!showStep;
         count();
       });
       count();
@@ -455,7 +483,7 @@ const receiptsHere = () => embedded;
 const KIND_LABEL = {win: 'Win', growth: 'Learned', note: 'Note'};   // People's own labels for receipts about you
 function receiptRow(t, d){
   const h = F.receiptOffer(log, t.id, d), kind = h && h.payload ? h.payload.kind : 'win';
-  return `<div class="sd-rcpt"><label class="chk"><input type="checkbox" data-rcpt="${t.id}"${h ? ' checked' : ''} aria-label="Keep as a receipt"></label>
+  return `<div class="sd-rcpt${h ? ' on' : ''}"><label class="chk"><input type="checkbox" data-rcpt="${t.id}"${h ? ' checked' : ''} aria-label="Keep as a receipt"> <span class="sd-rtitle">${esc(t.title)}</span></label>
     <input data-rtext maxlength="2000" value="${esc(h ? h.text : t.title)}" aria-label="Receipt text">
     <select data-rkind aria-label="Kind">${F.HANDOFF_KINDS.map(k => `<option value="${k}"${k === kind ? ' selected' : ''}>${KIND_LABEL[k]}</option>`).join('')}</select></div>`;
 }
@@ -482,4 +510,4 @@ async function importFocus(bundle){
   return cols.length;
 }
 
-export { activeId, activeTask, askCrumb, focusCommand, focusTransition, imBack, makeSmaller, notNow, openStuck, stepAway, nextTask, focusBoot, focusDrawerClick, focusDrawerHtml, focusTaskClosed, fstore, importFocus, isActive, log as focusLog, logInterrupt, openShutdown, pauseTask, renderNow, rowCrumb, startNext, startTask, toggleStart };
+export { queueAgentRun, activeId, activeTask, askCrumb, focusCommand, focusTransition, imBack, makeSmaller, notNow, openStuck, stepAway, nextTask, focusBoot, focusDrawerClick, focusDrawerHtml, focusTaskClosed, fstore, importFocus, isActive, log as focusLog, logInterrupt, openShutdown, pauseTask, renderNow, rowCrumb, startNext, startTask, toggleStart };
