@@ -227,6 +227,8 @@ body:not(.rail-wide) .fd-n{display:block;font:700 .82rem/1 var(--sans);color:var
 .wf-missed{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.35rem;font-size:.84rem;color:var(--muted)}
 .wf-heads{display:inline-flex;align-items:center;gap:.35rem;font-size:.84rem;color:var(--ink)}
 .wf-act{min-height:1.9rem;padding:.2rem .65rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:500 .8rem var(--sans);cursor:pointer}
+.wf-hold{margin-left:.35rem;min-height:1.9rem;padding:.2rem .7rem;border:1px solid var(--accent);border-radius:999px;background:var(--surface);color:var(--ink);font:600 .8rem var(--sans);cursor:pointer;white-space:nowrap}
+.wf-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wf-act.ghost{border-color:transparent;background:none;color:var(--muted)}
 .wf-menu{position:absolute;z-index:55;top:calc(100% + 6px);right:0;min-width:16rem;max-width:min(24rem,calc(100vw - 24px));padding:.35rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-lg);animation:wffade .14s ease}
 .wf-menu ul{list-style:none;margin:0;padding:0}

@@ -607,7 +607,7 @@ function watchPrompts() {
    Builds' `held` summary card. After a focus span ends, "While you were focused" sits on top of the Inbox. */
 const DIGEST_KEY = 'workshop.dispatch.digestDismissed';
 const focusWatch = watchFocus(ws, f => { if (holder) holder.sync(f); updateBadge(); refreshDigest(); schedule(); });
-holder = createHolder(ws, { watch: focusWatch, label: n => `${n} Builds update${n === 1 ? '' : 's'} waiting`, route: 'lanes', onChange: () => publishSummary() });
+holder = createHolder(ws, { watch: focusWatch, label: n => `${n} Builds update${n === 1 ? '' : 's'} waiting`, route: 'lanes', onChange: () => { publishSummary(); schedule(); } });
 let digestApps = null;
 async function refreshDigest() {
   const f = focusWatch.current, d = new Date();
@@ -743,6 +743,8 @@ const ENTERS = [
 // Replace the page, keeping focus and the caret in whatever the user was typing in.
 let lastHtml = null, lastFirst = null, stationCounts = {};
 function paint() {
+  // Workshop 1.37.0 (Ledger review 5A): the Ledger says when focus is holding alerts; runs that need you still show.
+  S.holding = holder && holder.held && holder.count ? { count: holder.count, until: (holder.focus && (holder.focus.span ? holder.focus.span.end : holder.focus.until)) || '' } : null;
   S.now = Date.now();
   S.today = dayKey(new Date());
   S.yest = dayKey(new Date(S.now - 864e5));

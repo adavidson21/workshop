@@ -210,3 +210,12 @@ test('Builds 9.1.0: Check again leads on a build that sat a day or whose base mo
   assert.match(publishHtml(it), /Checked again 5 min ago: build and tests passed\. Brought in the latest/);
   delete S.D.publish;
 });
+
+test('Workshop 1.37.0: while focus holds alerts the Ledger says so, and the runs that need you still show', () => {
+  S.holding = { count: 3, until: '12:00' };
+  const html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, /<span class="lg-hn">Holding 3<\/span> Focus: 3 alerts wait until 12:00\./);
+  assert.match(html, /lg-g-mine/, 'Needs you is still listed');
+  S.holding = null;
+  assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /lg-holding/);
+});

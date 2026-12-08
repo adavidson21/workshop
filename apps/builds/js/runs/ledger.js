@@ -253,7 +253,8 @@ export function ledgerHtml(data, sel, panel, view) {
   const wide = !!(panel && view && view.sideWide);
   const grip = wide ? '' : `<div class="lg-grip" role="separator" aria-orientation="vertical" tabindex="0" data-side-grip="1" aria-label="Resize the details panel" ` +
     `title="Drag to resize. Double-click for the default width."${w ? ` aria-valuenow="${w}"` : ''}></div>`;
-  return `<div class="ln-body lg-body">${stripHtml(stripData(fd))}<div class="lg lg-list${panel ? ' has-panel' : ''}${wide ? ' wide' : ''}"${w ? ` style="--lg-side-w:${w}px"` : ''}>` +
+  const hold = S.holding ? `<p class="lg-holding" role="status"><span class="lg-hn">Holding ${S.holding.count}</span> Focus: ${S.holding.count === 1 ? 'one alert waits' : S.holding.count + ' alerts wait'} until ${h(S.holding.until || 'it ends')}. Runs that need you still show here and on the badge.</p>` : '';
+  return `<div class="ln-body lg-body">${hold}${stripHtml(stripData(fd))}<div class="lg lg-list${panel ? ' has-panel' : ''}${wide ? ' wide' : ''}"${w ? ` style="--lg-side-w:${w}px"` : ''}>` +
     `<nav class="lg-left" aria-label="Runs">${runsHtml(data, sel, fd.delivered || [])}</nav>` +
     (panel ? `<div class="lg-side">${grip}${panel}</div>` : '') + '</div>' + epicsHtml(fd, sel) + '</div>';
 }
