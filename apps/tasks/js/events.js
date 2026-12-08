@@ -51,7 +51,11 @@ document.addEventListener('click', e => {
   if (t.closest('input.rename')) return;
   const m = t.closest('[data-menu]'); if (m){ e.stopPropagation(); openListMenu(m.dataset.menu, m); return; }
   const pm = t.closest('[data-pmenu]'); if (pm){ e.stopPropagation(); openPersonMenu(pm.dataset.pmenu, pm); return; }
-  const nv = t.closest('[data-nav]'); if (nv){ setView(nv.dataset.nav); return; }
+  // Tasks 13.5.0: All opens on the lens you used last (Ranked, Matrix or By list).
+  const nv = t.closest('[data-nav]');
+  if (nv){ if (nv.dataset.nav === 'all' && (ui.allLens === 'rank' || ui.allLens === 'eisen')){ setPlanWeek(true); setLens(ui.allLens); return; } setView(nv.dataset.nav); return; }
+  const al = t.closest('[data-alllens]');
+  if (al){ const k = al.dataset.alllens; ui.allLens = k; saveUi(); if (k === 'list') setView('all'); else { setPlanWeek(true); setLens(k); } return; }
   if (t.closest('[data-sortrun]')){ openSortRun(); return; }
   const v = t.closest('[data-view]'); if (v){ setView(v.dataset.view); return; }
   // Today's day arrows: the plan for the working day before or after (the Day view).
@@ -294,10 +298,10 @@ export { applySide, closeSide, hideTip, placeTip, tipFor };
 /* Today's width (Tasks 9.1.0): drag the Today column's left edge, or use the arrow keys on it; double-click resets.
    The width is kept per browser (ui.todayW) and capped so To sort and Up next keep room. */
 const TW_MIN = 320;
-function twMax(grid){ return Math.max(TW_MIN, grid.clientWidth - 580); }   // To sort and Up next keep their 15rem and 17rem
+function twMax(grid){ return Math.max(TW_MIN, grid.clientWidth - 290); }   // the To sort and Up next column keeps its 16rem (Tasks 13.5.0)
 function setTodayW(grid, w){
-  if (w == null){ delete ui.todayW; grid.style.removeProperty('--tw'); }
-  else { ui.todayW = Math.round(Math.max(TW_MIN, Math.min(twMax(grid), w))); grid.style.setProperty('--tw', ui.todayW + 'px'); }
+  if (w == null){ delete ui.todayW; grid.style.removeProperty('--tw'); grid.classList.remove('tw'); }
+  else { ui.todayW = Math.round(Math.max(TW_MIN, Math.min(twMax(grid), w))); grid.style.setProperty('--tw', ui.todayW + 'px'); grid.classList.add('tw'); }
 }
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest('.t3grip'); if (!g || e.button !== 0) return;

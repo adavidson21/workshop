@@ -46,6 +46,15 @@ import { refreshSummary } from './storage.js';
 // Inside the shell the rail names the app (no second logo), and the shell owns the light/dark toggle, the service worker, Alt+<n> and Ctrl+K.
 // On its own page, Tasks gets the same top bar as the other tools (crumbs and the toggle) and registers the worker itself.
 if (embedded) document.body.classList.add('embedded');
+/* Tasks 13.5.0 (UX review 11A): inside Workshop, Workshop's rail is the sidebar, so Tasks drops its own. Its places
+   are tabs at the top of the page (render.js renderSide), and its files, work item sync and Settings buttons sit at
+   the right of that bar. On Tasks' own site the sidebar stays. */
+if (embedded){
+  document.getElementById('app').classList.add('nosb');
+  const top = document.getElementById('ptop'), tools = document.getElementById('ptools');
+  for (const id of ['syncBtn', 'adoBtn', 'setBtn']){ const b = document.getElementById(id); if (b) tools.append(b); }
+  top.hidden = false;
+}
 else { mountBar('Tasks'); if (window.WorkshopSw) WorkshopSw.register((msg, label, fn) => toast(msg, label, fn, 30000)); }
 
 // From the shell, through the SDK: deep links (#/tasks/task/<id>), palette commands, ADO status.

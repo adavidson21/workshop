@@ -20,6 +20,7 @@ import { fmt12, repeatLabel, sprintInfo, sprintsOn } from './dayplan-model.js';
 import { peopleFilter, renderArchive, renderPeople, renderToday } from './views.js';
 import { renderAll } from './all-view.js';
 import { chipOf, runsFor } from './agent-runs.js';
+import { agentNote } from './agent-queue.js';
 import { activeTask, isActive, nextTask, renderNow, rowCrumb } from './focus.js';
 import { namesOf } from './directory-model.js';
 import { rowShown } from './row-fields-model.js';
@@ -132,13 +133,21 @@ function renderWaiting(){
 }
 
 /* sidebar */
+/* Tasks 13.5.0 (UX review 6A): Handed off shows once something is handed to someone (or while you are on it). Until
+   then Today's Waiting on others covers it. */
+const handedOn = () => peoplePlaceOn() && (state.view === 'people' || state.tasks.some(t => !t.done && (t.who || []).length));
 function renderSide(){
-  const nav = NAV_OF(state.view);
+  // Tasks 13.5.0 (UX review 4A): the week's ranking is a lens of All, so it lights All.
+  const nav = state.view === 'today' && planWeek() ? 'all' : NAV_OF(state.view);
   const inbox = inboxQueue().length;
   const tips = {today: `Today: To sort, Up next and Today${inbox ? `. ${inbox} to sort` : ''}. Shortcut: 1 (3 To sort, 2 plan the day)`};
   // Three places (Tasks 10.5.0): Today is where the day happens (its Day plan and the week's ranking included),
   // People and Done are for review. One count, on Today: what is waiting to be sorted. Lists are a filter under the page title.
-  $('#snav').innerHTML = NAV.filter(([k]) => k !== 'people' || peoplePlaceOn()).map(([k, label, ic, key]) => `<button class="sitem${nav === k ? ' on' : ''}" data-nav="${k}" aria-current="${nav === k ? 'page' : 'false'}" data-tip="${tips[k] || `${label}. Shortcut: ${key}`}">${ic}<span class="lbl">${label}</span>${
+  const places = NAV.filter(([k]) => k !== 'people' || (embedded ? handedOn() : peoplePlaceOn()));
+  const tabs = $('#ptabs');
+  if (tabs && embedded) tabs.innerHTML = places.map(([k, label, , key]) => `<button class="ptab${nav === k ? ' on' : ''}" data-nav="${k}" aria-current="${nav === k ? 'page' : 'false'}" data-tip="${esc(tips[k] || `${label}. Shortcut: ${key}`)}">${k === 'all' ? 'All' : label}${
+    k === 'today' && inbox ? `<span class="badge" aria-label="${inbox} to sort">${inbox}</span>` : ''}</button>`).join('');
+  $('#snav').innerHTML = places.map(([k, label, ic, key]) => `<button class="sitem${nav === k ? ' on' : ''}" data-nav="${k}" aria-current="${nav === k ? 'page' : 'false'}" data-tip="${tips[k] || `${label}. Shortcut: ${key}`}">${ic}<span class="lbl">${label}</span>${
     k === 'today' && inbox ? `<span class="badge" aria-label="${inbox} to sort">${inbox}</span>` : ''}</button>`).join('');
   if (!$('#slists')) return;
   // Counts follow the PR filter, so a hidden Team PR doesn't count anywhere. The Pull requests list counts all of
@@ -180,24 +189,30 @@ function sprintPill(){
 // The day stepper: Today in the middle, the arrows open the plan for the working day before or after (Day view).
 const dayStepper = () => `<div class="dstep" role="group" aria-label="Day"><button class="ibtn" data-dayjump="prev" aria-label="Previous working day" data-tip="Previous working day">${ICON.chevL}</button>`
   + `<span class="dstep-l">Today</span><button class="ibtn" data-dayjump="next" aria-label="Next working day" data-tip="Next working day">${ICON.chevR}</button></div>`;
+/* Tasks 13.5.0 (UX review 5B): the day plan is a mode of Today, not a page of its own: List shows Today's columns,
+   Day plan lays the same Today tasks into the day's blocks. Both headers carry this switch. */
+const dayModeHtml = isDay => `<div class="lens range daymode" role="tablist" aria-label="Show Today as">${[['today', 'List', 'Today as a list: To sort, Up next and Today. Shortcut: 1'], ['day', 'Day plan', 'Today laid into time blocks. Shortcut: 2']]
+  .map(([k, n, tip]) => { const on = (k === 'day') === isDay; return `<button data-view="${k}" role="tab" aria-selected="${on}" data-tip="${tip}"${on ? ' class="on"' : ''}>${n}</button>`; }).join('')}</div>`;
 function renderHead(){
   const v = state.view;
   const week = v === 'today' && planWeek();
   // Today's page is named for the day (Tasks 9.0.0): "Wednesday", with the date beside it.
   const now = new Date();
-  const title = week ? 'This week' : v === 'today' ? now.toLocaleDateString(undefined, {weekday: 'long'}) : {people: 'Handed off', archive: 'Done', all: 'All tasks'}[v];
+  const title = week ? 'All tasks' : v === 'today' ? now.toLocaleDateString(undefined, {weekday: 'long'}) : {people: 'Handed off', archive: 'Done', all: 'All tasks'}[v];
   if (v === 'day') return dayHead();
   let sub = esc(scopeLabel()), tools = '', date = '', pills = '';
-  // Today and This week are one page at two ranges (Tasks 10.5.0), so sorting and ranking never need a tab switch.
-  const range = v === 'today' ? `<div class="lens range" role="tablist" aria-label="Range">${[['off', 'Today', 'The day: To sort, Up next and Today'], ['on', 'This week', 'Everything open, ranked against your weekly capacity. Shortcut: 4']]
-    .map(([k, n, tip]) => { const on = (k === 'on') === week; return `<button data-planweek="${k}" role="tab" aria-selected="${on}" data-tip="${tip}"${on ? ' class="on"' : ''}>${n}</button>`; }).join('')}</div>` : '';
-  if (week){ sub = esc(scopeLabel()); tools = range; }
+  // Tasks 13.5.0 (UX review 4A): This week and All tasks are one page, All, with three lenses: Ranked (the week's
+  // capacity line), Matrix and By list. Today is only the day.
+  const cur = week ? (state.lens === 'eisen' ? 'eisen' : 'rank') : 'list';
+  const lenses = week || v === 'all' ? `<div class="lens range" role="tablist" aria-label="Show">${[['rank', 'Ranked', 'Everything open, ranked against your weekly capacity. Shortcut: 4'], ['eisen', 'Matrix', 'The Eisenhower matrix: do first, schedule, hand off'], ['list', 'By list', 'Every task by list, with filters']]
+    .map(([k, n, tip]) => `<button data-alllens="${k}" role="tab" aria-selected="${k === cur}" data-tip="${tip}"${k === cur ? ' class="on"' : ''}>${n}</button>`).join('')}</div>` : '';
+  if (week){ sub = esc(scopeLabel()); tools = lenses; }
+  else if (v === 'all') tools = lenses;
   else if (v === 'today'){
     date = now.toLocaleDateString(undefined, {month: 'long', day: 'numeric'});
     pills = sprintPill();
     const nx = !activeTask() && nextTask();
-    tools = range + dayStepper() + (nx ? hbtn(ICON.play, `Start: ${nx.title}. Shortcut: S`, 'data-now="startnext"') : '')
-      + lbtn(ICON.day, 'Plan the day', 'Plan the day in time blocks. Shortcut: 2', 'data-view="day"')
+    tools = dayModeHtml(false) + dayStepper() + (nx ? hbtn(ICON.play, `Start: ${nx.title}. Shortcut: S`, 'data-now="startnext"') : '')
       + lbtn(ICON.moon, 'Wrap up', "Wrap up: breadcrumbs and tomorrow's top 3", 'data-shutdown');
   }
   if (v === 'archive') sub += ` · ${state.tasks.filter(t => t.done && scopeListIds().includes(t.listId)).length} done`;
@@ -236,7 +251,8 @@ function row(t, o = {}){
   if (t.item && t.item.system !== 'github' && adoIsOn() && !t.done && on('ado') && embedded && !pv){ const sl = buildsFor(t.item.id); if (sl) meta += sig(ICON.board, `${buildsLabel(sl)}. Open the task to go there.`, 'builds'); }
   if (t.item && !t.done && on('agent')) meta += pv ? (pv.agent || '') : engChip(t.item.id);
   // Its agent runs (Tasks 13.0.0, agent-runs.js): where the work it sent is on the floor; amber when it waits on you.
-  if (!t.done && !pv && on('agent')){ const c = chipOf(runsFor(t.id)); if (c) meta += sig(ICON.bolt, c.tip + '. Open the task to see it.', c.state === 'gate' ? 'acc' : c.state === 'stuck' ? 'bad' : 'agentrun', c.text); }
+  // Tasks 13.5.0: when it waits on you, the chip says what for ("Publish", "Review root cause").
+  if (!t.done && !pv && on('agent')){ const c = chipOf(runsFor(t.id)); if (c) meta += sig(ICON.bolt, c.tip + '. Open the task to see it.', c.state === 'gate' ? 'acc' : c.state === 'stuck' ? 'bad' : 'agentrun', (c.state === 'gate' && agentNote(c.folder)) || c.text); }
   if (t.recur && on('repeat')){
     const item = dp.recurring.find(r => r.id === t.recur.id);
     const tip = item ? repeatLabel(item) + (t.recur.sprint ? `: sprint ${t.recur.sprint}` : '') : `Every sprint${t.recur.sprint ? `: sprint ${t.recur.sprint}` : ''}`;
@@ -324,4 +340,4 @@ function capacityCut(open){
   return {cut, sum};
 }
 
-export { weekCapacity, weekFocusHours, col, focusCol, inboxOpen, planWeek, setPlanWeek, setCol, setInboxOpen, setLens, app, capacityCut, scopeLabel, doneGroup, doneOpen, drawer, emptyHTML, main, openQuad, render, row, sel, setDoneOpen, setOpenQuad, setScope, setSel, setView, setWeekOff, weekOff };
+export { dayModeHtml, weekCapacity, weekFocusHours, col, focusCol, inboxOpen, planWeek, setPlanWeek, setCol, setInboxOpen, setLens, app, capacityCut, scopeLabel, doneGroup, doneOpen, drawer, emptyHTML, main, openQuad, render, row, sel, setDoneOpen, setOpenQuad, setScope, setSel, setView, setWeekOff, weekOff };

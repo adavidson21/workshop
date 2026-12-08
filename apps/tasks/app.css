@@ -1422,3 +1422,34 @@ button.hpill:hover{color:var(--ink);background:var(--surface);border-color:var(-
 @keyframes apulse{50%{opacity:.35}}
 :root[data-theme=dark] .arun.s-gate .arun-w{color:#f0c46b}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .arun.s-gate .arun-w{color:#f0c46b}}
+
+/* Tasks 13.5.0 (UX review 11A): inside Workshop there is no Tasks sidebar. Its places are tabs at the top of the page,
+   with the files, work item sync and Settings buttons at the right of the same bar. */
+.ptop{display:flex;align-items:center;gap:.75rem;padding:.7rem var(--gutter) 0;min-height:2.9rem}
+.ptop[hidden]{display:none}
+.ptabs{display:flex;gap:.2rem;flex-wrap:wrap;flex:1;min-width:0}
+.ptab{display:inline-flex;align-items:center;gap:.4rem;min-height:2.1rem;padding:.3rem .8rem;border-radius:999px;color:var(--muted);font-weight:500;font-size:.92rem;white-space:nowrap}
+.ptab:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.ptab.on{color:var(--ink);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.ptab .badge{font-family:var(--mono);font-size:.72rem;min-width:1.3rem;text-align:center;padding:0 .35rem;border-radius:4px;background:var(--accent);color:var(--on-accent)}
+.ptools{display:flex;align-items:center;gap:.25rem}
+.ptools .setbtn .lbl{display:none}
+.app.nosb{grid-template-columns:minmax(0,1fr) auto}
+.app.nosb .side,.app.nosb .scrim,.app.nosb .phead .menu-btn{display:none}
+.app.nosb .phead{padding-top:.9rem}
+
+/* Tasks 13.5.0 (UX review 2A): Today is the wide column. To sort and Up next stack on its left, so titles and each
+   run's step have room. Its left edge still resizes it (ui.todayW). */
+@container today3 (min-width:901px){
+  .today3:not(.lensed),.today3.inbox-held:not(.lensed){grid-template-columns:minmax(16rem,22rem) minmax(22rem,var(--tw,1fr));grid-template-areas:"inbox today" "rank today";grid-template-rows:auto 1fr;row-gap:1.6rem}
+  .today3.tw:not(.lensed){grid-template-columns:minmax(16rem,1fr) minmax(20rem,var(--tw))}
+  .today3:not(.lensed) .col-inbox{grid-area:inbox}
+  .today3:not(.lensed) .col-rank{grid-area:rank}
+  .today3:not(.lensed) .col-today{grid-area:today}
+  .today3:not(.lensed) .col.rail{position:static;width:auto;justify-self:stretch}
+  .today3:not(.lensed) .col.rail .railbtn{flex-direction:row;justify-content:flex-start;width:auto;padding:.45rem .7rem}
+  .today3:not(.lensed) .col.rail .railbtn .rl{writing-mode:horizontal-tb;transform:none}
+}
+.tagents.other{margin:.6rem 0 .2rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tagents.other .agent-open{padding:.55rem .2rem;font-size:.88rem;color:var(--ink)}
+.tagents.other .aoth{color:var(--muted);margin-right:.35rem}

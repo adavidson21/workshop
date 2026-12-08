@@ -770,9 +770,15 @@ def main():
         # ---------- Places (Tasks 8.0.0): Plan week in the sidebar, the drawer closes on a new place, Done renders ----------
         some0 = pg.evaluate(f"() => {P}.state.tasks.find(t => !t.done && t.value && t.effort && !t.waiting && !t.pr).id")
         pg.evaluate(f"id => {P}.openDrawer(id)", some0); pg.wait_for_timeout(200)
-        pg.click('#phead .range [data-planweek=on]'); pg.wait_for_timeout(300)
-        check('This week from the range toggle closes an open task', not pg.evaluate("document.getElementById('app').classList.contains('drawer-open')"))
-        check('This week is Today at a wider range: its own title and address, Today stays lit in the sidebar', pg.inner_text('#phead h1') == 'This week' and pg.locator('#snav .sitem.on[data-nav=today]').count() == 1 and pg.locator('#phead .range [data-planweek=on].on').count() == 1
+        # Tasks 13.5.0 (UX review 4A): the week's ranking is the Ranked lens of All (This week and All tasks are one page).
+        check('Today has no This week toggle any more', pg.locator('#phead [data-planweek]').count() == 0 and pg.locator('#phead [data-alllens]').count() == 0)
+        pg.click('#snav [data-nav="all"]'); pg.wait_for_timeout(200)
+        pg.evaluate(f"id => {P}.openDrawer(id)", some0); pg.wait_for_timeout(200)
+        check('All has three lenses: Ranked, Matrix and By list', pg.eval_on_selector_all('#phead [data-alllens]', 'els => els.map(e => e.dataset.alllens)') == ['rank', 'eisen', 'list']
+              and pg.locator('#phead [data-alllens=list].on').count() == 1)
+        pg.click('#phead [data-alllens=rank]'); pg.wait_for_timeout(300)
+        check('Ranked closes an open task', not pg.evaluate("document.getElementById('app').classList.contains('drawer-open')"))
+        check('Ranked is the week: titled All tasks, All lit in the sidebar, the planweek page and address', pg.inner_text('#phead h1') == 'All tasks' and pg.locator('#snav .sitem.on[data-nav=all]').count() == 1 and pg.locator('#phead [data-alllens=rank].on').count() == 1
               and pg.locator('.today3.planweek').count() == 1 and pg.url.endswith('#/plan-week'))
         some = pg.evaluate(f"() => {P}.state.tasks.find(t => !t.done && t.value && t.effort && !t.waiting && !t.pr).id")
         pg.evaluate(f"id => {P}.openDrawer(id)", some); pg.wait_for_timeout(200)
@@ -780,7 +786,7 @@ def main():
         pg.click('#snav .sitem[data-nav=people]'); pg.wait_for_timeout(300)
         check('going to another place closes the drawer', not pg.evaluate("document.getElementById('app').classList.contains('drawer-open')") and pg.url.endswith('#/people'))
         pg.go_back(); pg.wait_for_timeout(400)
-        check('Back returns to Week (not to the drawer)', pg.inner_text('#phead h1') == 'This week' and pg.url.endswith('#/plan-week'))
+        check('Back returns to Week (not to the drawer)', pg.inner_text('#phead h1') == 'All tasks' and pg.url.endswith('#/plan-week'))
         pg.click('#snav .sitem[data-nav=today]'); pg.wait_for_timeout(300)
         check('Today in the sidebar leaves Week', pg.inner_text('#phead h1') == pg.evaluate("new Date().toLocaleDateString(undefined, {weekday: 'long'})") and pg.locator('.today3.planweek').count() == 0 and pg.url.endswith('#/today'))
         pg.click('#snav .sitem[data-nav=archive]'); pg.wait_for_timeout(300)

@@ -35,7 +35,7 @@ export function chipOf(runs) {
   if (!runs || !runs.length) return null;
   const pick = runs.find(r => r.state === 'gate') || runs.find(r => r.state === 'stuck') || runs.find(r => r.state === 'run') || runs[0];
   const more = runs.length - 1;
-  return { state: pick.state, text: pick.state === 'done' ? 'Agents done' : pick.station || 'Agents', tip: `${pick.title}: ${pick.note || pick.station}${more ? ` (and ${more} more run${more === 1 ? '' : 's'})` : ''}` };
+  return { state: pick.state, folder: pick.folder, text: pick.state === 'done' ? 'Agents done' : pick.station || 'Agents', tip: `${pick.title}: ${pick.note || pick.station}${more ? ` (and ${more} more run${more === 1 ? '' : 's'})` : ''}` };
 }
 
 let runs = new Map();
@@ -44,6 +44,8 @@ export function setRunsEnv(env) {
   runs = runsOf(env);
   forgetSends(new Set([...runs.values()].flat().map(r => r.send).filter(Boolean)));
 }
+/** The .work folders of runs started from tasks (Today leaves those off its Other agent work row). */
+export const runFolders = () => new Set([...runs.values()].flat().map(r => r.folder).filter(Boolean));
 /* Tasks 13.4.0: a send queued here (Card sort's G, Ctrl+Enter) shows as Sending until Builds links its run. */
 export const runsFor = id => [...pendingSends().filter(p => p.task === id).map(p => ({ title: p.part || 'Agent run', note: 'Sending', route: '', station: 'Sending', state: 'starting', folder: '', file: '', at: p.at })), ...(runs.get(id) || [])];
 
