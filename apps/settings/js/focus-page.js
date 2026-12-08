@@ -130,7 +130,7 @@ export async function mountFocus({ ws, el, toast, now = () => new Date() }) {
         </div>
         <div class="cfg-row cfg-check"><input type="checkbox" id="fhDp" data-dp${val.dayplanOverride ? ' checked' : ''}><label for="fhDp">Day plan can override</label>
           <p class="cfg-help">On a day where Tasks' Day plan has Focus or Lunch sections, they replace these hours for that day.</p></div>
-        <div class="cfg-row cfg-check"><input type="checkbox" id="fhAfter" data-after${val.afterEnd !== false ? ' checked' : ''}><label for="fhAfter">After my day ends</label>
+        <div class="cfg-row cfg-check"><input type="checkbox" id="fhAfter" data-after${val.afterEnd === true ? ' checked' : ''}><label for="fhAfter">After my day ends</label>
           <p class="cfg-help">From your day's end until the next morning, badges and pickups wait, like at lunch. The end time comes from Tasks' Day settings (Day ends); the morning ends at Day starts or your first focus block.</p></div>
         <p class="fh-preview" aria-live="polite">${esc(previewText(val, dayplan, now()))}</p>
         <div class="acts left"><button class="btn primary" data-save${errors.length || saving ? ' disabled' : ''}>Save</button>

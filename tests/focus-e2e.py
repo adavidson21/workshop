@@ -110,6 +110,9 @@ def main():
         sf.click('.fh-exact > summary'); pg.wait_for_timeout(200)  # Exact times fold under the week grid (Settings UX v1)
         check('Settings shows the week grid with the default mornings painted', sf.locator('.fh-grid .fg-c.on[data-cell=mon]').count() == 6)
         check('Settings opens Focus hours with the defaults filled in', sf.locator('.fh-day[data-day=mon] input[data-f=start]').input_value() == '09:00' and sf.locator('.fh-day[data-day=sat] .fh-block').count() == 0)
+        # Workshop 1.37.0: focus hours start off, and holding after the day ends is opt in.
+        check('focus hours are off until you turn them on', not sf.locator('[data-on]').is_checked() and 'Focus hours are off' in sf.inner_text('.fh-preview') and not sf.locator('[data-after]').is_checked())
+        sf.check('[data-on]'); sf.check('[data-after]'); pg.wait_for_timeout(200)
         check('Settings previews today', 'Today: focus 09:00 to 12:00, lunch 12:00 to 13:00' in sf.inner_text('.fh-preview'))
         sf.click('.fh-day[data-day=tue] [data-add]'); pg.wait_for_timeout(200)
         sf.fill('.fh-day[data-day=tue] .fh-block >> nth=1 >> input[data-f=start]', '11:00'); sf.dispatch_event('.fh-day[data-day=tue] .fh-block >> nth=1 >> input[data-f=start]', 'change'); pg.wait_for_timeout(200)
@@ -117,11 +120,11 @@ def main():
         sf.click('.fh-day[data-day=tue] .fh-block >> nth=1 >> [data-remove]'); pg.wait_for_timeout(200)
         check('removing the block makes it valid again', sf.locator('[data-save][disabled]').count() == 0)
         sf.click('[data-save]'); pg.wait_for_timeout(1200); pg.clock.run_for(1000)
-        check('saving turns focus hours on: the bar shows Focus', wait_bar(pg, 'Focus'))
+        check('saving with the switch on turns focus hours on: the bar shows Focus', wait_bar(pg, 'Focus'))
         env = get(pg, 'settings', 'focus')
         check('settings.focus v1 is saved with the hours', env and env['schema'] == 'settings.focus' and env['meta']['enabled'] is True and env['meta']['week']['mon'] == [{'start': '09:00', 'end': '12:00'}])
 
-        # 3. Inside focus: badges hidden, Needs you shows only the blocking PR, held count, Peek.
+        # 3. Inside focus (Workshop 1.37.0): badges and Needs you still show everything; Holding N, Peek.
         summary_card(pg, 'tasks', {'id': 'blocking', 'kind': 'list', 'title': 'PRs blocked on you', 'rows': [{'id': 't1', 'title': 'PR 41: Fix the login timeout', 'route': 'task/t1', 'flag': 'urgent'}]})
         pg.evaluate("location.hash = '#/builds'"); pg.clock.run_for(2000); pg.wait_for_timeout(1200)
         pg.evaluate("location.hash = '#/settings'"); pg.wait_for_timeout(600)
@@ -130,15 +133,15 @@ def main():
         check('before focus a badge shows', pg.inner_text('.app-btn[data-app=settings] .badge') == '3')
         advance(pg, 10, 0)
         check('at 10:00 the bar says Focus until 12:00', wait_bar(pg, 'Focus until 12:00'))
-        check('during focus the badge is hidden', pg.locator('.app-btn[data-app=settings] .badge').is_hidden())
+        check('during focus the badge still shows', pg.inner_text('.app-btn[data-app=settings] .badge') == '3')
         summary_card(pg, 'home', {'id': 'held', 'kind': 'held', 'block': f'{DAY}T09:00', 'count': 2, 'label': '2 captures picked up', 'route': ''})
         pg.clock.run_for(61000)
         pg.wait_for_timeout(800)
-        check('the bar counts what apps hold', wait_bar(pg, '2 held'))
+        check('the bar says Holding 2 when apps hold alerts', wait_bar(pg, 'Holding 2'))
         pg.evaluate("location.hash = '#/home'"); pg.clock.run_for(61000); pg.wait_for_timeout(1000)
         hf = frame_of(pg, 'home'); txt = hf.inner_text('#app')
         if os.environ.get('DEBUG'): print('HOME:', txt[-900:])
-        check('Home Needs you during focus: only the blocking PR, the rest held until the span ends at 1:00', 'PR 41: Fix the login timeout' in txt and 'Decide on the export format' not in txt and '1 item held until 1:00' in txt)
+        check('Home Needs you during focus: everything still listed, blocking PR first, alerts wait until 1:00', 'PR 41: Fix the login timeout' in txt and 'Decide on the export format' in txt and txt.index('PR 41') < txt.index('Decide on the export format') and 'alerts wait until 1:00' in txt)
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
         pg.click('#wfocus .wf-btn'); pg.wait_for_timeout(200)
         pg.click('#wfocus [data-fx=peek]'); pg.wait_for_timeout(800)
@@ -275,7 +278,7 @@ def main():
         dp.clock.install(time=at(9, 59)); dp.clock.pause_at(at(10, 0))
         dp.goto(HUB + '/'); dp.clock.run_for(3000); dp.wait_for_timeout(800)
         dp.evaluate("""async () => { const {connect} = await import('/shared/workshop-sdk.js'); const F = await import('/shared/focus.js');
-          const ws = await connect({app: 'settings'}); await ws.data.put('focus', {schema: 'settings.focus', version: 1, rev: 0, items: [], deleted: {}, meta: F.defaults()});
+          const ws = await connect({app: 'settings'}); await ws.data.put('focus', {schema: 'settings.focus', version: 1, rev: 0, items: [], deleted: {}, meta: Object.assign(F.defaults(), {enabled: true, afterEnd: true})});
           // Tasks 12.0.0 hides personal tasks inside Workshop by default; this check counts one, so turn them on.
           const d = await connect({app: 'tasks'}); try { await d.appSettings.set({personalTasks: true}); } catch (e) {} }""")
         dp.evaluate("location.hash = '#/tasks'")
