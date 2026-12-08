@@ -12,6 +12,7 @@ import { h, md, itemForFolder, reviewHref } from './view.js';
 import { hasDraft } from './review-state.js';
 import { outsideMark } from '../../../../shared/outside.js';
 import { validationOf, flowsProduct } from './validation.js';
+import { recheckFailed, staleOf, recheckLineHtml } from './recheck.js';
 
 const KIND_NAMES = { fact: 'Fact', term: 'Term', repo: 'Repo', process: 'Process' };
 
@@ -77,7 +78,8 @@ export function untestedReasons(it) {
 export function readyClean(it) {
   const p = publishOf(it);
   return !!p && p.ready && !p.published && !p.questions.length && !p.ui.some(u => u.name !== 'before' && u.verdict === 'fail') && !(p.tests || []).some(t => t.name !== 'before' && t.verdict === 'fail') &&
-    !p.revising && !p.openMustFix && !hasDrafts(it) && !(validationOf(it) && validationOf(it).failing.length) && !untestedReasons(it).length;
+    !p.revising && !p.openMustFix && !hasDrafts(it) && !(validationOf(it) && validationOf(it).failing.length) && !untestedReasons(it).length &&
+    !recheckFailed(it) && !staleOf(it);
 }
 export const readyCleanCount = (items) => (items || []).filter(readyClean).length;
 
@@ -209,6 +211,12 @@ export function publishHtml(it) {
       `<div class="row"><button type="button" class="btn primary" data-ship-fix="${h(v.slug)}|${h(f.id)}|fail">Ask Tandem to fix it</button>` +
       `<button type="button" class="btn" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force) with the flow still failing, then opens each PR page">${busy ? 'Publishing…' : 'Ship anyway ' + outsideMark('git')}</button></div></div>`;
   }
+  // Builds 9.1.0: the last Check again found problems.
+  if (recheckFailed(it)) {
+    return `<div class="pub not-ready"><p class="sub-h"><span class="flag bad">Not ready</span> Checked again and it no longer passes</p>${recheckLineHtml(it)}` +
+      `${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}` +
+      `<div class="row"><button type="button" class="btn" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force) as it is, then opens each PR page">${busy ? 'Publishing…' : 'Ship anyway ' + outsideMark('git')}</button></div></div>`;
+  }
   const why = untestedReasons(it);
   if (why.length) {
     const cover = why.find(x => x.key === 'flows');
@@ -218,7 +226,7 @@ export function publishHtml(it) {
       `<div class="row">${cover ? `<button type="button" class="btn primary" data-ship-cover="${h(cover.product)}" title="Tandem writes a mocked end-to-end test for each flow with no test, as hands-off PRs">Write the missing tests</button>` : ''}` +
       `<button type="button" class="btn" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force) without that proof, then opens each PR page">${busy ? 'Publishing…' : 'Ship anyway ' + outsideMark('git')}</button></div></div>`;
   }
-  return `<div class="pub"><p class="sub-h">Ready to publish</p>${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}` +
+  return `<div class="pub"><p class="sub-h">Ready to publish</p>${recheckLineHtml(it)}${testsHtml(p)}${uiHtml(it, p)}${q}${codeHtml(it, p)}${tryItHtml(it)}` +
     `<div class="row"><button type="button" class="btn primary" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force), then opens each PR page with the text filled in">${busy ? 'Publishing…' : 'Publish ' + outsideMark('git')}</button>` +
     `<span class="dim">Pushes ${h(String(n))} branch${n === 1 ? '' : 'es'} and opens the PRs.</span></div></div>`;
 }

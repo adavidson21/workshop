@@ -166,3 +166,47 @@ test('the details panel: default width, a dragged width, and expanded over the l
   assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /wide|--lg-side-w/, 'no open run: no panel settings');
   S.view = undefined;
 });
+
+test('Builds 9.1.0: Check again leads on a build that sat a day or whose base moved, and a failed check blocks Publish', async () => {
+  const { staleOf, recheckLineHtml, staleTagHtml } = await import('../js/runs/recheck.js');
+  const { readyClean, publishHtml } = await import('../js/runs/factory.js');
+  const F = '41610-rate-limit-headers';
+  S.D.publish = { [F]: { ready: true, questions: [], ui: [], published: null } };
+  const it = card(F).it;
+  it.tests = { verdict: 'pass', passed: 3, failed: 0, flaky: 0, newTests: 0, acceptance: [], at: '2026-10-21T11:50:00Z' };
+  it.modifiedMs = S.now - 600000;
+  it.pr = (it.pr || []).map(p => ({ ...p, behind: 0 }));
+  assert.equal(staleOf(it), null, 'checked 10 minutes ago, base unchanged');
+  assert.equal(staleTagHtml(it), '');
+
+  it.tests.at = '2026-10-19T09:00:00Z';
+  it.modifiedMs = Date.parse('2026-10-19T09:00:00Z');
+  const s = staleOf(it);
+  assert.ok(s && s.old && !s.behind);
+  assert.match(s.text, /last checked 2 days ago/);
+  let html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, /<span class="lg-tag stale"[^>]*>Sat a while<\/span>/);
+  assert.match(html, new RegExp(`data-run="${F}" data-cmd="/recheck 41610"[^>]*>Check again</button><button type="button" class="btn" data-publish="${F}"`), 'Check again first, Publish still there but not primary');
+  assert.equal(readyClean(it), false, 'Publish all ready leaves it out');
+  assert.match(recheckLineHtml(it), /Last checked 2 days ago\. Check again brings it in/);
+
+  if (it.pr.length) {
+    it.tests.at = '2026-10-21T11:50:00Z'; it.modifiedMs = S.now - 600000;
+    it.pr[0].behind = 4; it.pr[0].target = 'main';
+    assert.match(staleOf(it).text, /^main has 4 new commits$/);
+    assert.match(staleTagHtml(it), />Base moved</);
+    it.pr[0].behind = 0;
+  }
+
+  it.recheck = { result: 'FAIL', at: '2026-10-21 11:55', atMs: S.now - 300000, baseMoved: true, repos: [{ repo: 'api', catchUp: 'clean', build: 'pass', unit: 'fail', tests: null, failing: ['RateLimitTests.Header'] }] };
+  html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, new RegExp(`data-lane-details="${F}">Check before publishing<`));
+  assert.match(html, />Check failed</);
+  assert.match(publishHtml(it), /Checked again and it no longer passes[\s\S]*api: RateLimitTests\.Header[\s\S]*Ship anyway/);
+
+  it.recheck = { result: 'PASS', at: '2026-10-21 11:55', atMs: S.now - 300000, baseMoved: true, repos: [] };
+  it.tests.at = '2026-10-19T09:00:00Z';
+  assert.equal(staleOf(it), null, 'a passing check resets the clock');
+  assert.match(publishHtml(it), /Checked again 5 min ago: build and tests passed\. Brought in the latest/);
+  delete S.D.publish;
+});

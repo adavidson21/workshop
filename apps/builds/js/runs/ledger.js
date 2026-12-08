@@ -14,6 +14,7 @@ import { flowOf, stepIndex, stepsOf } from './flows.js';
 import { KINDS, keyOf, onboardBodyHtml } from './lanes.js';
 import { floorData, rowsData, isStuck, epicsHtml } from './floor.js';
 import { publishAllHtml, publishOf, untestedReasons, mergeLabel } from './factory.js';
+import { staleOf, recheckFailed, recheckBtn, staleTagHtml, recheckLineHtml } from './recheck.js';
 import { validationOf, validationLine, validationState, flowsProduct } from './validation.js';
 import { asksFor } from './pages.js';
 import { liveHtml } from './live.js';
@@ -147,10 +148,12 @@ export function primaryHtml(c) {
   else if (it && c.station !== 'transit') {
     const p = publishOf(it), v = validationOf(it);
     // A failing flow or a build with no proof yet: its details say why and offer Fix it or Ship anyway.
-    if (p && p.ready && !p.published && ((v && v.failing.length) || untestedReasons(it).length)) return `<button type="button" class="btn primary" data-lane-details="${h(key)}">Check before publishing</button>`;
+    if (p && p.ready && !p.published && ((v && v.failing.length) || untestedReasons(it).length || recheckFailed(it))) return `<button type="button" class="btn primary" data-lane-details="${h(key)}">Check before publishing</button>`;
     if (p && p.ready && !p.published) {
       const busy = S.ui.busy && S.ui.busy['pub:' + it.folder];
-      return `<button type="button" class="btn primary" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force), then opens each PR page">${busy ? 'Publishing…' : (p.mode === 'merge' ? mergeLabel(it) : 'Publish') + ' ' + outsideMark('git')}</button>`;
+      // Builds 9.1.0: a build that sat or whose base moved leads with Check again; Publish stays one click away.
+      const stale = staleOf(it);
+      return (stale ? recheckBtn(it) : '') + `<button type="button" class="btn${stale ? '' : ' primary'}" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force), then opens each PR page">${busy ? 'Publishing…' : (p.mode === 'merge' ? mergeLabel(it) : 'Publish') + ' ' + outsideMark('git')}</button>`;
     }
     if (it.paused && it.id) return runBtn(it, '/resume ' + it.id, 'Resume');
     if (isStuck(it) && it.next && it.next.command) return runBtn(it, it.next.command, 'Retry');
@@ -183,8 +186,10 @@ function openHtml(c, steps) {
   const asks = c.it || c.session ? asksFor(c.folder, c.it ? '' : c.session) : '';
   const body = c.onboard ? onboardBodyHtml(c) : '';
   const manage = c.it ? manageHtml(c.it) : '';
+  const pub = c.it && publishOf(c.it);
+  const re = pub && pub.ready && !pub.published ? recheckLineHtml(c.it) : '';
   const turn = c.it ? `<p class="lg-status${c.mine ? ' mine' : ''}">${h(c.mine && c.action ? `Your turn: ${c.action}` : c.status || '')}</p>` : '';
-  return `<div class="lg-open">${turn}${asks ? `<div class="ln-asks">${asks}</div>` : ''}${timelineHtml(steps)}${liveHtml(sidOf(c), isBusy(s))}${body}` +
+  return `<div class="lg-open">${turn}${asks ? `<div class="ln-asks">${asks}</div>` : ''}${re}${timelineHtml(steps)}${liveHtml(sidOf(c), isBusy(s))}${body}` +
     `<div class="lg-ofoot"><button type="button" class="btn" data-lane-details="${h(key)}">Details</button>${c.folder ? `<button type="button" class="btn ghost" data-open-run="${h(c.folder)}">Open the run</button>` : ''}${manage}</div></div>`;
 }
 
@@ -200,8 +205,10 @@ function runRowHtml(r, sel) {
   const cls = c.mine ? ' mine' : live ? ' run' : '';
   const reason = c.mine && !live ? `<p class="lg-why">${h(c.status || '')}</p>` : !live && !c.mine && c.status && c.status !== where ? `<p class="lg-why dim">${h(c.status)}</p>` : '';
   const acts = primaryHtml(c) + (on ? '' : stopHtml(c));
+  const pub = c.it && c.mine && publishOf(c.it);
+  const tag = pub && pub.ready && !pub.published ? staleTagHtml(c.it) : '';
   return `<li class="lg-item${cls}${stuck ? ' stuck' : ''}${on ? ' on' : ''}"><div class="lg-rowh"><button type="button" class="lg-run${on ? ' on' : ''}${c.mine ? ' mine' : ''}" data-lane-open="${h(key)}" data-lane="${h(c.lane)}" aria-expanded="${on}">` +
-    `<span class="lg-rt">${c.id ? `<span class="lg-num">#${h(c.id)}</span> ` : ''}${h(c.title)}</span>` +
+    `<span class="lg-rt">${c.id ? `<span class="lg-num">#${h(c.id)}</span> ` : ''}${h(c.title)}${tag}</span>` +
     `<span class="lg-rm">${h(TYPE(c))}${where ? ' · ' + h(where) : ''}${since ? ' · ' + h(since) : ''}</span></button>` +
     (acts ? `<div class="lg-acts">${acts}</div>` : '') + '</div>' +
     segsHtml(steps) + liveLineHtml(live) + reason + (on ? openHtml(c, steps) : '') + '</li>';

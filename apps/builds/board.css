@@ -546,3 +546,15 @@ body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
   #runs-root .lg-acts { max-width: none; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { #runs-root .lg-ldot { animation: none; } }
+
+/* Builds 9.1.0: Check again. A tag on a build that sat or whose base moved, and the last check's result. */
+#runs-root .lg-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; vertical-align: 1px; }
+#runs-root .lg-tag.stale { background: var(--gate-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--gate); }
+#runs-root .lg-tag.bad { color: var(--stop); box-shadow: inset 0 0 0 1px var(--stop); }
+#runs-root .lg-recheck-box { margin: 8px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+#runs-root .lg-recheck-box > p, #runs-root .lg-recheck-box > ul { flex-basis: 100%; }
+#runs-root .lg-recheck { margin: 0; font-size: 13px; }
+#runs-root .lg-recheck.ok { color: var(--go); }
+#runs-root .lg-recheck.bad { color: var(--stop); }
+#runs-root .lg-recheck.warn { color: var(--ink); }
+#runs-root .lg-recheck-f { margin: 2px 0 0 18px; padding: 0; font-size: 12.5px; color: var(--muted); }
