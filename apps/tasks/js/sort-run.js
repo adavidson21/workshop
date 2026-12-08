@@ -3,13 +3,18 @@ import { quickSort, toggleFocus, wontDo } from './actions.js';
 import { delegateTo, handoffChoices } from './delegate.js';
 import { openDrawer } from './drawer.js';
 import { EFFORTS, PRI, PRI_ORDER, VALUE } from './constants.js';
-import { closeModal, showModal } from './overlays.js';
+import { closeModal, showModal, toast } from './overlays.js';
 import { commit, findTask, initials, inboxQueue, listById } from './state.js';
 import { esc, fmtDay, todayStr } from './util.js';
+import { buildsOn } from './tandem-build.js';
+import { queueAgentRun } from './focus.js';
+import { embedded, ws } from './ws.js';
+import { placeName } from '../../../shared/sent.js';
 /* Tasks: Card sort (was Sort one by one, Tasks 9.1.0). To sort with 10 or more tasks was slow row by row, so this sheet shows one
    task at a time, big, with every answer a single key: 1 (High) to 4 (Trivial) sets how much it matters (effort M unless you pick
    another first, with [ and ] or a click), T puts it on Today, A hands it off, 0 is won't do, Space or S skips. Each answer
-   moves to the next task; Backspace goes back to the one before (its answer can be changed). The sheet walks the
+   moves to the next task; Backspace goes back to the one before (its answer can be changed). G (Tasks 13.4.0, inside
+   Workshop with Builds on) sends the task to the agents without leaving the sheet; its row shows the run. The sheet walks the
    tasks that were in To sort when it opened, so nothing new jumps in mid-run. */
 
 let run = null;   // {ids, i, did: {id: text}, effort: {id: 'M'}, hand: false, q: ''}
@@ -54,6 +59,7 @@ function body(t){
     <div class="sr-group"><span class="lbl">Or</span><div class="sr-keys">
       <button class="sr-k" data-sra="today"><kbd>T</kbd>On Today</button>
       <button class="sr-k${run.hand ? ' on' : ''}" data-sra="hand"><kbd>A</kbd>Hand off</button>
+      ${canSend() ? `<button class="sr-k" data-sra="agents"><kbd>G</kbd>Send to ${esc(placeName('builds'))}</button>` : ''}
       <button class="sr-k" data-sra="wont"><kbd>0</kbd>Won't do</button>
       <button class="sr-k" data-sra="skip"><kbd>S</kbd>Skip</button></div></div>
     ${hand}
@@ -103,7 +109,17 @@ function setValue(t, v){
   run.did[t.id] = `Sorted: ${VALUE[v]}, ${t.effort}`;
   next();
 }
+const canSend = () => embedded && buildsOn() && !!ws;
 function act(t, a){
+  if (a === 'agents'){
+    if (!canSend()) return;
+    // Out of To sort as Medium (unless it has a value), so the walk and the column agree it is sorted.
+    if (!t.value){ t.value = 3; t.effort = t.effort || 'M'; t.ageFrom = todayStr(); }
+    delete t.cameBack; commit();
+    if (!queueAgentRun(t)) toast(`Could not send it to ${placeName('builds')}. Try again from the task.`);
+    run.did[t.id] = `Sent to ${placeName('builds')}`;
+    return next();
+  }
   if (a === 'today'){ if (t.focusOn !== todayStr()) toggleFocus(t.id); run.did[t.id] = 'On Today'; return next(); }
   if (a === 'wont'){ wontDo(t.id); run.did[t.id] = "Won't do"; return next(); }
   if (a === 'skip') return next();
@@ -152,7 +168,7 @@ function onKey(e){
     run.effort[t.id] = EFFORTS[Math.max(0, Math.min(EFFORTS.length - 1, i + (k === ']' ? 1 : -1)))];
     return draw();
   }
-  const map = {t: 'today', a: 'hand', 0: 'wont', s: 'skip', ' ': 'skip', Backspace: 'back', ArrowLeft: 'back', ArrowRight: 'skip'};
+  const map = {t: 'today', a: 'hand', g: 'agents', 0: 'wont', s: 'skip', ' ': 'skip', Backspace: 'back', ArrowLeft: 'back', ArrowRight: 'skip'};
   if (map[k]){ e.preventDefault(); return act(t, map[k]); }
   if (k === 'Enter' && e.target === sh){ e.preventDefault(); act(t, 'open'); }
 }

@@ -162,10 +162,24 @@ function withdrawOffer(log, id){
   log.handoffs.splice(i, 1);
   return true;
 }
+/* Tasks 13.4.0: send a task (or a part of it) to Builds' agents without leaving Tasks: an accepted `agent-run` offer
+   (the G or Ctrl+Enter is the acceptance, rule 4). payload.text is what Builds' drop box gets (buildText, line breaks
+   kept); payload.task links the run back to the task. Ids are a_<sendId>; Builds records each in its task-runs. */
+const AGENT_RUN_DAYS = 2;
+function offerAgentRun(log, {sendId, taskId, text, part}, date, at){
+  const body = str(text, 8000).trim();
+  if (!body || !/^[A-Za-z0-9_-]{1,36}$/.test(String(sendId || ''))) return null;
+  const h = cleanHandoff({id: 'a_' + sendId, to: 'builds', date, createdAt: at, accepted: true, text: str(part, 300) || body.split('\n')[0],
+    payload: {kind: 'agent-run', task: String(taskId || ''), part: str(part, 160), text: body}, source: {app: 'tasks', id: String(taskId || '')}});
+  if (!h) return null;
+  log.handoffs.push(h);
+  return h;
+}
+
 /* Offers older than HANDOFF_DAYS go (docs/handoffs.md, rule 1). Returns how many were removed. */
 function pruneHandoffs(log, today){
   const t = Date.parse(today + 'T00:00:00Z'), before = log.handoffs.length;
-  log.handoffs = log.handoffs.filter(h => (t - Date.parse(h.date + 'T00:00:00Z')) / 864e5 <= HANDOFF_DAYS);
+  log.handoffs = log.handoffs.filter(h => (t - Date.parse(h.date + 'T00:00:00Z')) / 864e5 <= (h.payload && h.payload.kind === 'agent-run' ? AGENT_RUN_DAYS : HANDOFF_DAYS));
   return before - log.handoffs.length;
 }
 
@@ -264,4 +278,4 @@ function createAskGate(quietMs = ASK_QUIET_MS){
   };
 }
 
-export { ASK_QUIET_MS, copyLeftOff, createAskGate, crumbTrigger, HANDOFF_DAYS, HANDOFF_KINDS, cleanHandoff, offerReceipt, offerWrapNote, withdrawWrapNote, wrapLines, wrapNote, pruneHandoffs, receiptId, receiptOffer, withdrawOffer, CRUMB_LEN, MAX_CRUMBS, MAX_EVENTS, activeOf, activeSince, addCrumb, addEvent, cleanCrumbs, cleanEvent, cleanLog, cleanRecord, dayCounts, dropEvent, freshLog, lastCrumb, shutdown, startTask, stopActive, taskClosed, touchedOn };
+export { ASK_QUIET_MS, copyLeftOff, offerAgentRun, createAskGate, crumbTrigger, HANDOFF_DAYS, HANDOFF_KINDS, cleanHandoff, offerReceipt, offerWrapNote, withdrawWrapNote, wrapLines, wrapNote, pruneHandoffs, receiptId, receiptOffer, withdrawOffer, CRUMB_LEN, MAX_CRUMBS, MAX_EVENTS, activeOf, activeSince, addCrumb, addEvent, cleanCrumbs, cleanEvent, cleanLog, cleanRecord, dayCounts, dropEvent, freshLog, lastCrumb, shutdown, startTask, stopActive, taskClosed, touchedOn };

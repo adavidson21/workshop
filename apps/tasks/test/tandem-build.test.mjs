@@ -33,3 +33,4 @@ test('a part of a task goes alone, with its task as context (Tasks 13.0.0)', () 
   assert.equal(buildText(t, 'Write the CSV writer'), 'Write the CSV writer\n\nPart of the task: Add CSV export to reports\n\nFrom Tasks: [Add CSV export to reports](ws:tasks/task/t_1)');
   assert.equal(buildText(t, '   '), buildText(t), 'a blank part is the whole task');
 });
+

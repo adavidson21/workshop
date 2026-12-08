@@ -1,5 +1,7 @@
 # Tasks
 
+**13.4.0: fewer steps (from the 2026-12-07 UX review).** Card sort has **G**, Send to Agents: the task is sorted Medium (unless it has a value) and goes to the agents without leaving the sheet. Quick add's **Ctrl+Enter** (Cmd+Enter) adds the task to Today and sends it the same way. Both write an accepted `agent-run` handoff to Builds (`focus.js` queueAgentRun, `focus-model.js` offerAgentRun); the row shows Sending, then the run's step, as Builds picks it up. Done's weekly recap lists **Agent work this week** (Builds' `done-week` card), and Copy recap includes it. Wrap up reads as ticks: a pick for tomorrow offers **Add a first step** instead of an open field, and a done task's receipt text and kind show only once it is ticked.
+
 **13.2.0:** a task an AI app added through Workshop's manager tools (`from.app` is `claude` or `opencode`, docs/manager-mcp.md) shows an "Added by Claude" mark on its row.
 
 Tasks (app id `tasks`; formerly Docket, and Prioritizer before that) is an app in [Workshop](https://github.com/adavidson21/workshop) (`apps/tasks/`, moved from adavidson21/docket on Nov 11, 2026). Open it from the rail, or in its own window with **Pop out**. With Workshop's agent running, the board is files on your computer that other apps read through Tasks' summary. The Android app was retired in 10.0.0.

@@ -11,7 +11,7 @@ import { carryCandidates, carryOver, carryPending, currentSection, dayReady, day
 import { trackerReview } from './tracker.js';
 import { fmtUntil, focusNow, heldUntil } from './focus-hours.js';
 import { holdsAll, isHeldNow } from '../../../shared/focus.js';
-import { agentsHtml, personalOffHtml, personalShown } from './agent-queue.js';
+import { agentsHtml, personalOffHtml, personalShown, shippedRows } from './agent-queue.js';
 /* Tasks: The views: Today (Inbox, Up next and Today), Done with the weekly recap, People.
 
    Today is where the day happens (Tasks 7.0.0, Workshop claude/today-home-simplify-v1-plan.md). Work moves left to
@@ -360,7 +360,9 @@ function recapData(){
   // quadrant as of the day it was finished
   const quads = [...Object.keys(EQ), 'none'].map(k => [k, done.filter(t => (eKey(t, t.doneAt || undefined) || 'none') === k).length]);
   const waiting = state.tasks.filter(t => t.waiting && !t.done && ids.includes(t.listId)).sort((x,y) => x.rank - y.rank);
-  return {s, e, done, byList, quads, waiting};
+  // Tasks 13.4.0: what the agents finished (Builds' done-week card covers the last 7 days, so only this week's recap).
+  const shipped = weekOff === 0 ? shippedRows().filter(x => !x.due || (x.due >= a && x.due <= b)) : [];
+  return {s, e, done, byList, quads, waiting, shipped};
 }
 function recapInsight(r){
   const n = r.done.length; if (n < 3) return '';
@@ -375,6 +377,7 @@ function recapText(r){
   const split = r.quads.filter(x => x[1]).map(([k, c]) => `${k === 'none' ? 'Unsorted' : EQ[k].title} ${c}`).join(', ');
   if (split) out.push(`Split: ${split}`);
   r.byList.forEach((ts, L) => { out.push('', L.name); ts.forEach(t => out.push(`- ${t.title}${withP(t)}`)); });
+  if (r.shipped && r.shipped.length){ out.push('', 'Agent work'); r.shipped.forEach(x => out.push(`- ${x.title}${x.note ? ` (${x.note})` : ''}`)); }
   if (r.waiting.length){ out.push('', 'Waiting on'); r.waiting.forEach(t => out.push(`- ${t.title}${withP(t)}`)); }
   return out.join('\n');
 }
@@ -413,7 +416,8 @@ function renderArchive(){
     ${split}
     ${n ? `<div class="recap-lists">${[...r.byList].map(([L, ts]) => `<div><h4>${esc(L.name)}</h4><ul>${ts.map(t => `<li>${esc(t.title)}</li>`).join('')}</ul></div>`).join('')}</div>`
       : `<p class="soft">Nothing finished ${weekOff === 0 ? 'yet this week' : 'that week'}.</p>`}
-    <footer><button class="btn primary" data-copy-recap${n || r.waiting.length ? '' : ' disabled'}>Copy recap</button>
+    ${r.shipped.length ? `<div class="recap-lists recap-agents"><div><h4>Agent work this week</h4><ul>${r.shipped.map(x => `<li><button class="lnk" data-agent-open="${esc(x.route)}" title="Open it in Agents">${esc(x.title)}</button>${x.note ? ` <span class="soft">${esc(x.note)}</span>` : ''}</li>`).join('')}</ul></div></div>` : ''}
+    <footer><button class="btn primary" data-copy-recap${n || r.waiting.length || r.shipped.length ? '' : ' disabled'}>Copy recap</button>
       ${r.waiting.length ? `<span class="soft">Also lists ${plural(r.waiting.length,'task')} you're waiting on</span>` : ''}</footer>
   </section>`;
   if (!all.length){

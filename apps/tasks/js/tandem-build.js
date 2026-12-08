@@ -54,3 +54,14 @@ export function sendToTandem(ws, t, part = '') {
   ws.open({ app: LOOM, path: buildPath(t, part) }).catch(() => {});
   return true;
 }
+
+/* Tasks 13.4.0: send without leaving Tasks (Card sort's G, Quick add's Ctrl+Enter). The task goes to Builds as an
+   accepted `agent-run` handoff in Tasks' own `handoffs` collection (Workshop docs/handoffs.md; focus.js
+   queueAgentRun writes it, focus-model.js offerAgentRun builds it). Builds, which loads in the background, starts
+   each one once and links the run to the task (Builds 8.6.0, runs/main.js startSends), so the task's row shows the
+   run as it moves. Until Builds links it, this window shows it as Sending. */
+let pending = [];
+/** Sends this window made that Builds has not linked yet: [{id, task, part, at}]. */
+export const pendingSends = () => pending;
+export function addPending(p) { pending = [...pending.filter(x => x.id !== p.id), p]; }
+export function forgetSends(linked) { pending = pending.filter(p => !linked.has(p.id) && Date.now() - p.at < 864e5); }

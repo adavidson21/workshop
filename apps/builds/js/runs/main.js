@@ -91,8 +91,8 @@ function readTaskRuns() {
 }
 readTaskRuns();
 try { ws.data.subscribe(TaskRuns.COLLECTION, readTaskRuns); } catch { /* no data backend */ }
-async function linkTaskRun(task, part, res) {
-  let after = TaskRuns.withRun(S.taskRuns.env || TaskRuns.blank(), { task, part, res });
+async function linkTaskRun(task, part, res, { claim = '', send = '' } = {}) {
+  let after = TaskRuns.withRun(S.taskRuns.env || TaskRuns.blank(), { task, part, res, claim, send });
   if (!after) return;
   const before = S.taskRuns.env || TaskRuns.blank();
   ws.data.stamp(before, after);
@@ -106,6 +106,65 @@ async function linkTaskRun(task, part, res) {
   S.taskRuns = { env: { ...after, rev: out && out.rev != null ? out.rev : after.rev }, links: TaskRuns.linksOf(after) };
   publishSummary();
 }
+/* Builds 8.6.0: sends from Tasks that start without opening Builds (Tasks 13.4.0: Card sort's G, Quick add's Ctrl+Enter).
+   Tasks offers each as an accepted `agent-run` handoff (docs/handoffs.md); this window (Builds loads in the background)
+   claims each new one in task-runs (its handled record), starts it as the drop box would (its kind guessed), and links
+   the run to the task, so the task's row shows it moving. The G or Ctrl+Enter in Tasks was the person's approval. */
+const SENDS = { collection: 'handoffs', app: 'tasks' };
+const sendsOf = env => !env || env.schema !== 'tasks.handoffs' || env.version !== 1 || !Array.isArray(env.items) ? []
+  : env.items.filter(o => o && o.to === 'builds' && o.accepted === true && o.payload && o.payload.kind === 'agent-run' && o.source && o.source.app === 'tasks')
+    .map(o => ({ id: o.id, task: o.payload.task, text: typeof o.payload.text === 'string' ? o.payload.text : o.text, part: o.payload.part || '', at: Date.parse(o.createdAt) || 0 }));
+let sendsBusy = false;
+function readSends() {
+  if (ws.backend !== 'agent' || sendsBusy) return;
+  ws.data.get(SENDS.collection, { app: SENDS.app }).then(startSends, () => {});
+}
+async function claimSend(send) {
+  for (let i = 0; i < 3; i++) {
+    const cur = await ws.data.get(TaskRuns.COLLECTION).catch(() => null);
+    if (cur && !TaskRuns.readable(cur)) return false;
+    if (TaskRuns.claimed(cur, send.id)) { if (cur) S.taskRuns = { env: cur, links: TaskRuns.linksOf(cur) }; return false; }
+    const before = cur || TaskRuns.blank();
+    const after = TaskRuns.withClaim(before, send);
+    ws.data.stamp(before, after);
+    try {
+      const out = await ws.data.put(TaskRuns.COLLECTION, after);
+      S.taskRuns = { env: { ...after, rev: out && out.rev != null ? out.rev : after.rev }, links: TaskRuns.linksOf(after) };
+      publishSummary();
+      return true;
+    } catch (e) { if (!e || e.code !== 'conflict') return false; }
+  }
+  return false;
+}
+async function startSends(env) {
+  if (sendsBusy) return;
+  const todo = sendsOf(env).map(x => TaskRuns.cleanSend(x)).filter(x => x && !TaskRuns.claimed(S.taskRuns.env, x.id));
+  if (!todo.length) return;
+  // Not ready yet: try again shortly while it is starting; stopped or off, the sends wait for the next read.
+  if (!S.connector || S.connector.state !== 'ready') { if (!S.connector || S.connector.state === 'starting') setTimeout(readSends, 2000); return; }
+  sendsBusy = true;
+  try {
+    for (const send of todo.slice(0, 10)) {
+      if (!(await claimSend(send))) continue;
+      try {
+        const r = dropStart(send.text, guessKind(send.text), { project: startProject() });
+        if (r.error) throw new Error(r.error);
+        const drafts = {};
+        for (const [k, v] of Object.entries(r.drafts)) drafts['start:' + k] = v;
+        const out = await startCore(r.st, drafts);
+        if (out && !out.board) await linkTaskRun(send.task, send.part || send.text, out.res, { claim: 'send:' + send.id, send: send.id });
+      } catch (e) {
+        const before = S.taskRuns.env || TaskRuns.blank();
+        const after = TaskRuns.withSendError(before, send.id, errText(e));
+        ws.data.stamp(before, after);
+        try { await ws.data.put(TaskRuns.COLLECTION, after); S.taskRuns = { env: after, links: TaskRuns.linksOf(after) }; publishSummary(); } catch { /* the next read retries nothing: it stays claimed */ }
+      }
+    }
+  } finally { sendsBusy = false; fetchSoon(); schedule(); }
+}
+readSends();
+try { ws.data.subscribe(SENDS.collection, readSends, { app: SENDS.app }); } catch { /* no data backend */ }
+setInterval(readSends, 20000);
 /** The summary's `tasks` card: where each run started from a task is, with the document to preview. */
 function tasksCard() {
   const links = S.taskRuns.links;

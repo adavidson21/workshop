@@ -2,7 +2,7 @@
 // one is for Tasks. A task can send several parts; nothing here completes a task. Synthetic data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blank, cleanTask, folderOf, linksOf, readable, taskRows, withRun } from '../js/runs/task-runs.js';
+import { blank, cleanTask, folderOf, linksOf, readable, taskRows, withRun, cleanSend, claimed, withClaim, withSendError } from '../js/runs/task-runs.js';
 
 const DAY = 864e5;
 
@@ -39,4 +39,23 @@ test('rows say where each run is; a gate is urgent; a finished run says Done; a 
   ]);
   assert.equal(rows[0].file, 'plan.md');
   assert.equal(rows[0].route, 'f1');
+});
+
+test('Builds 8.6.0: a send from Tasks is claimed once, then replaced by its run or marked as failed', () => {
+  const now = 1_800_000_000_000;
+  const send = cleanSend({ id: 's1', task: 't_a', text: 'Fix the export\n\nFrom Tasks: ws:tasks/task/t_a', part: 'Fix the export', at: now - 1000 }, now);
+  assert.deepEqual(send, { id: 's1', task: 't_a', text: 'Fix the export\n\nFrom Tasks: ws:tasks/task/t_a', part: 'Fix the export', at: now - 1000 });
+  assert.equal(cleanSend({ id: 's1', task: 't_a', text: 'x', at: now - 2 * DAY }, now), null);
+  assert.equal(cleanSend({ id: 'bad id!', task: 't_a', text: 'x', at: now }, now), null);
+  assert.equal(cleanSend({ id: 's1', task: 't_a', text: '  ', at: now }, now), null);
+  assert.equal(claimed(null, 's1'), false);
+  const c = withClaim(blank(), send, now);
+  assert.equal(claimed(c, 's1'), true);
+  // While claimed, the task shows it starting; the run's link then replaces the placeholder and keeps the send id.
+  assert.deepEqual(taskRows(linksOf(c), { now }).map(r => [r.id, r.state, r.station, r.send]), [['t_a', 'starting', 'Starting', 's1']]);
+  const run = withRun(c, { task: 't_a', part: 'Fix the export', res: { folder: 'L9-fix-export' }, now, claim: 'send:s1', send: 's1' });
+  assert.deepEqual(run.items.map(i => [i.id, i.sendId]), [['L9-fix-export', 's1']]);
+  assert.equal(claimed(run, 's1'), true);
+  const bad = withSendError(c, 's1', 'Tandem is not set up');
+  assert.deepEqual(taskRows(linksOf(bad), { now }).map(r => [r.state, r.station]), [['stuck', 'Could not start']]);
 });
