@@ -68,3 +68,21 @@ test('walkthrough: with Azure DevOps off no step says ADO', () => {
     assert.doesNotMatch(walkthroughHtml(), ADO_WORDS, k);
   }
 });
+
+test('Builds 9.2.0: repos kept inside a project folder count, by full path or by folder name', async () => {
+  const { repoInWorkspace } = await import('../js/runs/walkthrough.js');
+  const folders = ['Claims/claims-api', 'Claims/claims-ui', 'Platform\\shared-lib', 'solo'];
+  assert.equal(repoInWorkspace('claims-api', folders), true, 'by name');
+  assert.equal(repoInWorkspace('Claims/claims-ui', folders), true, 'by path');
+  assert.equal(repoInWorkspace('platform/shared-lib/', folders), true, 'case, slashes');
+  assert.equal(repoInWorkspace('solo', folders), true);
+  assert.equal(repoInWorkspace('claims-web', folders), false);
+  S.D.repos = folders.map(folder => ({ folder, git: {} }));
+  S.products = [{ name: 'Claims', slug: 'claims', repos: ['claims-api', 'claims-ui', 'claims-web'] }];
+  const x = walkProduct();
+  assert.equal(walkSteps(x).find(s => s.key === 'repo').done, false);
+  S.ui.walkOpen = 'repo';
+  assert.match(walkthroughHtml(), /Not found in the workspace:<\/strong> <code>claims-web<\/code>/);
+  S.products[0].repos.pop();
+  assert.equal(walkSteps(walkProduct()).find(s => s.key === 'repo').done, true);
+});

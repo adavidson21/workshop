@@ -35,7 +35,7 @@ test('Ledger is the only view: no view switch (Builds 8.0.0)', () => {
   S.view.lanes = 'floor';
   const html = lanesHtml();
   assert.doesNotMatch(html, /data-lane-view/);
-  assert.match(html, /class="ln-body lg-body"><section class="lg-strip"/);
+  assert.match(html, /class="ln-body lg-body"><section class="lg-strip lg-sum"/);
   assert.doesNotMatch(html, /class="fl-floor"/);
 });
 
@@ -54,19 +54,53 @@ test('the strip counts every card on a line once, and marks the stations that wa
   assert.match(ledgerHtml(lanesData('all'), '', ''), /class="lg-st you hot busy" title="Ship: \d+, \d+ waiting on you"/);
 });
 
-test('with nothing open: runs on the left grouped like List, and a prompt to pick one; no panel', () => {
+test('Builds 9.0.0: with nothing open, an action list: each row its step bar and the button for what it needs; no panel', () => {
   const html = ledgerHtml(lanesData('all'), '', '');
-  assert.match(html, /<nav class="lg-left" aria-label="Runs"><section class="lg-group" aria-label="Needs you">/);
-  assert.match(html, /<button type="button" class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready" aria-pressed="false">/);
-  assert.match(html, /class="lg-pick"/);
+  assert.match(html, /<nav class="lg-left" aria-label="Runs"><section class="lg-group lg-g-mine" aria-label="Needs you">/);
+  assert.match(html, /<button type="button" class="lg-run mine" data-lane-open="41610-rate-limit-headers" data-lane="ready" aria-expanded="false">/);
+  // The approve gate has its own button on the row; a stopped run has Retry; a working one Stop and its live line.
+  assert.match(html, /data-lane-open="41300-export-retry-fails"[\s\S]*?<div class="lg-acts"><button type="button" class="btn primary" data-auto="41300-export-retry-fails" data-act="approve-start"[^>]*>Approve</);
+  assert.match(html, /data-lane-open="41502-csv-export"[\s\S]*?<div class="lg-acts"><button type="button" class="btn primary" data-run="41502-csv-export" data-cmd="\/do-task 41502 2"[^>]*>Retry</);
+  assert.match(html, /data-lane-open="41207-fix-login-timeout"[\s\S]*?data-abort="ses_0001abc"[^>]*>Stop<\/button><\/div><\/div><span class="lg-segs"[\s\S]*?<p class="lg-live">/);
+  assert.match(html, /<i class="d" title="Set up"><\/i><i class="w" title="Root cause"><\/i>/, 'the step bar: done, waiting on you, next');
+  assert.doesNotMatch(html, /class="lg-pick"|lg-main/, 'no middle column');
   assert.doesNotMatch(html, /lg-side/);
 });
 
-test('an open run shows its flow as a timeline and its panel', () => {
+test('Builds 9.0.0: a ready, proven build publishes from its row; one with no proof opens its details first', async () => {
+  const F = '41610-rate-limit-headers';
+  S.D.publish = { [F]: { ready: true, questions: [], ui: [], published: null } };
+  const { untestedReasons } = await import('../js/runs/factory.js');
+  const it = card(F).it;
+  let html = ledgerHtml(lanesData('all'), '', '');
+  if (untestedReasons(it).length) assert.match(html, new RegExp(`data-lane-details="${F}">Check before publishing<`));
+  it.tests = { verdict: 'pass', passed: 3, failed: 0, flaky: 0, newTests: 0, acceptance: [], at: '2026-10-21T11:50:00Z' };
+  html = ledgerHtml(lanesData('all'), '', '');
+  if (!untestedReasons(it).length) assert.match(html, new RegExp(`data-publish="${F}"[^>]*>Publish <span class="out-mark"`));
+  delete S.D.publish;
+});
+
+test('Builds 9.0.0: the live line says the step, what it runs, what it is doing and for how long', async () => {
+  const { liveLineData, dur } = await import('../js/runs/ledger.js');
+  S.L.sessions.ses_0001abc.activity = 'Running npm test';
+  S.L.sessions.ses_0001abc.busySince = S.now - 185000;
+  const c = card('41207-fix-login-timeout');
+  const d = liveLineData(c, timelineData(c.it));
+  assert.match(d.step, /^Build, step \d of \d$/);
+  assert.equal(d.doing, 'Running npm test');
+  assert.equal(d.since, '3m');
+  assert.equal(liveLineData(card('41300-export-retry-fails'), []), null, 'idle: no live line');
+  assert.deepEqual([dur(40000), dur(185000), dur(3900000)], ['40s', '3m', '1h 5m']);
+});
+
+test('an open run shows its flow as a timeline in place; Details adds its panel', () => {
   S.ui.laneSel = '41610-rate-limit-headers';
-  const html = lanesHtml();
+  let html = lanesHtml();
   assert.match(html, /class="lg-run on mine" data-lane-open="41610-rate-limit-headers"/);
   assert.match(html, /<ol class="lg-tl" aria-label="Steps">/);
+  assert.doesNotMatch(html, /lg-side/);
+  S.ui.laneDetails = '41610-rate-limit-headers';
+  html = lanesHtml();
   assert.match(html, /<div class="lg-side"><div class="lg-grip" role="separator"[^>]*data-side-grip="1"[^>]*><\/div><aside class="ln-panel"/);
   const steps = timelineData(card('41610-rate-limit-headers').it);
   assert.ok(steps.length >= 4);
@@ -91,9 +125,10 @@ test('titles are escaped', () => {
   assert.doesNotMatch(html, /<img src=x/);
 });
 
-test('motion on the strip (8.1.0): a pip per card that opens its run, agent stations marked, and markMoves lights up arrivals', () => {
+test('the summary (9.0.0): only stations with work, agent stations marked, and markMoves lights up arrivals', () => {
   const html = ledgerHtml(lanesData(), null, '');
-  assert.match(html, /<button type="button" class="lg-pip mine" data-lane-open="41300-export-retry-fails" title="Export retry fails after one attempt"/);
+  assert.doesNotMatch(html, /lg-pip/, 'counts only; the list is where you act');
+  assert.doesNotMatch(html, /data-st="code:test"/, 'an empty station is left out');
   assert.match(html, /class="lg-st busy at-work" title="Build: 1" data-st="code:build" data-n="1"/);
   assert.match(html, /class="lg-sline moving"/, 'a line with an agent at work has a moving belt');
   const st = stripData(floorData(lanesData()));
@@ -110,24 +145,77 @@ test('motion on the strip (8.1.0): a pip per card that opens its run, agent stat
   assert.equal(els[1].cls.size, 0);
 });
 
-test('the details panel: default width, a dragged width, and expanded over the timeline (Builds 8.5.0)', () => {
-  S.ui.laneSel = '41610-rate-limit-headers';
+test('the details panel: default width, a dragged width, and expanded over the list (Builds 8.5.0)', () => {
+  S.ui.laneSel = S.ui.laneDetails = '41610-rate-limit-headers';
   S.view = { sideW: 0, sideWide: false };
   let html = lanesHtml();
-  assert.match(html, /<div class="lg has-panel">/, 'no width set: the CSS default');
+  assert.match(html, /<div class="lg lg-list has-panel">/, 'no width set: the CSS default');
   assert.match(html, /data-side-wide="1" aria-pressed="false" aria-label="Expand the details"/);
   S.view = { sideW: 700, sideWide: false };
   html = lanesHtml();
-  assert.match(html, /<div class="lg has-panel" style="--lg-side-w:700px">/);
+  assert.match(html, /<div class="lg lg-list has-panel" style="--lg-side-w:700px">/);
   assert.match(html, /data-side-grip="1"[^>]*aria-valuenow="700"/);
   S.view = { sideW: 700, sideWide: true };
   html = lanesHtml();
-  assert.match(html, /<div class="lg has-panel wide" style="--lg-side-w:700px">/);
+  assert.match(html, /<div class="lg lg-list has-panel wide" style="--lg-side-w:700px">/);
   assert.doesNotMatch(html, /data-side-grip/, 'expanded: nothing to drag');
   assert.match(html, /<p class="ln-wtitle">Send rate limit headers<\/p>/, 'expanded: the panel names its run');
-  assert.match(html, /data-side-wide="1" aria-pressed="true" aria-label="Show the timeline again"/);
+  assert.match(html, /data-side-wide="1" aria-pressed="true" aria-label="Show the runs again"/);
   S.ui.laneSel = '';
   S.view = { sideW: 700, sideWide: true };
   assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /wide|--lg-side-w/, 'no open run: no panel settings');
   S.view = undefined;
+});
+
+test('Builds 9.1.0: Check again leads on a build that sat a day or whose base moved, and a failed check blocks Publish', async () => {
+  const { staleOf, recheckLineHtml, staleTagHtml } = await import('../js/runs/recheck.js');
+  const { readyClean, publishHtml } = await import('../js/runs/factory.js');
+  const F = '41610-rate-limit-headers';
+  S.D.publish = { [F]: { ready: true, questions: [], ui: [], published: null } };
+  const it = card(F).it;
+  it.tests = { verdict: 'pass', passed: 3, failed: 0, flaky: 0, newTests: 0, acceptance: [], at: '2026-10-21T11:50:00Z' };
+  it.modifiedMs = S.now - 600000;
+  it.pr = (it.pr || []).map(p => ({ ...p, behind: 0 }));
+  assert.equal(staleOf(it), null, 'checked 10 minutes ago, base unchanged');
+  assert.equal(staleTagHtml(it), '');
+
+  it.tests.at = '2026-10-19T09:00:00Z';
+  it.modifiedMs = Date.parse('2026-10-19T09:00:00Z');
+  const s = staleOf(it);
+  assert.ok(s && s.old && !s.behind);
+  assert.match(s.text, /last checked 2 days ago/);
+  let html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, /<span class="lg-tag stale"[^>]*>Sat a while<\/span>/);
+  assert.match(html, new RegExp(`data-run="${F}" data-cmd="/recheck 41610"[^>]*>Check again</button><button type="button" class="btn" data-publish="${F}"`), 'Check again first, Publish still there but not primary');
+  assert.equal(readyClean(it), false, 'Publish all ready leaves it out');
+  assert.match(recheckLineHtml(it), /Last checked 2 days ago\. Check again brings it in/);
+
+  if (it.pr.length) {
+    it.tests.at = '2026-10-21T11:50:00Z'; it.modifiedMs = S.now - 600000;
+    it.pr[0].behind = 4; it.pr[0].target = 'main';
+    assert.match(staleOf(it).text, /^main has 4 new commits$/);
+    assert.match(staleTagHtml(it), />Base moved</);
+    it.pr[0].behind = 0;
+  }
+
+  it.recheck = { result: 'FAIL', at: '2026-10-21 11:55', atMs: S.now - 300000, baseMoved: true, repos: [{ repo: 'api', catchUp: 'clean', build: 'pass', unit: 'fail', tests: null, failing: ['RateLimitTests.Header'] }] };
+  html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, new RegExp(`data-lane-details="${F}">Check before publishing<`));
+  assert.match(html, />Check failed</);
+  assert.match(publishHtml(it), /Checked again and it no longer passes[\s\S]*api: RateLimitTests\.Header[\s\S]*Ship anyway/);
+
+  it.recheck = { result: 'PASS', at: '2026-10-21 11:55', atMs: S.now - 300000, baseMoved: true, repos: [] };
+  it.tests.at = '2026-10-19T09:00:00Z';
+  assert.equal(staleOf(it), null, 'a passing check resets the clock');
+  assert.match(publishHtml(it), /Checked again 5 min ago: build and tests passed\. Brought in the latest/);
+  delete S.D.publish;
+});
+
+test('Workshop 1.37.0: while focus holds alerts the Ledger says so, and the runs that need you still show', () => {
+  S.holding = { count: 3, until: '12:00' };
+  const html = ledgerHtml(lanesData('all'), '', '');
+  assert.match(html, /<span class="lg-hn">Holding 3<\/span> Focus: 3 alerts wait until 12:00\./);
+  assert.match(html, /lg-g-mine/, 'Needs you is still listed');
+  S.holding = null;
+  assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /lg-holding/);
 });

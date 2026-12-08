@@ -105,14 +105,19 @@ test('the page: the drop box, chips, the Ledger\'s runs; a card opens the run\'s
   let html = lanesHtml();
   assert.match(html, /data-draft="lanes:drop"/);
   assert.match(html, /data-lane-start="1"/);
-  assert.deepEqual([...html.matchAll(/<section class="lg-group" aria-label="([^"]+)"/g)].map(m => m[1]), ['Needs you', 'Running'], 'runs grouped, no lanes');
+  assert.deepEqual([...html.matchAll(/<section class="lg-group lg-g-\w+" aria-label="([^"]+)"/g)].map(m => m[1]), ['Needs you', 'Running'], 'runs grouped, no lanes');
   assert.doesNotMatch(html, /class="ln-lanes"|data-lane-view="rows"/);
   assert.doesNotMatch(html, /ln-kindpick/, 'the kind picker shows once there is text');
   assert.doesNotMatch(html, /class="ln-panel"/);
   S.ui.drafts['lanes:drop'] = 'Why does the export retry only once?';
   html = lanesHtml();
   assert.match(html, /<option value="ask" selected>Ask<\/option>/);
+  // Builds 9.0.0: a click opens the run in place; Details opens the panel.
   S.ui.laneSel = '41300-export-retry-fails';
+  html = lanesHtml();
+  assert.doesNotMatch(html, /class="ln-panel"/);
+  assert.match(html, /<li class="lg-item mine on">[\s\S]*?<ol class="lg-tl" aria-label="Steps">[\s\S]*?data-lane-details="41300-export-retry-fails">Details</);
+  S.ui.laneDetails = '41300-export-retry-fails';
   html = lanesHtml();
   assert.match(html, /class="ln-panel"/);
   assert.match(html, /data-lane-close="1" aria-label="Close panel"/);
@@ -121,7 +126,7 @@ test('the page: the drop box, chips, the Ledger\'s runs; a card opens the run\'s
 });
 
 test('the open card\'s gate file is read for the panel', () => {
-  S.ui.laneSel = '41300-export-retry-fails';
+  S.ui.laneSel = S.ui.laneDetails = '41300-export-retry-fails';
   const it = item('41300-export-retry-fails');
   it.files = [...(it.files || []), 'bug.md'];
   assert.ok(wantedFiles().some(([f, n]) => f === '41300-export-retry-fails' && n === 'bug.md'));
@@ -174,7 +179,7 @@ test('a card that says Answer opens on Tandem\'s question, answerable in the pan
   const c = lanesData().cards.find(x => x.folder === '41207-fix-login-timeout');
   assert.equal(c.mine, true);
   assert.equal(c.action, 'Answer');
-  S.ui.laneSel = '41207-fix-login-timeout';
+  S.ui.laneSel = S.ui.laneDetails = '41207-fix-login-timeout';
   const html = lanesHtml();
   assert.match(html, /class="ln-asks"><div class="asks inline">/);
   assert.match(html, /Which branch\?/);
@@ -214,11 +219,11 @@ test('Done today (5.1) opens a list of what finished today', () => {
   it.state = 'Closed: saved as a note';
   it.modifiedMs = Date.parse('2026-10-21T10:00:00');
   const html = lanesHtml();
-  assert.match(html, /<section class="lg-group" aria-label="Done today"><h2>Done today <span class="lg-n">1<\/span><\/h2>[^]*data-open-run="spike-cache-options"/);
+  assert.match(html, /<details class="lg-group lg-done" data-key="lg:done"><summary><h2>Done today <span class="lg-n">1<\/span><\/h2><\/summary>[^]*data-open-run="spike-cache-options"/);
 });
 
 test('the panel has a Chat button for the run\'s conversation (Chat is off the rail since 3.0.0)', () => {
-  S.ui.laneSel = '41207-fix-login-timeout';
+  S.ui.laneSel = S.ui.laneDetails = '41207-fix-login-timeout';
   assert.match(lanesHtml(), /data-open-chat="[^"]+" aria-label="Open the conversation in Chat"/);
 });
 
@@ -234,7 +239,7 @@ test('board items are lane cards (5.2): a request in Clarify, a draft in Plan, a
   assert.equal(d.cards.find(c => c.board === 'w_3').status, 'With Sam');
   const html = lanesHtml();
   assert.match(html, /data-lane-open="board:w_2"/);
-  S.ui.laneSel = 'board:w_2';
+  S.ui.laneSel = S.ui.laneDetails = 'board:w_2';
   assert.doesNotMatch(lanesHtml(), /class="ln-panel"/, 'a board item opens the board\'s own panel, not the runs panel');
   setBoardFeed([]);
 });
@@ -243,7 +248,7 @@ test('teammates\' PRs are one Review card in Ready that opens the review list (5
   S.inbox = { state: 'ok', items: [{ id: '812', title: 'Add retry', waiting: false }, { id: '813', title: 'Fix typo', waiting: false }] };
   const card = lanesData().cards.find(c => c.reviews);
   assert.deepEqual([card.lane, card.kind, card.mine, card.title], ['ready', 'review', true, "2 teammates' PRs to review"]);
-  S.ui.laneSel = 'reviews';
+  S.ui.laneSel = S.ui.laneDetails = 'reviews';
   assert.match(lanesHtml(), /class="ln-reviews"/);
   S.inbox = null;
 });
@@ -264,7 +269,7 @@ test('a spike\'s first look (Core 4.6.0) is on its card and at the top of its pa
   const c = lanesData().cards.find(x => x.folder === 'spike-cache-options');
   assert.equal(c.lane, 'work');
   assert.equal(c.status, 'First look ready; still digging');
-  S.ui.laneSel = 'spike-cache-options';
+  S.ui.laneSel = S.ui.laneDetails = 'spike-cache-options';
   assert.match(lanesHtml(), /class="ln-first"><p class="ln-fh">First look<\/p>[^]*Redis fits/);
   assert.ok(wantedFiles().some(([f, n]) => f === 'spike-cache-options' && n === 'first-look.md'));
 });
@@ -274,7 +279,7 @@ test('Builds 6.0: a prompt from a session no card holds (a Chat, the terminal) i
   const c = lanesData().cards.find(x => x.session === 'ses_tui' && !x.folder);
   assert.ok(c, 'the terminal session\'s prompt has a card');
   assert.deepEqual([c.lane, c.mine, c.action], ['clarify', true, 'Answer']);
-  S.ui.laneSel = 'session:ses_tui';
+  S.ui.laneSel = S.ui.laneDetails = 'session:ses_tui';
   assert.match(lanesHtml(), /class="ln-asks"><div class="asks inline">[^]*data-perm="per_2"/);
 });
 

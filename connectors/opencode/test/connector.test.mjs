@@ -621,8 +621,12 @@ for (const kind of ["v1", "v2"]) {
       for (const fd of ["L50-create-workspace", "L51-invite-members"]) await call("autopilot", { folder: fd, action: "dismiss" }, ctx());
       await finish(live.items["L50-create-workspace"].current);
       // Onboarding: /onboard-product, then Tandem's file lights up the steps.
-      await call("product.onboard", { product: "Portal" }, ctx());
+      // 1.46.0: a double-click starts one run, not two.
+      const twice = await Promise.allSettled([call("product.onboard", { product: "Portal" }, ctx()), call("product.onboard", { product: "Portal" }, ctx())]);
+      assert.deepEqual(twice.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+      assert.match(twice.find((r) => r.status === "rejected").reason.message, /Already onboarding Portal/);
       await waitFor(() => titles().includes("/onboard-product Portal"), "/onboard-product to run");
+      assert.equal(titles().filter((t) => t === "/onboard-product Portal").length, 1, "one /onboard-product session");
       fs.mkdirSync(path.join(ws.work, "_onboarding"), { recursive: true });
       fs.writeFileSync(path.join(ws.work, "_onboarding", "portal.md"), "# Onboarding: Portal\n\n- Product: Portal\n- Scan: done 2026-11-19 | gateway\n- Trial: L52\n");
       fs.writeFileSync(path.join(ws.work, "gaps.md"), "# Knowledge gaps\n\n- G1 | 2026-11-19 | repo | Portal | /onboard-product | What builds gateway? | dotnet build | open\n");

@@ -1269,6 +1269,13 @@ def folder_checks(b, watch):
     ctx.close()
 
 
+def open_details(frame, key):
+    """Builds 9.0.0: a click on a Ledger row opens the run in place; its Details button opens the panel beside the list."""
+    if frame.locator(f'.lg-item.on .lg-run[data-lane-open="{key}"]').count() == 0:
+        frame.click(f'.lg-run[data-lane-open="{key}"]')
+    frame.click(f'.lg-item.on .lg-ofoot [data-lane-details="{key}"]')
+
+
 def seen(frame, selector, ms=20000, state='attached'):
     """True once selector is in frame (or gone, with state='detached'), waiting up to ms. For steps that wait on
     the .work parser (PowerShell)."""
@@ -1334,15 +1341,17 @@ def agents_checks(b, watch):
         pg.goto(HOSTED + '/#/builds/41610'); pg.wait_for_timeout(1000); af = next((f for f in pg.frames if '/apps/builds/' in f.url), None)
         # Builds 7.0.0: an id or folder (Tasks' agent queue, notifications) opens the run on the Ledger: its timeline and its panel.
         check('#/builds/<id> opens that run on the Ledger, its panel beside its timeline, under Lanes', seen(af, '.lg-side .ln-panel [data-open-run="41610-rate-limit-headers"]')
-              and af.locator('.lg-run.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.locator('.lg-main .lg-tl .lg-step').count() >= 4
+              and af.locator('.lg-run.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.locator('.lg-item.on .lg-tl .lg-step').count() >= 4
               and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
         check('the shell keeps the address, and the name and theme are the shell\'s', pg.url.endswith('#/builds') and af.locator('#app .brand').count() == 0 and af.locator('[data-theme-menu]').count() == 0)
 
         # The Ledger (the only view since Builds 8.0.0): its strip shows each station's count, and nothing open asks you to pick a run.
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
-        check('the Ledger has no view switch, the strip lists the code line\'s stations, and a pick prompt shows', af.locator('[data-lane-view]').count() == 0
-              and af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')[:7] == ['Plan', 'Build', 'Test', 'UI check', 'Review', 'Fix', 'Ship']
-              and af.locator('.lg-main .lg-pick').count() == 1)
+        # Builds 9.0.0: the summary lists only the stations that hold work, and the list is the whole page.
+        check('the Ledger has no view switch, the summary lists only busy stations, and nothing is open', af.locator('[data-lane-view]').count() == 0
+              and 'Ship' in af.eval_on_selector_all('.lg-strip .lg-sline:first-child .lg-stn', 'els => els.map(e => e.innerText)')
+              and all(int(n) > 0 for n in af.eval_on_selector_all('.lg-strip .lg-stc', 'els => els.map(e => e.innerText)'))
+              and af.locator('.lg-item.on, .lg-side, .lg-main').count() == 0)
         check('a run at Ship is at the Ship, a root cause at the Plan, a stopped run stopped', 'Ship' in af.inner_text('.lg-run[data-lane-open="41610-rate-limit-headers"]')
               and 'Plan' in af.inner_text('.lg-run[data-lane-open="41300-export-retry-fails"]') and 'Stopped' in af.inner_text('.lg-run[data-lane-open="41502-csv-export"]'))
 
@@ -1353,7 +1362,9 @@ def agents_checks(b, watch):
         check('a run at Ship is a card in Ready, a root cause to approve in Plan', seen(af, '.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]', 5000)
               and af.locator('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]').count() == 1)
         af.click('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
-        check('a card opens its run in the panel, with the same gate card as the Inbox and an X to close it', af.locator('.ln-panel .icard.gate').count() == 1
+        check('Builds 9.0.0: a click opens the run in place, with its steps and a Details button', af.locator('.lg-item.on .lg-tl .lg-step').count() >= 4 and af.locator('.ln-panel').count() == 0)
+        af.click('.lg-item.on .lg-ofoot [data-lane-details="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
+        check('Details opens its run in the panel, with the same gate card as the Inbox and an X to close it', af.locator('.ln-panel .icard.gate').count() == 1
               and af.locator('.ln-panel [data-lane-close][aria-label="Close panel"]').count() == 1)
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
         check('the X closes the panel', af.locator('.ln-panel').count() == 0)
@@ -1373,7 +1384,7 @@ def agents_checks(b, watch):
         folders = sorted(k for k in keys if not k.startswith(('board:', 'session:', 'reviews')))
         check('every open .work folder is one card in the lanes (a finished one is under Done today)', folders == sorted(['41207-fix-login-timeout', '41300-export-retry-fails', '41455-audit-log-filter', '41502-csv-export', '41610-rate-limit-headers', '41720-show-item-count', 'spike-cache-options']))
         if folders != sorted(['41207-fix-login-timeout', '41300-export-retry-fails', '41455-audit-log-filter', '41502-csv-export', '41610-rate-limit-headers', '41720-show-item-count', 'spike-cache-options']): print('    lanes have:', folders)
-        af.click('.lg-run[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(800)
+        open_details(af, '41300-export-retry-fails'); pg.wait_for_timeout(800)
         check('the card\'s panel holds its run: the step to read and its buttons', seen(af, '.ln-panel .builds-run .icard.gate') and af.locator('.ln-panel [data-act=approve-start]').count() == 1)
         # Builds 6.22.0: the panel previews the file you are approving right away; Hide folds it.
         check('the panel shows the file you are approving (file.read)', seen(af, '.ln-panel .finline .doc') and 'Root cause' in af.inner_text('.ln-panel .finline'))
@@ -1383,8 +1394,8 @@ def agents_checks(b, watch):
         check('the run\'s buttons work inside the panel (Send back opens its note box there)', af.locator('.ln-panel [data-sb-toggle][aria-expanded=true]').count() == 1
               and af.locator('.ln-panel textarea').count() == 1)
         af.click('.ln-panel [data-sb-toggle]'); pg.wait_for_timeout(300)
-        check('a run at Ship is a card in Ready that says Publish (Builds 6.2.0)', af.locator('.lg-run.mine[data-lane=ready][data-lane-open="41610-rate-limit-headers"] .lg-ract').inner_text() == 'Publish')
-        af.click('.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(500)
+        check('a run at Ship has its Publish button on its row (Builds 9.0.0)', 'publish' in af.locator('.lg-item:has(.lg-run.mine[data-lane=ready][data-lane-open="41610-rate-limit-headers"]) .lg-acts').inner_text().lower())
+        open_details(af, '41610-rate-limit-headers'); pg.wait_for_timeout(500)
         check('its panel has the Publish gate and Publish all ready shows atop Needs you (6.7.0)', af.locator('.ln-panel [data-publish="41610-rate-limit-headers"]').count() == 1
               and af.locator('.lg-group[aria-label="Needs you"] [data-publish-all]').count() == 1)
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(300)
@@ -1403,7 +1414,7 @@ def agents_checks(b, watch):
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
 
         # The run page: the flow track, the main button, and a write action sent with confirm from the click.
-        if af.locator('.ln-panel').count() == 0: af.click('.lg-run[data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(400)
+        if af.locator('.ln-panel').count() == 0: open_details(af, '41300-export-retry-fails'); pg.wait_for_timeout(400)
         af.click('.ln-panel .ln-foot [data-open-run="41300-export-retry-fails"]')
         run = af.locator('.run-page')
         seen(af, '.run-page#item-41300')
@@ -1434,7 +1445,7 @@ def agents_checks(b, watch):
         ask({'ask': {'id': 'per_e2e', 'session': None, 'title': 'npm test'}}); pg.wait_for_timeout(1500)
         check('a prompt from opencode is a card in Clarify, waiting on you', seen(af, '.lg-run.mine[data-lane=clarify][data-lane-open="session:ses_tui0"]', 5000))
         check('the Agents tab\'s badge counts it (Builds 6.23.0: a tab of Tasks)', pg.inner_text('#apptabs [data-tab-app=builds] .badge') == str(before + 1))
-        af.click('.lg-run[data-lane=clarify][data-lane-open="session:ses_tui0"]'); pg.wait_for_timeout(500)
+        open_details(af, 'session:ses_tui0'); pg.wait_for_timeout(500)
         check('its panel shows the prompt with its answers', 'npm test' in af.inner_text('.ln-panel .ln-asks'))
         af.click('.ln-panel [data-perm=per_e2e][data-answer=once]'); pg.wait_for_timeout(1200)
         r = ask({'requests': True})
@@ -1499,7 +1510,7 @@ def agents_checks(b, watch):
         # (review.html) reads the diff from git through the connector. Approve and publish, after the shared git
         # confirm, records the verdict and publishes (connector 1.28.0): the pr.md branch is pushed.
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
-        if af.locator('.ln-panel [data-open-run="41610-rate-limit-headers"]').count() == 0: af.click('.lg-run[data-lane-open="41610-rate-limit-headers"]'); pg.wait_for_timeout(400)
+        if af.locator('.ln-panel [data-open-run="41610-rate-limit-headers"]').count() == 0: open_details(af, '41610-rate-limit-headers'); pg.wait_for_timeout(400)
         af.click('.ln-panel .ln-foot [data-open-run="41610-rate-limit-headers"]'); pg.wait_for_timeout(300)
         ship = af.locator('.run-page#item-41610')
         branch = 'dev/bug/41610-rate-limit-headers'
@@ -1533,7 +1544,7 @@ def agents_checks(b, watch):
         # Remove: the dialog, typing the name, and the folder gone (from the spike's page: at its findings fork, the
         # spike waits in the Inbox since flow cards v1).
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(300)
-        if af.locator('.lg-run.on[data-lane-open="spike-cache-options"]').count() == 0: af.click('.lg-run[data-lane-open="spike-cache-options"]'); pg.wait_for_timeout(500)
+        if af.locator('.ln-panel [data-open-run="spike-cache-options"]').count() == 0: open_details(af, 'spike-cache-options'); pg.wait_for_timeout(500)
         check('a spike at its findings is a card in Ready with its path cards in its panel', af.locator('.lg-run[data-lane=ready][data-lane-open="spike-cache-options"]').count() == 1
               and seen(af, '.ln-panel .forks [data-spike-close]'))
         af.click('.ln-panel .ln-foot [data-open-run="spike-cache-options"]'); pg.wait_for_timeout(300)
@@ -1591,7 +1602,7 @@ def agents_checks(b, watch):
         check('New project saves through the connector and Lanes shows only its runs (none yet)', seen(sp, '.fchip.on[data-filter-project]') and 'Orders API' in sp.inner_text('.fchip.on[data-filter-project]')
               and sp.locator('.lg-run[data-lane-open="41207-fix-login-timeout"]').count() == 0)
         sp.click('[data-filter-project=all]'); sp.wait_for_timeout(300)
-        sp.click('.lg-run[data-lane-open="41207-fix-login-timeout"]'); sp.wait_for_timeout(400)
+        open_details(sp, '41207-fix-login-timeout'); sp.wait_for_timeout(400)
         sp.click('.ln-panel .ln-foot [data-move="41207-fix-login-timeout"]'); sp.click('[data-move-to]:has-text("Orders API")'); sp.wait_for_timeout(800)
         sp.click('.fchip:has-text("Orders API")'); sp.wait_for_timeout(300)
         runs = [k for k in sp.eval_on_selector_all('.lg-run[data-lane-open]', 'els => els.map(e => e.dataset.laneOpen)') if not k.startswith(('board:', 'session:', 'reviews'))]

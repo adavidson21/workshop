@@ -126,6 +126,46 @@ export function testsOf(folder) {
   return best;
 }
 
+// Core 4.31.0 /recheck: recheck.md, the newest check before publishing. "- At:", "- Result: PASS | FAIL | CONFLICT",
+// "- Base moved: yes | no", then one "## <repo>" section each with Catch up, Build, Unit tests, Regression tests and
+// Failing lines. Null when there is none or it has no Result line.
+export function recheckOf(text, mtimeMs = null) {
+  if (!text) return null;
+  const result = (field(text, "Result") || "").toUpperCase().match(/^(PASS|FAIL|CONFLICT)\b/);
+  if (!result) return null;
+  const at = field(text, "At");
+  let atMs = null;
+  const am = at && /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(at);
+  if (am) atMs = new Date(+am[1], +am[2] - 1, +am[3], +(am[4] || 0), +(am[5] || 0)).getTime();
+  if (!Number.isFinite(atMs)) atMs = mtimeMs;
+  const repos = [];
+  const t = text.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "");
+  for (const part of t.split(/^##[ \t]+/m).slice(1, 21)) {
+    const nl = part.indexOf("\n");
+    const repo = cleanValue(nl >= 0 ? part.slice(0, nl) : part);
+    if (!repo) continue;
+    const body = nl >= 0 ? part.slice(nl + 1) : "";
+    const cu = /rebase=(\w+)/i.exec(field(body, "Catch up") || "");
+    const failing = [];
+    const fm = /^[ \t]*-[ \t]*Failing:[ \t]*(.*)$/im.exec(body);
+    if (fm) {
+      const first = cleanValue(fm[1]);
+      if (first && !/^none\.?$/i.test(first)) failing.push(first);
+      for (const line of body.slice(fm.index + fm[0].length).split("\n")) {
+        const lm = /^\s{2,}[-*]\s+(.+)$/.exec(line);
+        if (!lm) { if (line.trim()) break; continue; }
+        failing.push(lm[1].trim());
+      }
+    }
+    repos.push({
+      repo, catchUp: cu ? cu[1].toLowerCase() : null,
+      build: field(body, "Build"), unit: field(body, "Unit tests"), tests: field(body, "Regression tests"),
+      failing: failing.slice(0, 10).map((f) => f.slice(0, 300)),
+    });
+  }
+  return { result: result[1], at: at || null, atMs, baseMoved: /^y/i.test(field(text, "Base moved") || ""), repos };
+}
+
 // Products being onboarded (Core 4.10.0 /onboard-product): .work/_onboarding/<product>.md, written by Tandem's
 // Set-Onboarding.ps1: "- Product:", "- Scan: done <date> | <repos>", "- Trial: <local id>", "- Live: <date>".
 export function onboardingOf(workRootFull) {
@@ -278,7 +318,9 @@ export function repoRows(text) {
     if (!cleanValue(cells[1])) continue;
     // Path (Core 4.8.0): a git worktree under .worktrees/ where the work happens; empty means the repo folder.
     const wt = cells.length > 6 ? cleanValue(cells[6]) : null;
-    rows.push({ folder: cells[1], branch: cleanValue(cells[2]), shared: cells.length > 3 && /^y/i.test(cells[3]), why: cells.length > 4 ? cleanValue(cells[4]) : null, path: wt && /^\.worktrees\/[^\0]+$/.test(wt.replace(/\\/g, "/")) && !wt.split(/[\\/]/).includes("..") ? wt.replace(/\\/g, "/") : null });
+    // Base (Core 4.x): the branch it merges into, origin/main style. Only a plain ref name is kept.
+    const baseRef = cells.length > 5 ? cleanValue(cells[5]) : null;
+    rows.push({ base: baseRef && /^[\w./-]{1,100}$/.test(baseRef) && !baseRef.includes("..") ? baseRef : null, folder: cells[1], branch: cleanValue(cells[2]), shared: cells.length > 3 && /^y/i.test(cells[3]), why: cells.length > 4 ? cleanValue(cells[4]) : null, path: wt && /^\.worktrees\/[^\0]+$/.test(wt.replace(/\\/g, "/")) && !wt.split(/[\\/]/).includes("..") ? wt.replace(/\\/g, "/") : null });
   }
   return rows;
 }
@@ -836,11 +878,22 @@ export async function readWork({ workRoot, configPath, recent = 80, gitOk, hide 
         const web = webOf.get(gs);
         const links = branch && web ? branchLinks(web, branch, target) : null;
         const push = gs.isGit ? await pushState(repoPath, branch) : null;
+        // Commits on the base the branch does not have yet, from what this clone last fetched (no network).
+        let behind = null;
+        const baseRef = (row && row.base) || (target ? `origin/${target}` : null);
+        if (gs.isGit && branch && baseRef && push && push.local) {
+          const n = await git(repoPath, ["rev-list", "--count", `${branch}..${baseRef}`]);
+          if (n !== null && /^\d+$/.test(n)) behind = parseInt(n, 10);
+        }
         const q = /\s/.test(folderName) ? `"${folderName}"` : folderName;
-        prList.push({ repo: folderName, branch, target, title: sec.title, description: sec.description, links, web: gs.web, push, pushCmd: branch ? `git -C ${q} push -u origin ${branch}` : null });
+        prList.push({ repo: folderName, branch, target, title: sec.title, description: sec.description, links, web: gs.web, push, ...(behind !== null ? { behind } : {}), pushCmd: branch ? `git -C ${q} push -u origin ${branch}` : null });
       }
     }
     item.pr = prList;
+    // Core 4.31.0: the newest /recheck, only when present.
+    const recheckPath = path.join(folder, "recheck.md");
+    const recheck = recheckOf(readText(recheckPath), isFile(recheckPath) ? epochMs(mtimeNs(recheckPath)) : null);
+    if (recheck) item.recheck = recheck;
 
     const next = nextStep(item, folder);
     item.next = next;

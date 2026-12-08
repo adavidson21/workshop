@@ -198,8 +198,10 @@ export function cmdWords(it, cmd) {
     const n = +p[2], t = ((it.tasks && it.tasks.list) || []).filter(x => x.n === n)[0];
     return 'Task ' + n + (t ? ': ' + t.title : '');
   }
-  return ((S.D && S.D.stepWords) || {})[name] || cmd;
+  return ((S.D && S.D.stepWords) || {})[name] || LOCAL_WORDS[name] || cmd;
 }
+// Commands newer than the parser's stepWords (Core 4.31.0).
+const LOCAL_WORDS = { recheck: 'Check again before publishing' };
 /** The step's buttons: Build with autopilot when it fits, then the step itself. primaryOnly: just the first one. */
 export function nextBtns(it, primaryOnly) {
   const n = it.next || {};
@@ -305,7 +307,7 @@ export function autoStartKind(it) {
   const gate = it.lane === 'bug' ? (it.gates || {}).bug : it.lane === 'quick' ? (it.gates || {}).quick : (it.gates || {}).plan;
   return gate === 'APPROVED' && n.stage !== 'ship' ? 'start' : null;
 }
-function autoBtn(it, act, label, cls, tip, off) {
+export function autoBtn(it, act, label, cls, tip, off) {
   const dis = off || (!ocReady() && act !== 'stop' && act !== 'dismiss' ? 'opencode is not connected' : (S.ui.busy['a:' + it.folder] ? 'Working' : ''));
   return `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-auto="${h(it.folder)}" data-act="${act}" title="${h(dis || tip)}"${dis ? ' disabled' : ''}>${h(label)}</button>`;
 }

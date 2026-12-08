@@ -289,18 +289,7 @@ export function motionOf(c) {
   return 'idle';
 }
 const STEP_WORD = { done: 'done', now: 'now', next: 'next' };
-/** New lines: products being onboarded, their five steps lit (Core 4.10.0 /onboard-product). Shown in the Ledger. */
-export function newLinesHtml(fd, sel) {
-  if (!fd.onboarding.length || (S.view && S.view.hideSetup)) return '';
-  const row = o => {
-    const steps = o.steps.map(x => `<li class="fl-step ${h(x.st)}" aria-label="${h(x.name + ': ' + STEP_WORD[x.st])}"><span class="fl-dot" aria-hidden="true"></span>${h(x.name)}</li>`).join('');
-    const gaps = o.gaps ? `<button type="button" class="lnk plain" data-lane-filter="teach">${h(plural(o.gaps, 'gap'))} to answer</button>` : '';
-    const trial = o.trial ? (o.trial.folder ? `<button type="button" class="lnk plain${sel === o.trial.folder ? ' on' : ''}" data-lane-open="${h(o.trial.folder)}">Trial run ${h(o.trial.id)}</button>` : `<span class="dim">Trial run ${h(o.trial.id)}</span>`) : '';
-    const done = o.live ? `<span class="fl-live">Live</span><button type="button" class="lnk plain" data-onboard-dismiss="${h(o.product)}">Hide</button>` : '';
-    return `<li class="fl-nl"><span class="fl-nlname">${h(o.product)}</span><ol class="fl-steps" role="list">${steps}</ol><span class="fl-nlx">${gaps}${trial}${done}</span></li>`;
-  };
-  return `<section class="fl-new" aria-label="New lines: products being onboarded"><div class="ghide-row"><h2>New lines</h2><button type="button" class="lnk plain" data-setup-hide="1" title="Hide setup and onboarding. Settings, Show tips again brings them back.">Hide</button></div><ul class="fl-nls" role="list">${fd.onboarding.map(row).join('')}</ul></section>`;
-}
+// Builds 9.0.0: New lines (products being onboarded) became runs in the Ledger's list (lanes.js onboardCards).
 /** A tracker card per epic building hands-off (its stories and where each one is). Shown in the Ledger. */
 export function epicsHtml(fd, sel) {
   if (!(fd.epics || []).length) return '';
@@ -357,8 +346,9 @@ export function rowsData(data) {
   const order = (x, y) => (y.c.at - x.c.at);
   return [
     { id: 'mine', name: 'Needs you', rows: rows.filter(r => r.c.mine).sort(order) },
-    { id: 'running', name: 'Running', rows: rows.filter(r => !r.c.mine && r.line !== 'other').sort(order) },
-    { id: 'other', name: 'Also waiting', rows: rows.filter(r => !r.c.mine && r.line === 'other').sort(order) }
+    // Builds 9.0.0: an onboarding that works is running, though it is on neither line.
+    { id: 'running', name: 'Running', rows: rows.filter(r => !r.c.mine && (r.line !== 'other' || r.c.kind === 'onboard')).sort(order) },
+    { id: 'other', name: 'Also waiting', rows: rows.filter(r => !r.c.mine && r.line === 'other' && r.c.kind !== 'onboard').sort(order) }
   ].filter(g => g.rows.length);
 }
 /** The picker's explanation sits behind a quiet ? (shared hints: retires after a few opens, Settings brings it back). */

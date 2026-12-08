@@ -23,6 +23,7 @@ import { buildsLinks, summaryCards, needsYouRows, agentQueue } from './summary.j
 import { sendWork, workOffer } from './builds-handoff.js';
 import { noticedList, observationTask, startArgsOf } from './noticed.js';
 import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel, untestedReasons } from './factory.js';
+import { staleOf, recheckFailed } from './recheck.js';
 import { confirmOutside } from '../../../../shared/outside.js';
 import { useApps } from '../../../../shared/capture.js';
 import { loadView, saveView, pruneView, SIDE_MIN, SIDE_MAX } from './local.js';
@@ -606,7 +607,7 @@ function watchPrompts() {
    Builds' `held` summary card. After a focus span ends, "While you were focused" sits on top of the Inbox. */
 const DIGEST_KEY = 'workshop.dispatch.digestDismissed';
 const focusWatch = watchFocus(ws, f => { if (holder) holder.sync(f); updateBadge(); refreshDigest(); schedule(); });
-holder = createHolder(ws, { watch: focusWatch, label: n => `${n} Builds update${n === 1 ? '' : 's'} waiting`, route: 'lanes', onChange: () => publishSummary() });
+holder = createHolder(ws, { watch: focusWatch, label: n => `${n} Builds update${n === 1 ? '' : 's'} waiting`, route: 'lanes', onChange: () => { publishSummary(); schedule(); } });
 let digestApps = null;
 async function refreshDigest() {
   const f = focusWatch.current, d = new Date();
@@ -650,7 +651,7 @@ function openKey(key) {
   if (!it) return false;
   if (it.kind === 'pr') { setTab('reviews'); focusWanted = { id: itemKey(it), until: Date.now() + 15000 }; schedule(); }
   // Builds 6.4.0: a run (Tasks' agent queue, notifications) opens its panel beside the floor, not its own page.
-  else { ui().run = null; ui().laneFilter = 'all'; ui().laneSel = it.folder; setBoardDrawer(''); setTab('lanes', true); }
+  else { ui().run = null; ui().laneFilter = 'all'; ui().laneSel = it.folder; ui().laneDetails = it.folder; setBoardDrawer(''); setTab('lanes', true); }
   return true;
 }
 let keyWanted = null;
@@ -742,6 +743,8 @@ const ENTERS = [
 // Replace the page, keeping focus and the caret in whatever the user was typing in.
 let lastHtml = null, lastFirst = null, stationCounts = {};
 function paint() {
+  // Workshop 1.37.0 (Ledger review 5A): the Ledger says when focus is holding alerts; runs that need you still show.
+  S.holding = holder && holder.held && holder.count ? { count: holder.count, until: (holder.focus && (holder.focus.span ? holder.focus.span.end : holder.focus.until)) || '' } : null;
   S.now = Date.now();
   S.today = dayKey(new Date());
   S.yest = dayKey(new Date(S.now - 864e5));
@@ -1101,7 +1104,7 @@ async function saveSettings() {
 /* ---------- tabs, a run's page, projects (pages.js, projects.js, local.js) ---------- */
 function setTab(tab, keep) {
   // Reviews is a card in Lanes' Ready since Builds 6.0.0: its address opens it.
-  if (tab === 'reviews') { ui().laneSel = 'reviews'; loadInbox(false); }
+  if (tab === 'reviews') { ui().laneSel = 'reviews'; ui().laneDetails = 'reviews'; loadInbox(false); }
   tab = OLD_TABS[tab] || tab;
   if (!TAB_IDS.includes(tab)) tab = 'lanes';
   if (!keep) ui().run = null;
@@ -1383,15 +1386,26 @@ listen('click', ev => {
     const k = lo.getAttribute('data-lane-open');
     ui().pendingSel = null;
     ui().laneSel = ui().laneSel === k ? null : k;
+    if (ui().laneDetails !== ui().laneSel) ui().laneDetails = null;
     // A board item opens the board's own panel as a drawer over Lanes.
     setBoardDrawer(ui().laneSel && ui().laneSel.startsWith('board:') ? ui().laneSel.slice(6) : '');
     paint(); return;
   }
-  if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
+  if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().laneDetails = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
+  // Builds 9.0.0: a run's Details button opens (or closes) the details panel beside the list.
+  const ldt = t.closest('[data-lane-details]');
+  if (ldt) {
+    const k = ldt.getAttribute('data-lane-details');
+    ui().pendingSel = null;
+    const open = !(ui().laneSel === k && ui().laneDetails === k);
+    ui().laneSel = k; ui().laneDetails = open ? k : null;
+    setBoardDrawer(k.startsWith('board:') ? k.slice(6) : '');
+    paint(); return;
+  }
   // The Ledger's details panel (Builds 8.5.0): expand it over the timeline, or bring the timeline back.
   if (t.closest('[data-side-wide]')) { S.view.sideWide = !S.view.sideWide; saveViewNow(); paint(); focusSel('[data-side-wide]'); return; }
   // Set up a product, step by step (Builds 8.4.0, walkthrough.js).
-  if (t.closest('[data-walk-open]')) { ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
+  if (t.closest('[data-walk-open]')) { const ws = t.closest('[data-walk-open]').getAttribute('data-walk-product'); if (ws) ui().walkSlug = ws; ui().walkOpen = true; ui().walkHidden = false; ui().walkStep = null; hideWalk(false); readProducts(); loadShip(); setTab('ship'); return; }
   if (t.closest('[data-walk-hide]')) { ui().walkHidden = true; ui().walkOpen = false; hideWalk(true); paint(); return; }
   const wst = t.closest('[data-walk-step]');
   if (wst) { const k = wst.getAttribute('data-walk-step'); ui().walkStep = ui().walkStep === k ? null : k; paint(); return; }
@@ -1529,6 +1543,7 @@ listen('click', ev => {
   const cg = t.closest('[data-cover-go]');
   if (cg) {
     const product = cg.getAttribute('data-cover-go');
+    if (ui().busy.cover) return;
     const box = document.getElementById('ln-cover-area');
     const area = box ? box.value.trim() : '';
     act(() => write('tests.cover', area ? { product, area } : { product }), () => { ui().coverPick = false; if (box) box.value = ''; if (ui().drafts) ui().drafts['lanes:cover'] = ''; toast(`Tandem is planning regression tests for ${product}. They show on the floor marked Tests.`); }, 'cover');
@@ -1537,7 +1552,9 @@ listen('click', ev => {
   const og = t.closest('[data-onboard-go]');
   if (og) {
     const product = og.getAttribute('data-onboard-go');
-    act(() => write('product.onboard', { product }), () => { ui().onboardPick = false; toast(`Tandem is onboarding ${product}. Its steps show as a new line on the floor.`); }, 'onboard');
+    // Builds 9.0.0: the second click of a double-click is ignored (the connector refuses a second run too).
+    if (ui().busy.onboard) return;
+    act(() => write('product.onboard', { product }), () => { ui().onboardPick = false; toast(`Tandem is onboarding ${product}. It is on the Ledger as Onboard ${product}.`); }, 'onboard');
     return;
   }
   // Builds 6.17.0 (docs.js): open a doc in Notes, Link a doc, unlink one Builds linked.
@@ -1622,7 +1639,8 @@ listen('click', ev => {
     confirmOutside({ system: 'git', title: `Publish ${list.length} ready build${list.length === 1 ? '' : 's'}?`, body: `Each has passing checks and no review questions. Pushes every branch (never force), then opens the PR pages.${merges ? ` ${merges === list.length ? 'All merge' : merges + ' merge'} into their target with no PR (Settings, Factory).` : ''}`, items: list.map(it => (it.id ? '#' + it.id + ' ' : '') + (it.title || it.folder)), ok: 'Publish all' }).then(ok => {
       if (!ok) return;
       // Builds with draft code review comments in this browser stay out (connector 1.28.0 `skip`).
-      const skip = ((S.D && S.D.items) || []).filter(it => it.kind === 'item' && hasDrafts(it)).map(it => it.folder);
+      // Builds 9.1.0: so do builds to check again first (sat a while, base moved, or the last check failed).
+      const skip = ((S.D && S.D.items) || []).filter(it => it.kind === 'item' && (hasDrafts(it) || staleOf(it) || recheckFailed(it))).map(it => it.folder);
       act(() => write('publish.all', skip.length ? { skip } : {}), r => {
         for (const p of (r && r.published) || []) openPrs(p);
         toast(r && r.failed && r.failed.length ? `Published ${r.published.length}; ${r.failed.length} did not go through: ${r.failed.map(f => f.message).join(' ')}` : `Published ${(r && r.published.length) || 0}.`, !!(r && r.failed && r.failed.length));
@@ -1737,7 +1755,7 @@ listen('click', ev => {
   if (wk) { walk(wk.getAttribute('data-walk')); return; }
   const ic = t.closest('[data-inbox-chip]');
   // Builds 6.0.0: the Inbox is gone; its PRs chip is Lanes' Review card.
-  if (ic) { if (ic.getAttribute('data-inbox-chip') === 'prs') { loadInbox(false); ui().laneSel = 'reviews'; } setTab('lanes'); return; }
+  if (ic) { if (ic.getAttribute('data-inbox-chip') === 'prs') { loadInbox(false); ui().laneSel = 'reviews'; ui().laneDetails = 'reviews'; } setTab('lanes'); return; }
   const pk = t.closest('[data-peek]');
   if (pk) { const k = pk.getAttribute('data-peek'); ui().open[k] = pk.hasAttribute('aria-expanded') ? pk.getAttribute('aria-expanded') !== 'true' : !ui().open[k]; paint(); return; }
   const sbt = t.closest('[data-sb-toggle]');
@@ -2006,8 +2024,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) fetc
 var liveBusy = false; // eslint-disable-line no-var -- paint() may call pollLive before this line runs
 function openLiveSession() {
   const k = ui().laneSel || '';
-  if (!k || S.ui.tab !== 'lanes' || !app.querySelector('.ln-panel')) return null;
+  // Builds 9.0.0: a run open in place in the list counts as open, as does the details panel.
+  if (!k || S.ui.tab !== 'lanes' || !app.querySelector('.ln-panel, .lg-item.on')) return null;
   if (k.startsWith('session:')) return { sid: k.slice(8), busy: true };
+  if (k.startsWith('onboard:')) {
+    const o = ((S.D && S.D.onboarding) || []).find(x => x && 'onboard:' + String(x.product || '').toLowerCase() === k);
+    return o && o.session ? { sid: o.session, busy: isBusy(S.L && S.L.sessions ? S.L.sessions[o.session] : null) } : null;
+  }
   const it = itemForFolder(k);
   const ses = it ? itemSession(it) : null;
   return ses && ses.id ? { sid: ses.id, busy: isBusy(ses) } : null;

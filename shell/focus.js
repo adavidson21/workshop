@@ -275,15 +275,17 @@ export function createFocusShell(opts) {
     item.dataset.state = f.state;
     if (!f.enabled) { item.innerHTML = ''; closeMenu(); return; }
     let label;
-    if (f.state === 'focus') label = `Focus until ${F.fmtTime(f.until)}${heldTotal ? ` · ${heldTotal} held` : ''}`;
+    if (f.state === 'focus') label = `Focus until ${F.fmtTime(f.until)}`;
     else if (f.state === 'lunch') label = `Lunch until ${F.fmtTime(f.until)}`;
     else if (f.state === 'skipped') label = 'Focus skipped today';
     else if (f.state === 'dayDone') label = f.source === 'morning' ? `Day starts at ${F.fmtTime(f.until)}` : "Day's done";
     else label = 'Focus';
+    // Workshop 1.37.0: say plainly that alerts are being held, and how many, so nothing waits without you knowing.
+    const holdHtml = F.isHeldNow(f) && heldTotal ? `<button type="button" class="wf-hold" data-fx="hold-peek" title="Alerts held until ${esc(f.until ? F.fmtTime(f.until) : 'morning')}. What needs you still shows in each app and on its badge.">Holding ${heldTotal}</button>` : '';
     const missedHtml = missed ? `<span class="wf-missed"><span>Lunch missed. Take a late lunch?</span><button class="wf-act" data-fx="take-30">Take 30 min</button><button class="wf-act" data-fx="take-60">Take 60 min</button><button class="wf-act ghost" data-fx="not-today">Not today</button></span>` : '';
     const hu = F.headsUp(f, now());
     const headsHtml = hu && !seen.has(hu.key) ? `<span class="wf-heads" role="status" data-heads="${esc(hu.key)}"><span>${esc(hu.text)}</span><button class="wf-act ghost" data-fx="heads-dismiss" aria-label="Dismiss: ${esc(hu.text)}">Dismiss</button></span>` : '';
-    item.innerHTML = `${headsHtml}${missedHtml}<button type="button" class="wf-btn" data-fx="menu" aria-haspopup="menu" aria-expanded="${menu ? 'true' : 'false'}"><span class="wf-dot" aria-hidden="true"></span><span class="wf-label">${esc(label)}</span></button>`;
+    item.innerHTML = `${headsHtml}${missedHtml}<button type="button" class="wf-btn" data-fx="menu" aria-haspopup="menu" aria-expanded="${menu ? 'true' : 'false'}"><span class="wf-dot" aria-hidden="true"></span><span class="wf-label">${esc(label)}</span></button>${holdHtml}`;
     // Rewriting the item drops the open menu (and Peek with it), so put it back.
     if (menu) { item.appendChild(menu); renderMenu(); }
   }
@@ -341,6 +343,7 @@ export function createFocusShell(opts) {
     switch (id) {
       case 'menu': return menu ? closeMenu() : openMenu();
       case 'peek': peekOpen = !peekOpen; renderMenu(); if (peekOpen) readHeld(); return;
+      case 'hold-peek': return openMenu(true);
       case 'end-early': return updateDay((it, g, d) => F.endEarly(it, g, d));
       case 'skip': return updateDay((it, g, d) => F.skipToday(it, g, d));
       case 'undo-skip': return updateDay((it, g, d) => F.undoSkip(it, d));
@@ -379,10 +382,9 @@ export function createFocusShell(opts) {
     /** Drop a held toast during a span (docs/focus.md, Holding a toast). True when it should not show. */
     holds(p) { return !!(p && p.hold) && F.isHeldNow(f) && !(p.breakThrough && f.state === 'focus'); },
     /** The number to show on a rail badge, given what the app asked for. */
+    // Workshop 1.37.0: focus never hides a badge. What needs you always counts; only toasts and sounds wait.
     badgeFor(raw) {
-      if (!raw) return 0;
-      if (!F.isHeldNow(f)) return raw.count;
-      return f.state === 'focus' && raw.breakThrough > 0 ? raw.breakThrough : 0;
+      return raw ? raw.count : 0;
     },
     /** Palette commands for the shell's list (only while focus hours are on). */
     commands() {

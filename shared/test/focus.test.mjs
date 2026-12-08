@@ -2,10 +2,12 @@ process.env.TZ = 'America/New_York';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../focus.js';
+// Focus hours are off by default since Workshop 1.37.0; these tests run with them on, holding after the day too.
+const ON = () => Object.assign(F.defaults(), { enabled: true, afterEnd: true });
 
 const MON = '2026-11-09';
 const at = (hhmm, date = MON) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, +hhmm.slice(0, 2), +hhmm.slice(3), 0); };
-const S = (over = {}) => Object.assign(F.defaults(), over);
+const S = (over = {}) => Object.assign(ON(), over);
 const R = (hhmm, { settings = S(), day = null, dayplan = null, date = MON } = {}) => F.resolveFocus({ settings, day, dayplan, now: at(hhmm, date) });
 
 test('settings hours only: focus 09:00 to 12:00 on a weekday, off after', () => {
@@ -55,7 +57,7 @@ test('Start focus now: alone, overlapping a block (later end wins), stopping at 
   f = R('08:45', { day });
   assert.equal(f.until, '12:00'); assert.equal(f.source, 'manual');
   // From 11:30 for 90 minutes stops at lunch.
-  day = F.startNow(null, R('11:30', { settings: S({ week: Object.assign(F.defaults().week, { mon: [] }) }) }), at('11:30'), 90);
+  day = F.startNow(null, R('11:30', { settings: S({ week: Object.assign(ON().week, { mon: [] }) }) }), at('11:30'), 90);
   assert.deepEqual(day.manual, [{ start: '11:30', end: '12:00' }]);
   assert.deepEqual(F.startNowEnd(R('11:30'), at('11:30'), 90), { end: '12:00', lunch: true });
   assert.equal(R('12:10', { day }).state, 'lunch');
@@ -82,7 +84,7 @@ test('End early, Skip today (does not skip lunch), Undo skip', () => {
 });
 
 test('Lunch wins over focus; Push, End and Skip lunch; late lunch', () => {
-  const settings = S({ week: Object.assign(F.defaults().week, { mon: [{ start: '09:00', end: '13:30' }] }) });
+  const settings = S({ week: Object.assign(ON().week, { mon: [{ start: '09:00', end: '13:30' }] }) });
   let f = R('12:10', { settings });
   assert.equal(f.state, 'lunch'); assert.equal(f.until, '13:00');
   assert.equal(R('11:00', { settings }).until, '12:00', 'focus ends when lunch starts');
@@ -173,20 +175,20 @@ test('boundaries: exactly at start and end, midnight', () => {
   assert.equal(R('11:59').until, '12:00');
   assert.equal(R('00:00').state, 'off');
   assert.equal(R('23:59').nextStart, null);
-  const late = S({ week: Object.assign(F.defaults().week, { mon: [{ start: '22:00', end: '23:59' }] }) });
+  const late = S({ week: Object.assign(ON().week, { mon: [{ start: '22:00', end: '23:59' }] }) });
   assert.equal(R('23:58', { settings: late }).state, 'focus');
   assert.equal(R('00:30', { settings: late, date: '2026-11-10' }).state, 'off', 'never crosses midnight');
 });
 
 test('DST: a block starting in the gap starts at the first valid minute', () => {
   const sun = '2026-03-08';   // 02:00 to 03:00 does not exist in New York
-  const settings = S({ week: Object.assign(F.defaults().week, { sun: [{ start: '02:30', end: '04:00' }] }) });
+  const settings = S({ week: Object.assign(ON().week, { sun: [{ start: '02:30', end: '04:00' }] }) });
   const first = new Date(2026, 2, 8, 3, 0);   // the first valid minute
   assert.equal(first.getHours(), 3);
   assert.equal(F.resolveFocus({ settings, now: first }).state, 'focus');
   assert.equal(F.atTime(first, '02:30').getHours(), 3, 'a timer for 02:30 lands at 03:30 or later, never before');
   // Fall back: 01:30 happens twice; the block covers both.
-  const fb = S({ week: Object.assign(F.defaults().week, { sun: [{ start: '01:00', end: '02:00' }] }) });
+  const fb = S({ week: Object.assign(ON().week, { sun: [{ start: '01:00', end: '02:00' }] }) });
   assert.equal(F.resolveFocus({ settings: fb, now: new Date(2026, 10, 1, 1, 30) }).state, 'focus');
   assert.equal(sun.length, 10);
 });
@@ -224,7 +226,7 @@ test('history log outcomes and the 14 and 90 day cleanup', () => {
 });
 
 test('validateSettings: end after start, no overlaps, focus overlapping lunch warns', () => {
-  const m = F.defaults();
+  const m = ON();
   assert.deepEqual(F.validateSettings(m), { errors: [], warnings: [] });
   m.week.mon = [{ start: '10:00', end: '09:00' }];
   assert.equal(F.validateSettings(m).errors.length, 1);
@@ -288,7 +290,7 @@ test('heldFor and releaseText', () => {
 test('watchFocus: reads settings and the Day plan, calls onChange only on change', async () => {
   let t = at('08:59');
   const timers = { setTimeout: () => 1, clearTimeout() {}, setInterval: () => 2, clearInterval() {} };
-  const env = { schema: 'settings.focus', version: 1, rev: 1, items: [], deleted: {}, meta: F.defaults() };
+  const env = { schema: 'settings.focus', version: 1, rev: 1, items: [], deleted: {}, meta: ON() };
   const subs = {};
   const ws = {
     data: {
@@ -363,7 +365,7 @@ test("Day's done: no day.end means no dayDone; afterEnd off means none either", 
   const off = S({ afterEnd: false });
   assert.equal(RD('20:00', { settings: off }).state, 'off');
   assert.equal(RD('07:00', { settings: off, date: TUE }).state, 'off');
-  assert.equal(F.cleanSettings({ enabled: true }).afterEnd, true, 'missing means on');
+  assert.equal(F.cleanSettings({ enabled: true }).afterEnd, false, 'missing means off (Workshop 1.37.0)');
   assert.equal(RD('20:00', { settings: S({ enabled: false }) }).state, 'off');
   assert.equal(F.dayBoundsOf({ start: 'nine', end: '17:00' }).start, null);
 });
@@ -446,7 +448,7 @@ test('heads-up: once per event across two tabs, and after a reload', () => {
 test('watchFocus: passes the day bounds and yesterday from the stores', async () => {
   let t = at('16:59');
   const timers = { setTimeout: () => 1, clearTimeout() {}, setInterval: () => 2, clearInterval() {} };
-  const env = { schema: 'settings.focus', version: 1, rev: 1, items: [], deleted: {}, meta: F.defaults() };
+  const env = { schema: 'settings.focus', version: 1, rev: 1, items: [], deleted: {}, meta: ON() };
   const summary = { schema: 'tasks.summary', version: 1, rev: 1, deleted: {}, items: [{ id: 'day', kind: 'day', updatedAt: 1, days: { [MON]: { blocks: [], wrapAt: '16:00', wrapped: false, offered: 0, start: '09:00', end: '17:00' } } }] };
   const ws = { data: { get: async (c, o) => c === 'focus' ? env : c === 'summary' && o.app === 'tasks' ? summary : null, subscribe: () => () => {} } };
   const w = F.watchFocus(ws, () => {}, { now: () => t, timers, win: null });
