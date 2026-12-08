@@ -146,3 +146,30 @@ test('the run page early on: pick flows, then tests, then run', () => {
   assert.match(html, /sc-st none">Waiting/);
   assert.match(html, /Evidence: what failed and why<\/p><p class="dim">Opens when the run ends/);
 });
+
+test('Builds 9.2.0: Ready to ship leads with each build at Publish, how fresh it is, Check again and Publish; products fold below', () => {
+  S.products = [{ name: 'Portal', slug: 'portal', repos: ['portal-ui'] }];
+  S.D = { items: [
+    { kind: 'item', id: 'L7', folder: 'L7-refund-reason', title: 'Refund reason', modifiedMs: NOW - 3 * 86400e3, pr: [{ repo: 'portal-ui', target: 'main', behind: 14 }], repos: [{ folder: 'portal-ui' }] },
+    { kind: 'item', id: 'L8', folder: 'L8-fresh', title: 'Fresh one', modifiedMs: NOW - 3600e3, pr: [{ repo: 'portal-ui', target: 'main', behind: 0 }], repos: [{ folder: 'portal-ui' }] },
+    { kind: 'item', id: 'L9', folder: 'L9-out', title: 'Out already', modifiedMs: NOW, pr: [] }
+  ], repos: [{ folder: 'Project/portal-ui', git: {} }], publish: {
+    'L7-refund-reason': { ready: true, questions: [], ui: [], published: null },
+    'L8-fresh': { ready: true, questions: [], ui: [], published: null },
+    'L9-out': { ready: true, questions: [], ui: [], published: { at: 'x' } }
+  } };
+  S.ship.data.products = [{ ...BILLING }];
+  const html = shipHtml();
+  const ready = html.indexOf('aria-label="Ready to ship"'), needs = html.indexOf('aria-label="Needs your eyes"'), prods = html.indexOf('aria-label="Products"');
+  assert.ok(ready > 0 && ready < needs && needs < prods, 'Ready to ship, then Needs your eyes, then Products');
+  assert.match(html, /Ready to ship <span class="cnt">2<\/span>/);
+  assert.doesNotMatch(html, /Out already/);
+  assert.match(html, /built 3 days ago · main has 14 new commits/);
+  assert.match(html, /data-cmd="\/recheck L7"[^>]*>Check again<\/button><button type="button" class="btn" data-publish="L7-refund-reason"/, 'stale: Check again leads');
+  assert.match(html, /<button type="button" class="btn primary" data-publish="L8-fresh"/, 'fresh: Publish leads');
+  assert.match(html, /<details class="sc-fold" data-key="sc:billing"><summary><span class="sc-fn">Billing<\/span>/);
+  assert.doesNotMatch(html, /setup-walk/, 'the walkthrough waits until asked for');
+  S.ui.walkOpen = true;
+  assert.match(shipHtml(), /setup-walk/);
+  delete S.D; S.products = [];
+});

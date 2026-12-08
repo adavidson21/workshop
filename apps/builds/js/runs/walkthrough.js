@@ -31,6 +31,15 @@ export function resetMarks(m = {}) { manual = m; }
 
 const lc = s => String(s || '').toLowerCase();
 const tail = r => lc(String(r || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop());
+const norm = r => lc(String(r || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''));
+/** Whether a product's repo is in the workspace (folders: the connector's repo folders, nested ones as "Project/api").
+ *  It matches by the whole path or by the last folder name, so "api" and "Project/api" both find a repo kept in a
+ *  project folder (Builds 9.2.0: before, a repo in a subfolder never counted). */
+export function repoInWorkspace(repo, folders) {
+  const want = norm(repo), t = tail(repo);
+  if (!want) return false;
+  return (folders || []).some(f => norm(f) === want || tail(f) === t);
+}
 
 /** The products the walkthrough can be about: Settings' products with Ship check's view of each. */
 function products() {
@@ -50,8 +59,8 @@ export function walkSteps(x) {
   const slug = p ? p.slug : '';
   const marks = readManual()[slug] || {};
   const ready = !!(S.connector && S.connector.state === 'ready');
-  const repos = ((S.D && S.D.repos) || []).map(r => lc(r.folder));
-  const want = p ? (p.repos || []).map(tail).filter(Boolean) : [];
+  const repos = ((S.D && S.D.repos) || []).map(r => r.folder);
+  const want = p ? (p.repos || []).filter(r => tail(r)) : [];
   const onb = p ? ((S.D && S.D.onboarding) || []).find(o => o && lc(o.product) === lc(p.name)) : null;
   const scanned = !!(onb && onb.steps && onb.steps.find(s => s.id === 'scan' && s.st === 'done'));
   const c = (sp && sp.counts) || {};
@@ -59,7 +68,7 @@ export function walkSteps(x) {
   const built = !!(sp && sp.folders && Object.keys(sp.folders).some(f => !/cover|regression/i.test(f) && ((S.D && S.D.items) || []).some(it => it.folder === f && it.kind === 'item')));
   return [
     { key: 'connect', title: 'Workshop and your agents are connected', done: ready && aiState() !== 'off' },
-    { key: 'repo', title: want.length ? `${plural(want.length, 'repo')} in your workspace` : 'Your repos are in the workspace folder', done: want.length ? want.every(r => repos.includes(r)) : repos.length > 0 },
+    { key: 'repo', title: want.length ? `${plural(want.length, 'repo')} in your workspace` : 'Your repos are in the workspace folder', done: want.length ? want.every(r => repoInWorkspace(r, repos)) : repos.length > 0 },
     { key: 'product', title: p ? `${p.name} is a product with its repos` : 'Add the product in Settings', done: !!(p && want.length) },
     { key: 'onboard', title: 'Onboard it: Tandem reads the code and writes a guide per repo', done: !!(onb && (onb.live || scanned)) },
     { key: 'guides', title: 'Read the repo guides and fix what is wrong', done: !!marks.guides, manual: true },
@@ -82,8 +91,13 @@ function body(key, x) {
   switch (key) {
     case 'connect': return `<p>In PowerShell, bring Workshop and Tandem up to date, then restart opencode so it loads them:</p>${cmd('workshop update')}${cmd('workshop restart --opencode')}` +
       (aiState() === 'off' ? `<p>Then connect a model: run <code>opencode auth login</code> and pick your company's provider.</p>` : '') + '<p class="note">This step ticks itself once Builds sees opencode and a model.</p>';
-    case 'repo': return `<p>Clone each repo straight into your workspace folder, side by side: <code>${h(ws)}</code>. ${adoIsOn() ? 'A new repo: create it in Azure DevOps first' : 'A new repo: create it on your Git host first'}, with a README so it has a main branch.</p>` +
+    case 'repo': {
+      const have = ((S.D && S.D.repos) || []).map(r => r.folder);
+      const missing = p ? (p.repos || []).filter(r => tail(r) && !repoInWorkspace(r, have)) : [];
+      return (missing.length ? `<p><strong>Not found in the workspace:</strong> ${missing.map(r => `<code>${h(r)}</code>`).join(', ')}. Check the names in Settings, Products match the folders.</p>` : '') +
+      `<p>Clone each repo into your workspace folder, <code>${h(ws)}</code>, directly or inside a project folder. ${adoIsOn() ? 'A new repo: create it in Azure DevOps first' : 'A new repo: create it on your Git host first'}, with a README so it has a main branch.</p>` +
       acts('<button type="button" class="btn primary" data-repo-open="1">Add a repo</button>');
+    }
     case 'product': return `<p>A product ties its repos together. In Settings, Products, add it with its repos (the names exactly as Settings, Repos lists them), shared repos first, then the API, then the UI. Notes makes its product note for you.</p>` +
       acts('<button type="button" class="btn primary" data-walk-settings="products">Open Products</button>');
     case 'onboard': return `<p>Tandem reads each repo and drafts its guide (build and test commands, stack, patterns), drafts the product note, lists what it could not find, and starts a small trial run. It asks nothing; it shows as a new line on the Ledger.</p>` +

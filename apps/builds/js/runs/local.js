@@ -1,7 +1,7 @@
 /* Dispatch: view prefs kept in this browser only. Today that is the project filter on Work. Projects and
    which run is in which live in the opencode connector (.work/_dashboard/projects.json), because agents need them.
 
-   Shape (localStorage "builds.runs.view"): { v: 2, project: "all" | "<project id>", lanes: "ledger", hideSetup: boolean, sideW: number, sideWide: boolean } (lanes: the Ledger is the only view since Builds 8.0.0, so a stored "floor" or "list" reads as "ledger"; hideSetup hides every onboarding section, Getting set up and New lines, until Settings' "Show tips again"; sideW and sideWide: the Ledger details panel's width and expanded state)
+   Shape (localStorage "builds.runs.view"): { v: 2, project: "all" | "<project id>", lanes: "ledger", hideSetup: boolean, sideW: number, sideWide: boolean } (lanes: the Ledger is the only view since Builds 8.0.0, so a stored "floor" or "list" reads as "ledger"; hideSetup hides Getting set up (onboarding runs are in the list since Builds 9.0.0) until Settings' "Show tips again"; sideW and sideWide: the Ledger details panel's width and expanded state)
 
    Builds 1.x kept sidebar folders, pins and collapsed groups under "builds.runs.sidebar". Builds 2.0 has no
    sidebar, so loadView removes that key once. Pure functions take and return the prefs; main.js loads and saves. */

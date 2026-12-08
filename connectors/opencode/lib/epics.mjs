@@ -22,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { httpError, log, stateDir, workRoot } from "./context.mjs";
 import { autopilot, autopilotAction } from "./autopilot.mjs";
+import { sessions } from "./opencode-state.mjs";
 
 const SCOPE = /^scope-[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 const file = () => path.join(stateDir, "epics.json");
@@ -138,14 +139,31 @@ export function epicsData(items) {
 
 const onboardKey = (product) => lc(String(product || "").trim());
 
+// 1.36.0: one run per product at a time. A double-click (or a second window) used to start /onboard-product twice.
+// `starting` covers the moment before opencode answers with the session; after that, a session that still works.
+const starting = new Set();
+const working = (sid) => { const s = sid ? sessions.get(sid) : null; return !!(s && s.status && s.status !== "idle"); };
+function once(kind, k, prev, name) {
+  if (starting.has(kind + ":" + k) || (prev && !prev.dismissed && working(prev.session))) {
+    const e = httpError(409, `Already ${kind === "onboard" ? "onboarding" : "adding regression tests for"} ${name}. It is on the Ledger.`);
+    e.session = prev && prev.session ? prev.session : null;
+    throw e;
+  }
+  starting.add(kind + ":" + k);
+}
+
 /** Onboard a product: runs Tandem's /onboard-product, and remembers it so its trial run builds hands-off. */
 export async function onboardProduct({ product }, { run } = {}) {
   const name = String(product || "").replace(/[\r\n"]+/g, " ").trim();
   if (!name) throw httpError(400, "Name the product to onboard.");
-  const r = await run("onboard-product", name, null);
-  state.onboarding[onboardKey(name)] = { product: name, at: new Date().toISOString(), session: r && r.session ? r.session : null, live: null };
-  save();
-  return { ok: true, session: r && r.session ? r.session : null };
+  const k = onboardKey(name);
+  once("onboard", k, state.onboarding[k], name);
+  try {
+    const r = await run("onboard-product", name, null);
+    state.onboarding[k] = { product: name, at: new Date().toISOString(), session: r && r.session ? r.session : null, live: null };
+    save();
+    return { ok: true, session: r && r.session ? r.session : null };
+  } finally { starting.delete("onboard:" + k); }
 }
 
 /** Backfill regression tests: runs Tandem's /cover, and remembers it so its items build hands-off. */
@@ -154,11 +172,15 @@ export async function coverProduct({ product, area }, { run } = {}) {
   const name = clean(product);
   if (!name) throw httpError(400, "Name the product to add regression tests for.");
   const where = clean(area).slice(0, 200);
-  // /cover reads the product before " -- " and the area after it.
-  const r = await run("cover", `${name}${where ? " -- " + where : ""}`, null);
-  state.coverage[onboardKey(name)] = { product: name, area: where || null, at: new Date().toISOString(), session: r && r.session ? r.session : null };
-  save();
-  return { ok: true, session: r && r.session ? r.session : null };
+  const k = onboardKey(name);
+  once("cover", k, state.coverage[k], name);
+  try {
+    // /cover reads the product before " -- " and the area after it.
+    const r = await run("cover", `${name}${where ? " -- " + where : ""}`, null);
+    state.coverage[k] = { product: name, area: where || null, at: new Date().toISOString(), session: r && r.session ? r.session : null };
+    save();
+    return { ok: true, session: r && r.session ? r.session : null };
+  } finally { starting.delete("cover:" + k); }
 }
 
 /** Stop showing a product's onboarding (it stays onboarded; Tandem's file is left alone). */

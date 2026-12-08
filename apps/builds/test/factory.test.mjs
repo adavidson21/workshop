@@ -21,6 +21,8 @@ beforeEach(() => {
   S.embedded = true;
   S.now = Date.parse('2026-10-21T12:00:00Z');
   S.today = '2026-10-21'; S.yest = '2026-10-20';
+  // Built an hour ago, so Check again (Builds 9.1.0) does not call it stale.
+  S.D.items.find(i => i.folder === READY).modifiedMs = S.now - 3600e3;
   resetUi();
   S.D.gaps = { open: [
     { id: 'G2', n: 2, date: '2026-11-18', kind: 'term', product: null, source: null, question: 'What is a plan year?', assumed: 'CoverageYear', status: 'open', sent: null },

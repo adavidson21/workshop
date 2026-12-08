@@ -86,8 +86,8 @@ test('Overlaps lunch: another kind over the day lunch or Settings lunch warns; l
   assert.equal(overlapsLunch(secs[1], lunch), true);
   assert.equal(overlapsLunch(secs[0], lunch), false);
   assert.equal(overlapsLunch(secs[2], lunch), false);
-  const fromSettings = lunchOn([secs[1]], F.defaults(), 3);
+  const fromSettings = lunchOn([secs[1]], Object.assign(F.defaults(), {enabled: true}), 3);
   assert.deepEqual([fromSettings.start, fromSettings.end], [720, 780]);
   assert.equal(lunchOn([secs[1]], Object.assign(F.defaults(), {enabled: false}), 3), null, 'focus hours off: no lunch');
-  assert.equal(lunchOn([secs[1]], F.defaults(), 0), null, 'Sunday: no lunch');
+  assert.equal(lunchOn([secs[1]], Object.assign(F.defaults(), {enabled: true}), 0), null, 'Sunday: no lunch');
 });

@@ -9,7 +9,13 @@
    HTML strings from S, no DOM: tested in Node. */
 import { S } from './state.js';
 import { h, plural, ago } from './view.js';
-import { walkthroughHtml } from './walkthrough.js';
+import { walkthroughHtml, walkSteps } from './walkthrough.js';
+import { openAttr } from './view.js';
+import { publishOf, untestedReasons, mergeLabel } from './factory.js';
+import { validationOf, validationLine } from './validation.js';
+import { productOf } from './docs.js';
+import { staleOf, recheckFailed, recheckOf, recheckBtn, staleTagHtml, lastCheckMs } from './recheck.js';
+import { outsideMark } from '../../../../shared/outside.js';
 
 export const VERDICT = {
   failing: ['bad', 'Failing'],
@@ -71,6 +77,63 @@ export function productCard(p) {
     `<label class="sc-add"><span class="sr-only">Add a flow to ${h(p.name)}</span>` +
     `<input type="text" data-draft="${h(draftKey)}" maxlength="600" placeholder="Add a flow: Refund with a reason: given a paid order, when the customer refunds it, then it shows Refunded" value="${h((S.ui.drafts && S.ui.drafts[draftKey]) || '')}"${busy['ship-save'] ? ' disabled' : ''}></label>` +
     prRows(p) + `</section>`;
+}
+
+/* ---------- Ready to ship (Builds 9.2.0, Ledger review pick 3C) ---------- */
+/** Builds waiting at Publish, newest first. */
+export function readyItems() {
+  return ((S.D && S.D.items) || []).filter(it => it && it.kind === 'item' && (p => p && p.ready && !p.published)(publishOf(it)))
+    .sort((a, b) => (b.modifiedMs || 0) - (a.modifiedMs || 0));
+}
+/** How fresh a ready build is, in a few words: when it was last checked, the base, the flows, the last check. */
+export function freshnessLine(it) {
+  const bits = [];
+  const r = recheckOf(it);
+  const last = lastCheckMs(it);
+  if (r && r.result === 'PASS') bits.push(`checked again ${ago(r.atMs)}`);
+  else if (last) bits.push(`${r ? 'checked' : 'built'} ${ago(last)}`);
+  const st = staleOf(it);
+  if (st && st.behind) bits.push(st.text.split(', ')[0]);
+  const v = validationOf(it);
+  if (v) bits.push(validationLine(v));
+  else if (untestedReasons(it).length) bits.push('no proof it works yet');
+  return bits.join(' · ');
+}
+function readyRow(it) {
+  const p = publishOf(it);
+  const prod = productOf(it, S.products || []);
+  const v = validationOf(it);
+  const blocked = recheckFailed(it) || (v && v.failing.length) || untestedReasons(it).length;
+  const stale = staleOf(it);
+  const busy = S.ui.busy && S.ui.busy['pub:' + it.folder];
+  const pub = cls => `<button type="button" class="btn${cls}" data-publish="${h(it.folder)}"${busy ? ' disabled' : ''} title="Pushes every branch in pr.md (never force), then opens each PR page">${busy ? 'Publishing…' : (p.mode === 'merge' ? mergeLabel(it) : 'Publish') + ' ' + outsideMark('git')}</button>`;
+  const acts = blocked ? `<button type="button" class="btn primary" data-open-run="${h(it.folder)}">${recheckFailed(it) ? 'See what failed' : v && v.failing.length ? 'Fix the failing flow' : 'Check it first'}</button>${recheckBtn(it, true)}`
+    : stale ? recheckBtn(it) + pub('') : pub(' primary') + recheckBtn(it, true);
+  return `<li class="sc-ready-row${blocked ? ' bad' : stale ? ' stale' : ''}"><div class="sc-rt"><button type="button" class="lnk plain" data-open-run="${h(it.folder)}">${it.id ? `<span class="mono">#${h(it.id)}</span> ` : ''}${h(it.title || it.folder)}</button>${staleTagHtml(it)}` +
+    `<p class="dim">${prod ? h(prod.name) + ' · ' : ''}${h(freshnessLine(it))}</p></div><div class="sc-ra">${acts}</div></li>`;
+}
+/** The top of Ship check: what can ship now, with how fresh it is, Check again and Publish. */
+export function readyHtml() {
+  const list = readyItems();
+  if (!list.length) return `<section class="sc-ready empty" aria-label="Ready to ship"><p class="sc-sub">Ready to ship</p><p class="dim">No build is waiting at Publish.</p></section>`;
+  return `<section class="sc-ready" aria-label="Ready to ship"><p class="sc-sub">Ready to ship <span class="cnt">${list.length}</span></p>` +
+    `<ul role="list">${list.map(readyRow).join('')}</ul></section>`;
+}
+
+/* ---------- Products, folded (Builds 9.2.0) ---------- */
+/** "Setup 7 of 11" for a product, from the walkthrough's own checks. */
+function setupChip(p) {
+  const sp = (S.products || []).find(x => x && x.slug === p.slug);
+  if (!sp) return '';
+  const steps = walkSteps({ p: sp, sp: p });
+  const done = steps.filter(x => x.done).length;
+  if (done === steps.length) return '';
+  return `<button type="button" class="sc-setup" data-walk-product="${h(p.slug)}" data-walk-open="1" title="Open the setup walkthrough for ${h(p.name)}">Setup ${done} of ${steps.length}</button>`;
+}
+export function productFold(p) {
+  const [cls, word] = VERDICT[p.verdict] || VERDICT['no-flows'];
+  return `<details class="sc-fold"${openAttr('sc:' + p.slug, p.verdict === 'failing')}><summary><span class="sc-fn">${h(p.name)}</span>` +
+    `<span class="sc-verdict ${cls}">${h(word)}</span><span class="dim sc-fp">${h(proofLine(p))}</span>${setupChip(p)}</summary>${productCard(p)}</details>`;
 }
 
 /* ---------- Needs your eyes ---------- */
@@ -253,15 +316,17 @@ export function shipHtml() {
   const d0 = s.data;
   const open = S.ui.shipRun && d0 && (d0.runs || []).find(r => r.id === S.ui.shipRun);
   if (open) return runPageHtml(open, d0.products.find(p => p.slug === open.slug) || null);
-  const walk = walkthroughHtml();
-  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">The flows you would click through before a release, and what Tandem last proved about each. Add one in a sentence and press Enter.${walk ? '' : ' <button type="button" class="lnk plain" data-walk-open="1">Set up a product, step by step</button>'}</p></div>` + walk;
+  // Builds 9.2.0: what can ship leads; setup and each product's flows fold below.
+  const walk = S.ui.walkOpen || !(S.products || []).length ? walkthroughHtml() : '';
+  const head = `<div class="sc-top"><h1 class="sc-title">Ship check</h1><p class="dim">What can ship now and how fresh it is, then what the tests could not settle, then each product's flows.${walk ? '' : ' <button type="button" class="lnk plain" data-walk-open="1">Set up a product, step by step</button>'}</p></div>` + walk;
   if (s.state === 'loading' && !s.data) return `<div class="sc">${head}<p class="dim">Loading…</p></div>`;
   if (s.state === 'off') return `<div class="sc">${head}<p class="dim">Ship check needs Workshop running on this computer.</p></div>`;
   if (s.state === 'error' && !s.data) return `<div class="sc">${head}<p class="flag bad">${h(s.error || 'Could not load the ship check.')}</p></div>`;
   const d = s.data || { products: [] };
   if (!d.products.length) return `<div class="sc">${head}<p class="dim">No products yet. Add them in Settings, Products, with their repos.</p></div>`;
   const noWs = !d.workspace ? `<p class="flag warn">No Tandem workspace is set in opencode settings, so every flow shows as having no test.</p>` : '';
-  return `<div class="sc">${head}${noWs}${needsHtml(d)}${runsHtml(d)}${d.products.map(productCard).join('')}</div>`;
+  return `<div class="sc">${head}${noWs}${readyHtml()}${needsHtml(d)}${runsHtml(d)}` +
+    `<section class="sc-products" aria-label="Products"><p class="sc-sub">Products <span class="cnt">${d.products.length}</span></p>${d.products.map(productFold).join('')}</section></div>`;
 }
 
 /** How many things need your eyes, for the tab's count. */

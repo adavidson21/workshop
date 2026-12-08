@@ -1,12 +1,12 @@
 # Focus hours and lunch
 
-Protected focus time and a protected lunch that every app respects. During a focus or lunch block, interruptions (attention-grabbing UI: badges, pickup toasts, new-item toasts, the parts of Needs you that can wait) are held and released together when the block ends. Nothing in the data is held: every app keeps syncing and saving. Lunch is also watched: working through it shows a quiet offer to take it now, and a missed lunch is offered again until 15:00.
+Protected focus time and a protected lunch that every app respects. During a focus or lunch block, interruptions (pickup toasts, new-item toasts, agent alerts and their sounds) are held and released together when the block ends. Since Workshop 1.37.0 nothing that needs you is hidden: rail badges, Needs you and the Ledger keep showing everything, and the shell bar shows **Holding N** (click it for the list) whenever alerts are waiting. Nothing in the data is held: every app keeps syncing and saving. Lunch is also watched: working through it shows a quiet offer to take it now, and a missed lunch is offered again until 15:00.
 
 The day has an end too: after the day's end time (from Tasks' Day settings) interruptions are held like lunch until the next morning ([Day's done](#days-done)). Five minutes before a focus block ends, lunch starts or the day ends, the shell bar says so in one quiet line ([Heads-up](#heads-up)).
 
 Version: the `settings.focus` collection is version 1. The shared code is `shared/focus.js`.
 
-With focus hours off (the default until the Settings page is saved), every app behaves exactly as without this feature.
+Focus hours are off until you turn them on in Settings (Workshop 1.37.0: saving the page no longer turns them on). With focus hours off, every app behaves exactly as without this feature.
 
 ## The collection
 
@@ -25,7 +25,7 @@ Schema: [schemas/focus-settings.schema.json](schemas/focus-settings.schema.json)
     "tue": [], "wed": [], "thu": [], "fri": [], "sat": [], "sun": []
   },
   "lunch": {"enabled": true, "start": "12:00", "minutes": 60, "days": ["mon", "tue", "wed", "thu", "fri"]},
-  "afterEnd": true
+  "afterEnd": false
 }
 ```
 
@@ -35,7 +35,7 @@ Schema: [schemas/focus-settings.schema.json](schemas/focus-settings.schema.json)
 | `dayplanOverride` | On: Tasks' Day plan blocks for today (below) replace the weekly hours and lunch that day. |
 | `week` | Per weekday, up to 8 focus blocks `{start, end}`, local wall-clock `HH:MM`. `end` is after `start`; blocks in a day do not overlap; a block never crosses midnight. |
 | `lunch` | `enabled`, `start` (`HH:MM`), `minutes` (5 to 240) and the weekdays it applies to. |
-| `afterEnd` | "After my day ends": hold after the day's end until the next morning ([Day's done](#days-done)). Optional; missing means on. |
+| `afterEnd` | "After my day ends": hold after the day's end until the next morning ([Day's done](#days-done)). Optional; missing means off (Workshop 1.37.0; it was on before). |
 
 Only Settings writes `meta`. A missing collection or `meta` means focus hours are off.
 
@@ -123,13 +123,15 @@ During a span (focus, lunch or Day's done; Day's done is held like lunch):
 
 | Where | While held | When the span ends |
 | --- | --- | --- |
-| Shell rail badges (every app) | Hidden. During focus a badge with a `breakThrough` count shows that count instead ([sdk.md](sdk.md)). | Restored |
-| Home Needs you | Focus: only blocking pull requests; the rest folds to "N held until 12:00". Lunch: folds entirely. | Restored |
+| Shell rail badges (every app) | Shown as always (Workshop 1.37.0). | n/a |
+| Shell bar | **Holding N** next to Focus while alerts wait; a click lists them | Gone |
+| Home Needs you | Everything still listed, blocking pull requests first, under "Focus: alerts wait until 12:00. This list does not." (Workshop 1.37.0) | n/a |
+| Builds Ledger | Every run listed; a "Holding N" line above the list while its alerts wait | Line goes |
 | Tasks Today's Reviews group | Blocking pull requests stay pinned (Tasks 7.0.0 has no Needs you strip) | n/a |
 | Tasks ADO "new items" toast | Not shown; items still sync and land in Inbox | Counted in the release toast |
 | Tasks Inbox column | Folds to a rail with a count and "held until"; captures and drops still work | Unfolds |
 | Handoff and pickup toasts (every app) | Not shown; items still picked up and saved | Counted in the release toast |
-| Dispatch Inbox badge and toasts | Held, except reviews of blocking pull requests during focus | Restored |
+| Dispatch toasts | Held, except reviews of blocking pull requests during focus (the badge shows) | Released |
 | Quick capture | Works as always | n/a |
 
 **Blocking pull requests** are the ones Tasks calls "PRs blocked on you": open tasks for a pull request where you are a required reviewer and the pull request is not waiting on its author. Tasks publishes them as its `blocking` summary card ([summaries.md](summaries.md)); Dispatch marks reviews of them with `breakThrough`.
@@ -154,7 +156,7 @@ When a span ends (by time, End early or End lunch), the shell shows one toast: "
 
 ## Day's done
 
-With focus hours on and "After my day ends" on (`afterEnd`, the default), a day with an `end` in Tasks' `day` card ends there:
+With focus hours on and "After my day ends" on (`afterEnd`, off unless you turn it on), a day with an `end` in Tasks' `day` card ends there:
 
 - **Evening.** From `end` until midnight the state is `dayDone`, source `end`. Held like lunch: badges, Needs you and held toasts; nothing breaks through, blocking pull requests included.
 - **Morning.** On a day with a `start`, from midnight until the day starts the state is `dayDone`, source `morning`. The day starts at its `start` or its first focus block, whichever comes first. There is no morning hold the day after Keep working tonight, or after Start my day now.

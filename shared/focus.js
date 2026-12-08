@@ -56,10 +56,11 @@ export const dateAdd = (d, n) => dateStr(new Date(d.getFullYear(), d.getMonth(),
 const daysBetween = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
 
 /* ---------- settings ---------- */
-/** The defaults the Settings page fills on first open: Monday to Friday 09:00 to 12:00, lunch 12:00 for 60 minutes. */
+/** The defaults the Settings page fills on first open: Monday to Friday 09:00 to 12:00, lunch 12:00 for 60 minutes.
+ *  Off until you turn it on (Workshop 1.37.0), and no holding after the day ends unless you turn that on too. */
 export function defaults() {
   const week = Object.fromEntries(WEEKDAYS.map(d => [d, ['sat', 'sun'].includes(d) ? [] : [{ start: '09:00', end: '12:00' }]]));
-  return { enabled: true, dayplanOverride: true, week, lunch: { enabled: true, start: '12:00', minutes: 60, days: ['mon', 'tue', 'wed', 'thu', 'fri'] }, afterEnd: true };
+  return { enabled: false, dayplanOverride: true, week, lunch: { enabled: true, start: '12:00', minutes: 60, days: ['mon', 'tue', 'wed', 'thu', 'fri'] }, afterEnd: false };
 }
 
 const cleanBlock = b => b && isTime(b.start) && isTime(b.end) && toMin(b.end) > toMin(b.start) ? { start: b.start, end: b.end } : null;
@@ -77,7 +78,8 @@ export function cleanSettings(meta) {
     dayplanOverride: meta.dayplanOverride !== false,
     week,
     lunch: { enabled: l.enabled === true && isTime(l.start), start: isTime(l.start) ? l.start : '12:00', minutes, days: Array.isArray(l.days) ? WEEKDAYS.filter(d => l.days.includes(d)) : [] },
-    afterEnd: meta.afterEnd !== false
+    // Workshop 1.37.0: holding after the day's end is opt in, so nothing waits overnight unless you asked for it.
+    afterEnd: meta.afterEnd === true
   };
 }
 

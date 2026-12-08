@@ -327,3 +327,21 @@ test("tests/results-*.json (eng-agents Core 4.14.0): the newest run after the ch
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("recheck.md (eng-agents Core 4.31.0 /recheck): the newest check before publishing", async () => {
+  const { recheckOf } = await import("../lib/workparser.mjs");
+  assert.equal(recheckOf(null), null);
+  assert.equal(recheckOf("# Check again: L4\n\n- At: 2026-12-08 09:30\n"), null, "no Result line");
+  const r = recheckOf([
+    "# Check again: L4", "", "- At: 2026-12-08 09:30", "- Result: FAIL", "- Base moved: yes", "",
+    "## web", "", "- Catch up: rebase=clean", "- Build: pass", "- Unit tests: pass 212", "- Regression tests: Tests: FAIL 40 passed, 1 failed",
+    "- Failing:", "  - [FLOW-3] Pay a claim", "  - [FLOW-4] Refund", "",
+    "## api", "", "- Catch up: rebase=none", "- Build: pass", "- Unit tests: pass", "- Regression tests: none in this repo", "- Failing: none", "",
+  ].join("\r\n"), 5);
+  assert.equal(r.result, "FAIL");
+  assert.equal(r.baseMoved, true);
+  assert.equal(r.atMs, new Date(2026, 11, 8, 9, 30).getTime());
+  assert.deepEqual(r.repos.map((x) => [x.repo, x.catchUp, x.failing]), [["web", "clean", ["[FLOW-3] Pay a claim", "[FLOW-4] Refund"]], ["api", "none", []]]);
+  assert.equal(r.repos[0].unit, "pass 212");
+  assert.equal(recheckOf("- Result: pass\n- At: soon", 7).atMs, 7, "no readable time falls back to the file's");
+});
