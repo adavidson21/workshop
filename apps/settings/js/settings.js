@@ -1,11 +1,14 @@
-/* Settings: a short left nav grouped by task (pages.js has the list). Some nav items hold pages as tabs.
+/* Settings: a short left nav grouped by job (pages.js has the list). Some nav items hold pages as tabs.
 
-     Workshop          Status (Needs you first), Apps, This computer, Data & backups
-     You & your team   Directory (tabs: People & groups, Team area paths; people.js), Products,
-                       Focus hours, Writing voice (tabs: Voice, Audiences, Rules)
-     Connections       Azure DevOps (tabs: Connections, Work items, Pull requests), opencode, Repos,
-                       one item for any other connector
-     User guide        a link under the nav: "I need to..." scenarios and the best way to do each (guide.js)
+     Workshop           Status (Needs you first), Apps, This computer (tabs: This computer, Data & backups)
+     Products & repos   Products (tabs: Products, Glossary, Checks), Repos (tabs: Repos, Repo map)
+     Agents             opencode (tabs: Setup, Factory, Routines, Context)
+     You                Directory (tabs: People & groups, Team area paths; people.js), Focus hours,
+                        Writing voice (tabs: Voice, Audiences, Rules)
+     Connections        Connections (tabs: Connections, Tokens & sign-ins, Approvals, Activity), Azure DevOps
+                        (tabs: Connections, Work items, Pull requests), Connected AI, and an item for any other
+                        connector while it is on
+     User guide         a link under the nav: "I need to..." scenarios and the best way to do each (guide.js)
 
    Everything goes through the SDK (shared/workshop-sdk.js). Connector forms are generated from each
    connector's configSchema (forms.js); a field goes on the page its `x-workshop-page` names, else on the
@@ -861,6 +864,9 @@ async function connectorsSetup() {
       if (!id || !conn.info[id]) continue;
       const s = stateOf(id);
       navDot(navId, s === 'off' || s === 'missing' ? '' : s === 'empty' ? 'empty' : (conn.info[id].status || {}).state);
+      // A connector's own item (GitHub, MCP servers) leaves the nav while it is off: it is a row on Connections.
+      const n = navs.get(navId);
+      if (n && n.btn && navId.startsWith('c-')) n.btn.hidden = !P.connNavShown(navId, s) && current !== null && pages.get(current).nav !== navId;
     }
   };
   onChange.add(() => { updateGates(); paintDots(); });
@@ -1260,21 +1266,19 @@ function needsYouCard() {
   adoRepaint.add(paint);
 }
 
-/* ---------- Status: one row per connector, with a link to the page that needs you ---------- */
+/* ---------- Status: one line about connections ----------
+   Each connector is listed once, on Connections (connections-page.js). Status keeps Needs you and the health
+   check, and says in one line how the connections stand, with a link there (Settings UX review, 3A). */
 function statusCard() {
   if (!conn.list.length) return;
-  const sec = card('Connectors', '', 'overview', 60);
-  const box = sec.appendChild(document.createElement('ul'));
-  box.className = 'people status-rows';
+  const sec = card('Connections', '', 'overview', 60);
+  const box = sec.appendChild(document.createElement('div'));
+  box.className = 'status-line';
   const paint = () => {
-    box.innerHTML = conn.list.filter(c => !areaHidesConn(c.id) && (c.id !== 'ado' || adoIsOn())).map(c => {
-      const info = conn.info[c.id];
-      const r = P.statusRow(info, conn.cc[c.id] && conn.cc[c.id].config);
-      const dot = r.state === 'error' ? 'error' : r.state === 'ready' ? ((info.status || {}).state || 'ready') : 'neutral';
-      return `<li class="person" data-status-of="${esc(c.id)}"><div><b>${esc(info.name)}</b> <span class="state" data-state="${esc(dot)}">${esc(r.label)}</span>
-          <p class="person-meta">${esc(r.message || ABOUT[c.id] || '')}</p></div>
-        ${r.action ? `<button type="button" class="btn${r.state === 'error' ? ' primary' : ''}" data-goto-page="${esc(P.mainPageOf(c.id))}">${esc(r.action)}</button>` : ''}</li>`;
-    }).join('');
+    const rows = conn.list.filter(c => !areaHidesConn(c.id) && (c.id !== 'ado' || adoIsOn())).map(c => P.statusRow(conn.info[c.id], conn.cc[c.id] && conn.cc[c.id].config));
+    const n = st => rows.filter(r => r.state === st).length;
+    const parts = [[n('ready'), 'ready'], [n('error'), n('error') === 1 ? 'needs attention' : 'need attention'], [n('empty'), 'not set up'], [n('off') + n('missing'), 'off']].filter(([k]) => k).map(([k, w]) => `${k} ${w}`);
+    box.innerHTML = `<p class="sub">${esc(parts.join(', ') || 'None yet')}.</p><div class="acts left"><button type="button" class="btn${n('error') ? ' primary' : ''}" data-goto-page="outside">Open Connections</button></div>`;
   };
   paint();
   onChange.add(paint);
@@ -1749,10 +1753,13 @@ async function productsPage() {
     if (pendingProduct && products) { pendingProduct = false; products.command('add-product'); }
   }
   catch (e) { card('', '', 'products').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
-  try { knowledge = await mountKnowledge({ ws, toast, pageEl: id => page(id) }); }
+  // In a browser with no agent, Repo map and Context need opencode, so they get no page (and Repos and opencode
+  // no nav item): the same "nothing that needs the agent" as before they left Knowledge.
+  const noAgent = ws.mode === 'browser';
+  try { knowledge = await mountKnowledge({ ws, toast, pageEl: id => (noAgent && id === 'repo-map' ? document.createElement('div') : page(id)) }); }
   catch (e) { card('', '', 'glossary').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
   // opencode context (context-page.js, docs/opencode.md): what opencode loads in every chat, editable here.
-  try { await mountContext({ ws, toast, el: page('context'), openGuide: () => ws.open({ app: 'chat', path: 'guide' }).catch(() => toast('Turn Chat on in Apps to see the guide.', 'warn')) }); }
+  if (!noAgent) try { await mountContext({ ws, toast, el: page('context'), openGuide: () => ws.open({ app: 'chat', path: 'guide' }).catch(() => toast('Turn Chat on in Apps to see the guide.', 'warn')) }); }
   catch (e) { card('', '', 'context').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
 }
 

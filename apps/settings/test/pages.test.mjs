@@ -98,29 +98,38 @@ test('every page is in a group the nav knows', () => {
   for (const [id, p] of Object.entries(P.PAGES)) assert.ok(groups.has(p.group), id);
 });
 
-test('Products sits in You & your team and works with no connector', () => {
-  assert.equal(P.PAGES.products.group, 'you');
+test('Products sits in Products & repos and works with no connector', () => {
+  assert.equal(P.PAGES.products.group, 'products');
   assert.equal(P.PAGES.products.owner, undefined);
   assert.deepEqual(P.routeToPage('products'), { page: 'products' });
 });
 
-test('Settings v3: three groups and fifteen nav items (Connected AI since 7.18.0; Factory since 1.21.0; Routines and Manager since 1.12.0), some holding pages as tabs', () => {
-  assert.deepEqual(P.GROUPS.map(g => g.id), ['workshop', 'you', 'connections']);
+test('Settings 7.20.0: five groups by job and twelve nav items, some holding pages as tabs', () => {
+  assert.deepEqual(P.GROUPS.map(g => g.id), ['workshop', 'products', 'agents', 'you', 'connections']);
   const items = [...new Set(P.ORDER.filter(id => !P.PAGES[id].hidden).map(P.navOf))];
-  assert.deepEqual(items, ['overview', 'apps', 'ai', 'computer', 'data', 'factory', 'routines', 'people-teams', 'knowledge', 'focus', 'writing', 'manager', 'ado', 'agents', 'repos']);
-  assert.deepEqual(P.tabsOf('manager'), ['secrets', 'outside', 'approvals', 'activity']);
+  assert.deepEqual(items, ['overview', 'apps', 'computer', 'products', 'repos', 'agents', 'people-teams', 'focus', 'writing', 'manager', 'ado', 'ai']);
+  assert.deepEqual(P.tabsOf('computer'), ['computer', 'data']);
+  assert.deepEqual(P.tabsOf('products'), ['products', 'glossary', 'checks']);
+  assert.deepEqual(P.tabsOf('repos'), ['repos', 'repo-map']);
+  assert.deepEqual(P.tabsOf('agents'), ['agents', 'factory', 'routines', 'context'], 'agent setup in one place');
+  assert.deepEqual(P.tabsOf('manager'), ['outside', 'secrets', 'approvals', 'activity'], 'Connections opens on the list');
   assert.deepEqual(P.routeToPage('approvals'), { page: 'approvals' });
   assert.equal(P.PAGES.routines.owner, 'opencode');
-  assert.deepEqual(P.tabsOf('knowledge'), ['products', 'glossary', 'repo-map', 'checks', 'context']);
-  assert.deepEqual(P.routeToPage('knowledge'), { page: 'products' });
+  assert.deepEqual(P.routeToPage('knowledge'), { page: 'products' }, 'old links still open');
+  assert.deepEqual(P.routeToPage('repo-map'), { page: 'repo-map' });
+  assert.deepEqual(P.routeToPage('context'), { page: 'context' });
   assert.deepEqual(P.tabsOf('people-teams'), ['people', 'team']);
   assert.deepEqual(P.tabsOf('writing'), ['writing-voice', 'writing-audiences', 'writing-rules']);
   assert.deepEqual(P.tabsOf('ado'), ['connections', 'work-items', 'pull-requests']);
-  assert.deepEqual(P.tabsOf('repos'), ['repos'], 'a page with no nav is a nav item of its own');
+  assert.deepEqual(P.tabsOf('focus'), ['focus'], 'a page with no nav is a nav item of its own');
   assert.deepEqual(P.tabsOf('c-echo'), ['c-echo'], 'so is an unknown connector');
   assert.equal(P.navOf('c-echo'), 'c-echo');
+  assert.equal(P.connNavShown('c-echo', 'off'), false, 'a connector\'s own item leaves the nav while it is off');
+  assert.equal(P.connNavShown('c-echo', 'ready'), true);
+  assert.equal(P.connNavShown('ado', 'off'), true, 'only c- items');
   for (const id of P.tabsOf('ado')) assert.equal(P.PAGES[id].group, 'connections', id);
   assert.equal(P.navLabel('ado'), 'Azure DevOps');
+  assert.equal(P.navLabel('manager'), 'Connections');
   assert.equal(P.navLabel('overview'), 'Status');
   assert.equal(P.navLabel('agents'), 'opencode');
   assert.equal(P.navLabel('c-echo', 'Echo'), 'Echo');

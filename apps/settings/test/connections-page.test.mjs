@@ -83,3 +83,17 @@ test('All connections: optional variables that are not set are left out, and sta
   assert.match(html, />Needs attention</);
   assert.doesNotMatch(html, />error</);
 });
+
+test('Connections: one button per row, the next thing to do', () => {
+  const list = [
+    { id: 'ado', name: 'Azure DevOps', enabled: true, status: { state: 'error' }, actions: [] },
+    { id: 'opencode', name: 'opencode', enabled: true, status: { state: 'ready' }, actions: [] },
+    { id: 'github', name: 'GitHub', enabled: false, status: { state: 'stopped' }, actions: [] },
+    { id: 'play', name: 'Google Play', enabled: true, status: { state: 'error' }, actions: [] }
+  ];
+  const views = { ado: { env: { ADO_PAT: { set: false } } }, opencode: { env: {} }, github: {}, play: {} };
+  const rows = connectionRows(list, views, {});
+  assert.deepEqual(rows.map(r => [r.id, r.action.label, r.action.page]), [['ado', 'Add token', 'secrets'], ['opencode', 'Settings', 'agents'], ['github', 'Set up', 'c-github'], ['play', 'Fix', 'c-play']]);
+  const html = overviewHtml(rows, [], esc);
+  assert.match(html, /class="btn primary" data-goto-page="secrets"/);
+});

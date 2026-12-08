@@ -6,58 +6,69 @@
    (ADO connections, repo mapping, PR sources, opencode hidden folders) are listed in CUSTOM and left out of the generated forms. A new
    connector needs no change here: its fields land on its own page, `c-<id>`, in the Connections group.
 
-   A nav item can hold several pages as tabs (NAV): Directory, Knowledge, Writing voice, Azure DevOps. Page ids stay
+   A nav item can hold several pages as tabs (NAV): This computer, Products, Repos, opencode, Directory, Writing
+   voice, Connections, Azure DevOps. Page ids stay
    the same either way, so routes, `x-workshop-page` values and saved page ids never change. */
 
 export const GROUPS = [
   { id: 'workshop', label: 'Workshop' },
-  { id: 'you', label: 'You & your team' },
+  { id: 'products', label: 'Products & repos' },
+  { id: 'agents', label: 'Agents' },
+  { id: 'you', label: 'You' },
   { id: 'connections', label: 'Connections' }
 ];
 
 // owner: the connector a page belongs to. Its fields are only shown while that connector is set up.
 // nav: the nav item a page is a tab of (NAV below). A page with no nav is a nav item of its own.
 // hidden: no nav item (opened by its route or a link), like the User guide.
+// Settings 7.20.0 (Settings UX review, map 1A): grouped by job, 12 nav items. Page ids never change, so routes,
+// x-workshop-page values and saved page ids still work.
 export const PAGES = {
   overview: { label: 'Status', group: 'workshop' },
   apps: { label: 'Apps', group: 'workshop' },
-  ai: { label: 'Connected AI', group: 'workshop' },
-  computer: { label: 'This computer', group: 'workshop' },
-  data: { label: 'Data & backups', group: 'workshop' },
-  factory: { label: 'Factory', group: 'workshop', owner: 'opencode' },
-  routines: { label: 'Routines', group: 'workshop', owner: 'opencode' },
+  computer: { label: 'This computer', group: 'workshop', nav: 'computer' },
+  data: { label: 'Data & backups', group: 'workshop', nav: 'computer' },
+  products: { label: 'Products', group: 'products', nav: 'products' },
+  glossary: { label: 'Glossary', group: 'products', nav: 'products' },
+  checks: { label: 'Checks', group: 'products', nav: 'products' },
+  repos: { label: 'Repos', group: 'products', nav: 'repos' },
+  'repo-map': { label: 'Repo map', group: 'products', nav: 'repos' },
+  agents: { label: 'Setup', group: 'agents', owner: 'opencode', nav: 'agents' },
+  factory: { label: 'Factory', group: 'agents', owner: 'opencode', nav: 'agents' },
+  routines: { label: 'Routines', group: 'agents', owner: 'opencode', nav: 'agents' },
+  context: { label: 'Context', group: 'agents', nav: 'agents' },
   people: { label: 'People & groups', group: 'you', nav: 'people-teams' },
   team: { label: 'Team area paths', group: 'you', nav: 'people-teams' },
-  products: { label: 'Products', group: 'you', nav: 'knowledge' },
-  glossary: { label: 'Glossary', group: 'you', nav: 'knowledge' },
-  'repo-map': { label: 'Repo map', group: 'you', nav: 'knowledge' },
-  checks: { label: 'Checks', group: 'you', nav: 'knowledge' },
-  context: { label: 'opencode context', group: 'you', nav: 'knowledge' },
   focus: { label: 'Focus hours', group: 'you' },
   'writing-voice': { label: 'Voice', group: 'you', nav: 'writing' },
   'writing-audiences': { label: 'Audiences', group: 'you', nav: 'writing' },
   'writing-rules': { label: 'Rules', group: 'you', nav: 'writing' },
+  outside: { label: 'Connections', group: 'connections', nav: 'manager' },
   secrets: { label: 'Tokens & sign-ins', group: 'connections', nav: 'manager' },
-  outside: { label: 'All connections', group: 'connections', nav: 'manager' },
   approvals: { label: 'Approvals', group: 'connections', nav: 'manager' },
   activity: { label: 'Activity', group: 'connections', nav: 'manager' },
   connections: { label: 'Connections', group: 'connections', owner: 'ado', nav: 'ado' },
   'work-items': { label: 'Work items', group: 'connections', owner: 'ado', nav: 'ado' },
   'pull-requests': { label: 'Pull requests', group: 'connections', owner: 'ado', nav: 'ado' },
-  agents: { label: 'opencode', group: 'connections', owner: 'opencode' },
-  repos: { label: 'Repos', group: 'connections' },
+  ai: { label: 'Connected AI', group: 'connections' },
   guide: { label: 'User guide', group: 'workshop', hidden: true }
 };
 export const ORDER = Object.keys(PAGES);
 
 // Nav items that hold more than one page, as tabs. dot: the connector whose state shows on the nav item.
 export const NAV = {
+  computer: { label: 'This computer' },
+  products: { label: 'Products' },
+  repos: { label: 'Repos' },
+  agents: { label: 'opencode', dot: 'opencode' },
   'people-teams': { label: 'Directory' },
-  knowledge: { label: 'Knowledge' },
   writing: { label: 'Writing voice' },
-  manager: { label: 'Connections & approvals' },
+  manager: { label: 'Connections' },
   ado: { label: 'Azure DevOps', dot: 'ado' }
 };
+/* A connector's own nav item (c-<id>, GitHub, MCP servers) shows only while the connector is on: off, it is a row
+   on Connections, whose Set up opens its page (settings.js). */
+export const connNavShown = (navId, state) => !String(navId).startsWith('c-') || (state !== 'off' && state !== 'missing');
 // A page that is a nav item of its own and shows a connector's state.
 const PAGE_DOT = { agents: 'opencode' };
 
