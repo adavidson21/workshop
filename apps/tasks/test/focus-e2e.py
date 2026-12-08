@@ -137,7 +137,7 @@ def main():
         # One breadcrumb system: working on a task when focus runs into lunch asks once, through the breadcrumb prompt.
         view(pg, '1'); tick(pg, 600)
         pg.evaluate(f"() => {P}.openDrawer('wk1')"); tick(pg, 400)
-        check('First step, Focus, Flags and Repeat wait under More (Tasks 13.6.0)', pg.locator('#drawer .d-first').count() == 0 and pg.locator('#drawer [data-d=more]').count() == 1)
+        check('First step, Flags and Repeat wait under More; Focus stays in view (Tasks 13.6.0)', pg.locator('#drawer .d-first').count() == 0 and pg.locator('#drawer [data-d=more]').count() == 1)
         jsclick(pg, '#drawer [data-d=more]'); tick(pg, 300)
         pg.fill('#drawer .d-first', 'Open the <i>grammar</i> file'); tick(pg, 600)
         pg.evaluate("() => document.querySelector('#drawer .d-first').blur()"); tick(pg, 600)

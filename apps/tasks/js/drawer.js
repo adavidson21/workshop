@@ -115,6 +115,7 @@ function renderDrawer(){
       ${shownItem(t.pr) ? `<div class="dado"><a href="${esc(t.pr.url)}" target="_blank" rel="noopener" data-fk="prlink">Open PR #${t.pr.id} in ${trackerName(t.pr.system)}</a><span>${esc(t.pr.system === 'github' ? t.pr.project || t.pr.repo : t.pr.repo)}${t.pr.author ? ' · by ' + esc(t.pr.author) : ''}</span>${t.pr.gone ? `<span class="chip">${PR_GONE[t.pr.gone]}</span>` : `<span class="chip">${t.pr.waiting ? (t.pr.system === 'github' ? 'Changes requested' : 'Waiting for author') : PR_TIER[t.pr.tier].label}</span>`}</div>` : ''}
       ${shownItem(t.pr) ? prAiDrawer(t) : ''}
       ${t.waiting && !t.done ? `<div class="drow dfollow"><button class="btn" data-d="nudged" data-fk="nudged" data-tip="You followed up: move the date and leave a breadcrumb">${ICON.nudge}<span>Nudged</span></button><button class="btn" data-d="gotback" data-fk="gotback" data-tip="It came back: stop waiting and put it back on your list">${ICON.back}<span>Got it back</span></button></div>` : ''}
+      ${focusDrawerHtml(t)}
       <textarea class="d-notes" rows="3" data-f="notes" data-fk="notes" placeholder="Notes" aria-label="Notes">${esc(t.notes)}</textarea>
       ${aboutHtml(t)}
       ${planFieldHtml(t)}
@@ -122,7 +123,6 @@ function renderDrawer(){
       <button class="dmore-t" data-d="more" data-fk="more" aria-expanded="${moreOpen}">${moreOpen ? 'Less' : 'More'}<span class="hint">${esc(moreHint(t))}</span></button>
       ${moreOpen ? `<div class="dmore">
       ${t.done ? '' : `<div class="dfld"><label for="dFirst">First step</label><input class="d-first" id="dFirst" data-f="firstStep" data-fk="firstStep" maxlength="${FIRST_STEP_LEN}" autocomplete="off" placeholder="The first small thing to do (optional)" value="${esc(t.firstStep || '')}"></div>`}
-      ${focusDrawerHtml(t)}
       <div class="dfld"><span class="lbl">Flags</span><div class="seg">
         <button data-d="urgent" data-fk="urg" aria-pressed="${t.urgentFlag}"${t.urgentFlag ? ' class="on"' : ''}>Urgent</button>
         <button data-d="waiting" data-fk="wait" aria-pressed="${t.waiting}"${t.waiting ? ' class="on"' : ''}>Waiting on someone</button></div></div>
@@ -147,7 +147,7 @@ function renderDrawer(){
 }
 /* Tasks 13.6.0 (UX review pick 3B): status first, form last. Under the title one line of pills says what the task is
    (value, effort, due, Today, people, list, product); a click opens that one control right under the line, and a
-   second click (or picking a value) closes it. First step, Focus, Flags, Repeat and the task's numbers sit under More,
+   second click (or picking a value) closes it. First step, Flags, Repeat and the task's numbers sit under More (Focus stays in view: it is how a task starts),
    which stays open or closed as you last left it. */
 let pillOpen = '';
 let moreOpen = (() => { try { return localStorage.getItem('tasks.drawerMore') === '1'; } catch { return false; } })();
@@ -157,7 +157,7 @@ function moreHint(t){
   if (t.firstStep && !t.done) bits.push('first step');
   if (t.urgentFlag) bits.push('urgent');
   if (t.repeat) bits.push('repeats');
-  return moreOpen ? '' : bits.length ? bits.join(', ') : 'first step, focus, flags, repeat';
+  return moreOpen ? '' : bits.length ? bits.join(', ') : 'first step, flags, repeat';
 }
 function pill(key, label, {on = false, empty = false, tip = ''} = {}){
   const open = pillOpen === key;
