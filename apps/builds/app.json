@@ -1,16 +1,12 @@
 {
   "manifestVersion": 1,
   "id": "builds",
-  "name": "Builds",
-  "version": "9.3.0",
-  "description": "Tandem's runs as a ledger: each run's steps and what it needs from you, under a strip of where the work is, plus Health.",
-  "tabOf": {
-    "app": "tasks",
-    "name": "Agents"
-  },
+  "name": "Agents",
+  "version": "9.4.0",
+  "description": "Everything you act on: Tandem's runs as a ledger with what each needs from you, your own to-dos (My list), Ship check and Health.",
   "icon": "icon.svg",
   "entry": "index.html",
-  "order": 15,
+  "order": 10,
   "background": true,
   "modes": [
     "local",

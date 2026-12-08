@@ -66,7 +66,7 @@ def main():
         check('the pop-out opens on the note that was open', pf is not None and 'hello from the main window' in pf.evaluate("document.body.innerText"))
         check('only Notes loads in the pop-out (no background apps)', [f.url for f in pop.frames if '/apps/' in f.url and '/apps/notes/' not in f.url] == [])
         pg.wait_for_timeout(300)
-        check('the main window goes to the first rail app', (pg.url == HUB + '/' or pg.url.startswith(HUB + '/#/tasks/')) and pg.title() == 'Tasks · Workshop')
+        check('the main window goes to the first rail app', (pg.url == HUB + '/' or pg.url.startswith(HUB + '/#/builds')) and pg.title() == 'Agents · Workshop')
 
         # Another app from the pop-out opens in the main window; the pop-out stays on Notes.
         pop.evaluate("location.hash = '#/settings'"); pop.wait_for_timeout(1200)

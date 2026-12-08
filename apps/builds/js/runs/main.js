@@ -24,6 +24,7 @@ import { sendWork, workOffer } from './builds-handoff.js';
 import { noticedList, observationTask, startArgsOf } from './noticed.js';
 import { publishItems, readyClean, hasDrafts, publishOf, mergeLabel, untestedReasons } from './factory.js';
 import { staleOf, recheckFailed } from './recheck.js';
+import * as My from './mylist.js';
 import { confirmOutside } from '../../../../shared/outside.js';
 import { useApps } from '../../../../shared/capture.js';
 import { loadView, saveView, pruneView, SIDE_MIN, SIDE_MAX } from './local.js';
@@ -67,6 +68,55 @@ function readDocLinks() {
 readFolioDocs(); readDocLinks();
 try { ws.data.subscribe('summary', readFolioDocs, { app: 'notes' }); } catch { /* no data backend */ }
 try { ws.data.subscribe(Docs.COLLECTION, readDocLinks); } catch { /* no data backend */ }
+// My list (Builds 9.4.0): Tasks' open to-dos, read from its summary (mylist.js).
+function readMyList() {
+  ws.data.get('summary', { app: 'tasks' }).then(env => {
+    S.myList = My.myListOf(env);
+    // Added here and now published by Tasks, or ticked here and now gone from it: the stand-ins can go.
+    if (S.myList) {
+      const titles = new Set(S.myList.rows.map(r => r.title.toLowerCase()));
+      ui().myAdded = (ui().myAdded || []).filter(a => !titles.has(a.title.toLowerCase()) && Date.now() - a.at < 120000);
+      const ids = new Set(S.myList.rows.map(r => r.id));
+      for (const k of Object.keys(ui().myTicked || {})) if (!ids.has(k)) delete ui().myTicked[k];
+    }
+    schedule();
+  }, () => {});
+}
+readMyList();
+try { ws.data.subscribe('summary', readMyList, { app: 'tasks' }); } catch { /* no data backend */ }
+function myAdd(el) {
+  const offer = My.addOffer(el.value);
+  if (!offer) return;
+  ui().myAdded = [...(ui().myAdded || []), { title: offer.payload.title, at: Date.now() }];
+  ui().drafts['my:add'] = '';
+  paint();
+  sendWork(ws, offer).catch(e => { toast('Could not add it: ' + errText(e)); ui().myAdded = (ui().myAdded || []).filter(a => a.title !== offer.payload.title); schedule(); });
+}
+function myDone(id) {
+  const row = ((S.myList && S.myList.rows) || []).find(r => r.id === id);
+  const offer = My.doneOffer(id, row ? row.title : id);
+  if (!offer) return;
+  ui().myTicked = Object.assign({}, ui().myTicked, { [id]: true });
+  paint();
+  sendWork(ws, offer).catch(e => { toast('Could not tick it off: ' + errText(e)); delete ui().myTicked[id]; schedule(); });
+}
+async function mySend(id) {
+  const row = ((S.myList && S.myList.rows) || []).find(r => r.id === id);
+  if (!row || ui().busy['my:' + id]) return;
+  if (!S.connector || S.connector.state !== 'ready') { toast('opencode is not connected yet. Try again once it is.'); return; }
+  ui().busy['my:' + id] = true; paint();
+  try {
+    const r = dropStart(row.title, guessKind(row.title), { project: startProject() });
+    if (r.error) throw new Error(r.error);
+    const drafts = {};
+    for (const [k, v] of Object.entries(r.drafts)) drafts['start:' + k] = v;
+    const out = await startCore(r.st, drafts);
+    if (out && !out.board) await linkTaskRun(id, row.title, out.res);
+    toast(`Sent "${row.title.slice(0, 60)}" to the agents. It is on the Ledger.`);
+  } catch (e) { toast('Could not send it: ' + errText(e)); }
+  finally { delete ui().busy['my:' + id]; schedule(); }
+}
+
 /** Link (or unlink) a doc to a card, in Builds' own doc-links collection. */
 async function setDocLink(folder, path, on) {
   let after = Docs.withLink(S.docs.env || Docs.blank(), folder, path, on);
@@ -1393,6 +1443,13 @@ listen('click', ev => {
   }
   if (t.closest('[data-lane-close]')) { ui().laneSel = null; ui().laneDetails = null; ui().pendingSel = null; setBoardDrawer(''); paint(); return; }
   // Builds 9.0.0: a run's Details button opens (or closes) the details panel beside the list.
+  const myd = t.closest('[data-my-done]');
+  if (myd) { myDone(myd.getAttribute('data-my-done')); return; }
+  const mys = t.closest('[data-my-send]');
+  if (mys) { mySend(mys.getAttribute('data-my-send')); return; }
+  const myo = t.closest('[data-my-open]');
+  if (myo) { ws.open({ app: 'tasks', path: 'task/' + myo.getAttribute('data-my-open') }).catch(() => {}); return; }
+  if (t.closest('[data-my-all]')) { ws.open({ app: 'tasks', path: 'all' }).catch(() => {}); return; }
   const ldt = t.closest('[data-lane-details]');
   if (ldt) {
     const k = ldt.getAttribute('data-lane-details');
@@ -1988,6 +2045,7 @@ listen('keydown', ev => {
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && dk && dk.startsWith('start:')) { ev.preventDefault(); startGo(); return; }
   if (ev.key === 'Enter' && dk && dk.startsWith('repo:')) { ev.preventDefault(); repoGo(); return; }
   if (ev.key === 'Enter' && dk && dk.startsWith('ship:add:')) { ev.preventDefault(); addShipFlow(dk.slice(9)); return; }
+  if (ev.key === 'Enter' && dk === 'my:add') { ev.preventDefault(); myAdd(ev.target); return; }
   if (ev.key === 'Enter' && dk === 'rv:url') { ev.preventDefault(); startReview(ev.target.value); return; }
   if (ev.key === 'Enter' && (dk === 'proj:name' || dk === 'proj:baseBranch')) { ev.preventDefault(); saveProject(); return; }
   if (ev.key === 'Enter' && dk && dk.startsWith('rm:')) {
