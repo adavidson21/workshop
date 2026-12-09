@@ -80,6 +80,8 @@ function control(schema, value, env, o) {
     const node = control(schema, value, env, Object.assign({}, o, { hosted: false, readOnly: true }));
     node.readValue = () => value;
     node.dataset.locked = '';
+    // opts.lock: the page's lock and "On this computer" link (Settings 7.21.0, 2A), markup made by settings.js.
+    if (o.lock) node.insertAdjacentHTML('beforeend', `<span class="cfg-lock">${o.lock}</span>`);
     return node;
   }
   if (schema.type === 'object') return objectField(schema, value || {}, env, o);

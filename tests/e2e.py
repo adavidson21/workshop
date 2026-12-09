@@ -918,9 +918,13 @@ def agent_checks(b, watch):
         hp.goto(HOSTED + '/#/settings'); hp.wait_for_timeout(2000)
         check('a paired hosted page runs in hosted mode', hp.evaluate('document.documentElement.dataset.mode') == 'hosted')
         hs = next((f for f in hp.frames if '/apps/settings/' in f.url), None)
-        check('hosted Settings is read-only and links to Workshop on this computer', hs is not None and 'change only on this computer' in hs.inner_text('#modeNote') and 'Change them on this computer' in hs.inner_text('#modeNote')
-              and hs.locator(f'#modeNote a[href="{url}/"]').count() == 1
+        # 7.21.0 (2A): no banner; each locked card or field has a lock and "On this computer", linking to that page there.
+        check('hosted Settings is read-only and links to Workshop on this computer', hs is not None and hs.inner_text('#modeNote').strip() == ''
+              and hs.locator(f'.ro-line a[href="{url}/#/data"]').count() == 1 and hs.locator(f'.ro-line a[href="{url}/#/computer"]').count() == 1
               and hs.locator('[data-enable]:not([disabled])').count() == 0 and hs.locator('.conn:not(.app-row)').count() == 2)
+        lp = lctx.new_page(); watch(lp); lp.goto(f'{url}/#/data'); lp.wait_for_selector('#content .card', timeout=15000); lp.wait_for_timeout(800)
+        check('"On this computer" opens that page in Workshop on this computer', lp.locator('#page-data').is_visible())
+        lp.close()
         put = hs.evaluate("""async () => { const {connect} = await import('/shared/workshop-sdk.js'); const ws = await connect({app: 'settings'});
           try { await ws.config.put({features: {startAtLogin: true}}); return 'saved'; } catch (e) { return e.code; } }""") if hs else None
         check('the agent refuses config changes from a hosted page', put == 'local_only')

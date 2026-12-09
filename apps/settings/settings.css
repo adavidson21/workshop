@@ -377,6 +377,12 @@ label.btn{cursor:pointer}
 /* Read only here: one quiet line with a lock. */
 .ro-line{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap;font-size:.84rem;color:var(--muted)}
 .ro-line .lock,.app-top .lock{flex:none;color:var(--muted)}
+/* 7.21.0 (UX review 2A): a lock and "On this computer" on each locked field or card, instead of a banner. */
+.lk{display:inline-flex;align-items:center;gap:.3rem;font-size:.8rem;color:var(--muted);white-space:nowrap}
+.lk .lock{flex:none}
+.lk .lnk{padding:0;font-size:inherit;text-decoration:underline}
+.cfg-lock{flex:none;margin-left:auto;align-self:center}
+.cfg-leaf:has(>.cfg-lock),.cfg-list:has(>.cfg-lock){display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .ro .toggle:disabled{opacity:.45;cursor:not-allowed}
 /* Apps: a grid of cards. */
 .app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:.75rem;margin-top:.4rem}

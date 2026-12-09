@@ -355,23 +355,25 @@ function agentAddress() {
 }
 
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+// Settings 7.21.0 (UX review 2A): no banner. Each locked field or card says so itself, with a lock and
+// "On this computer", a link that opens the same page in Workshop on this computer (its route, #/<page>).
+const lockHref = pageId => { const at = agentAddress(); return at ? `${at}/#/${encodeURIComponent(pageId)}` : ''; };
+function lockLink(pageId, text = 'On this computer') {
+  const href = lockHref(pageId);
+  return `<span class="lk">${LOCK}${href ? `<a class="lnk" href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>` : `<span title="Run workshop open on this computer">${esc(text)}</span>`}</span>`;
+}
+// One quiet line at the top of a card that only this computer can change.
+function lockLine(sec, pageId, what) {
+  if (!readOnly || sec.querySelector(':scope > .ro-line')) return;
+  const h = sec.querySelector(':scope > h2, :scope > .sub');
+  const html = `<p class="sub ro-line"><span>${esc(what)}</span> ${lockLink(pageId)}</p>`;
+  if (h) h.insertAdjacentHTML('afterend', html); else sec.insertAdjacentHTML('afterbegin', html);
+}
 function header() {
   const note = $('#modeNote');
   // Local: this is the page the agent serves, Workshop on this computer. Workshop itself is the hosted site.
   if (ws.mode === 'local') note.textContent = 'Workshop on this computer: sign-in, pairing and the settings only this computer can change.';
-  else if (readOnly) {
-    const at = agentAddress();
-    // Only this computer's settings, connections and repos are read only here; people, groups and team area paths are not.
-    // One quiet line: what is locked here and where to change it (Settings UX v1). People, groups and team area
-    // paths still change here.
-    const paint = () => {
-      note.innerHTML = `<span class="ro-line">${LOCK}<span>Greyed-out settings (apps, this computer, folders, commands${adoIsOn() ? ', Azure DevOps connections' : ''}) change only on this computer.</span> `
-        + (at ? `<a class="lnk" href="${esc(at)}/" target="_blank" rel="noopener">Change them on this computer</a>` : '<span>Change them on this computer (<code>workshop open</code>).</span>') + '</span>';
-    };
-    paint();
-    adoRepaint.add(paint);
-    document.body.classList.add('ro');
-  }
+  else if (readOnly) document.body.classList.add('ro');
   // Browser mode: no subtitle. Status's "Workshop on this computer" card says how to connect.
 }
 
@@ -412,7 +414,7 @@ async function folderCard(cfg) {
       </form>`;
     const form = body.querySelector('form');
     const input = form.querySelector('#dataDir');
-    if (readOnly) { input.disabled = true; form.querySelector('.acts').remove(); return; }
+    if (readOnly) { input.disabled = true; form.querySelector('.acts').remove(); lockLine(sec, 'data', 'Changes only on this computer.'); return; }
     const view = body.querySelector('.path');
     const edit = on => { form.hidden = !on; view.hidden = on; if (on) { input.focus(); input.select(); } };
     body.querySelector('[data-change]').addEventListener('click', () => edit(true));
@@ -502,7 +504,7 @@ async function computerCard(cfg) {
   };
   cfg.allowedOrigins.forEach(addOrigin);
   form.querySelector('[data-add-origin]').addEventListener('click', () => { addOrigin(''); list.lastElementChild.querySelector('input').focus(); });
-  if (readOnly) form.querySelectorAll('input, button').forEach(el => { el.disabled = true; });
+  if (readOnly) { form.querySelectorAll('input, button').forEach(el => { el.disabled = true; }); form.querySelector('.acts').remove(); lockLine(sec, 'computer', 'These change only on this computer.'); }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -743,7 +745,7 @@ async function appsCard() {
   renderAreas();
   render();
   adoRepaint.add(render);
-  if (readOnly) sec.insertAdjacentHTML('afterbegin', `<p class="sub ro-line">${LOCK}<span>Turn apps on or off from Workshop on this computer.</span></p>`);
+  lockLine(sec, 'apps', 'Apps turn on or off only on this computer.');
 }
 
 /* ---------- connectors ----------
@@ -901,6 +903,7 @@ function connectorBlock(info) {
       <div><h3 title="${esc(info.id)} ${esc(info.version)}">${esc(info.name)}</h3>${about ? `<p class="conn-about">${esc(about)}</p>` : ''}</div>
       <input type="checkbox" class="toggle" role="switch" aria-label="${esc(info.name)} on" data-enable${info.enabled ? ' checked' : ''}${readOnly ? ' disabled' : ''}>
     </div>
+    ${readOnly ? `<p class="sub ro-line"><span>Turned on or off only on this computer.</span> ${lockLink(P.mainPageOf(info.id))}</p>` : ''}
     <p class="conn-status"><span class="state" data-state></span><span class="state-msg" data-state-msg></span></p>
     ${!readOnly && canFromUrl(info) ? `<form class="from-url" data-from-url><label for="url-${esc(info.id)}">Paste any link from ${esc(info.name)}</label>
       <div class="from-url-row"><input id="url-${esc(info.id)}" class="cfg-input mono" type="url" required placeholder="https://ado.example.com/tfs/Main/Project/_workitems/edit/123" autocomplete="off"><button class="btn">Fill in</button></div>
@@ -1126,6 +1129,7 @@ function connectionsCard() {
       body.appendChild(div);
     }
     if (!readOnly && !edits.some(x => x.at === null)) body.insertAdjacentHTML('beforeend', '<div class="acts left"><button type="button" class="btn" data-conn-new>Add a connection by hand</button></div>');
+    if (readOnly) body.insertAdjacentHTML('beforeend', `<p class="sub ro-line"><span>Connections are added and edited only on this computer.</span> ${lockLink('connections')}</p>`);
     paintDirty();
   }
 
@@ -1177,15 +1181,18 @@ function formCard(info, pg) {
     const single = keys.length === 1 && props[keys[0]].type === 'object' ? keys[0] : null;
     sec.innerHTML = single ? `<h2>${esc(props[single].title || single)}</h2>${props[single].description ? `<p class="sub">${esc(props[single].description)}</p>` : ''}` : '';
     if (owner !== id && !info.enabled) sec.insertAdjacentHTML('beforeend', `<p class="sub">${esc(info.name)} is off, so these do nothing until you turn it on in ${pageLink(P.mainPageOf(id), mainLabel(id))}.</p>`);
+    // In Workshop on another site, Save shows when any field here can be changed from there (x-workshop-hosted).
+    // A card that is all locked says so once at the top; a mixed card marks each locked field (7.21.0, 2A).
+    const canSave = !readOnly || keys.some(k => hostedEditable(props[k]));
+    const lock = readOnly && canSave ? lockLink(pg) : '';
+    if (!canSave) sec.insertAdjacentHTML(single ? 'beforeend' : 'afterbegin', `<p class="sub ro-line"><span>These change only on this computer.</span> ${lockLink(pg)}</p>`);
     form = document.createElement('form');
     form.className = 'cfg';
     form.dataset.track = '';
     const node = single
-      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
-      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
+      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, lock, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
+      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, lock, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
     form.appendChild(node);
-    // In Workshop on another site, Save shows when any field here can be changed from there (x-workshop-hosted).
-    const canSave = !readOnly || keys.some(k => hostedEditable(props[k]));
     form.insertAdjacentHTML('beforeend', `<div class="acts"><span class="msg" aria-live="polite">${esc(lastMsg)}</span>${canSave ? '<button class="btn primary">Save</button>' : ''}</div>`);
     sec.appendChild(form);
     lastMsg = '';
@@ -1423,7 +1430,7 @@ async function reposTab(list) {
       + added
       + (todo.length ? `<div class="repo-todo"><p>${plural(todo.length, 'repo points', 'repos point')} at Azure DevOps but ${todo.length === 1 ? 'is' : 'are'} not saved yet, so agents may pick the wrong project.</p><button type="button" class="btn primary" data-map-all>Save ${todo.length === 1 ? 'it' : 'them'}</button></div>` : '')
       + (st.oc ? (st.rows.length ? `<ul class="people repos">${items}</ul>` : (hiddenList().length ? '<p class="sub">No repos to show. The ones you hid are under Hidden folders.</p>' : `<p class="sub">No repos in your workspace (<code>${esc(st.oc.workspace || '')}</code>) yet.</p>`)) : '')
-      + (st.oc ? (st.adding ? addForm() : (readOnly ? '' : '<div class="acts left"><button type="button" class="btn primary" data-add-open>Add a repo</button></div>')) : '')
+      + (st.oc ? (st.adding ? addForm() : (readOnly ? `<p class="sub ro-line"><span>Repos are added only on this computer.</span> ${lockLink('repos')}</p>` : '<div class="acts left"><button type="button" class="btn primary" data-add-open>Add a repo</button></div>')) : '')
       + hiddenCard();
     if (st.adding) body.querySelector('#raUrl').focus();
     const first = body.querySelector('.repo.editing input');
