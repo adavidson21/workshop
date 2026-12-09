@@ -612,3 +612,18 @@ form[data-bar]>.acts:not(:has(.msg:not(:empty))){display:none}
 .save-bar{position:sticky;bottom:.75rem;z-index:5;display:flex;align-items:center;gap:.6rem;margin:1rem 0 0;padding:.6rem .75rem .6rem 1rem;border:1px solid var(--line2);border-radius:var(--r-md,12px);background:var(--surface);box-shadow:0 6px 24px rgba(0,0,0,.12)}
 .save-bar[hidden]{display:none}
 .save-bar-what{flex:1;font-size:.9rem}
+
+/* Settings 7.23.0 (UX review 6A): how far along a product is, links to what is missing, pick a project folder. */
+.pc-ready{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.pc-ready.all{color:var(--ok,var(--accent))}
+.pc-bar{display:inline-block;width:3.5rem;height:.35rem;border-radius:999px;background:var(--line);overflow:hidden}
+.pc-bar>span{display:block;height:100%;background:var(--accent)}
+.pc-ready.all .pc-bar>span{background:var(--ok,var(--accent))}
+.pc-todo button.lnk{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
+.pc-todo a.lnk{color:inherit}
+.pc-pick{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);padding:.9rem 1rem}
+.pc-pick p{margin:0 0 .6rem}
+.pc-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.5rem;margin-bottom:.4rem}
+.pc-folder{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;padding:.6rem .75rem;border:1px solid var(--line2);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pc-folder:hover,.pc-folder:focus-visible{border-color:var(--accent)}
+.pc-folder .dim{font-size:.8rem}

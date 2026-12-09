@@ -188,3 +188,46 @@ export function filterOptions(items, sel = '', esc = s => String(s)) {
   const act = (items || []).filter(p => !p.archived);
   return `<option value="">All products</option>` + act.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
 }
+
+/* ---------- readiness (Settings 7.23.0, UX review 6A) ----------
+   What a product still needs before agents can work on it, shared by Settings' Products page and Builds' Ship check
+   so both say the same thing. A repo matches a workspace folder by its whole path or by its last folder name, case
+   ignored, so "api" and "Project/api" both find a repo kept in a project folder. Pure. */
+const pathKey = r => String(r || '').trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
+const lastKey = r => pathKey(r).split('/').pop();
+/** Whether a product's repo is one of the workspace's repo folders (nested ones as "Project/api"). */
+export function repoInWorkspace(repo, folders) {
+  const want = pathKey(repo), t = lastKey(repo);
+  if (!want) return false;
+  return (folders || []).some(f => pathKey(f) === want || lastKey(f) === t);
+}
+/** Project folders: workspace repos kept one level down ("Billing/api"), grouped by that folder, largest first.
+ *  [{folder, repos[]}]. Picking one is the quick way to add a product: its name and its repos in one go. */
+export function projectFolders(folders) {
+  const by = new Map();
+  for (const f of folders || []) {
+    const parts = String(f || '').replace(/\\/g, '/').split('/').filter(Boolean);
+    if (parts.length < 2) continue;
+    if (!by.has(parts[0])) by.set(parts[0], []);
+    by.get(parts[0]).push(parts.join('/'));
+  }
+  return [...by].map(([folder, repos]) => ({ folder, repos: repos.sort((a, b) => a.localeCompare(b)) }))
+    .sort((a, b) => b.repos.length - a.repos.length || a.folder.localeCompare(b.folder));
+}
+/**
+ * The steps that make a product ready, each {key, label, done, todo}: todo is what to do next, in a few words.
+ * ctx: {folders: workspace repo folders or null when unknown, owners: ownersOf(...), hasNote: true/false/null,
+ * areas: false to leave area paths out (no Azure DevOps)}. Returns {steps, done, total}.
+ */
+export function readiness(p, { folders = null, owners = [], hasNote = null, areas = true } = {}) {
+  const repos = (p && p.repos) || [];
+  const missing = folders ? repos.filter(r => !repoInWorkspace(r, folders)) : [];
+  const steps = [
+    { key: 'repos', label: 'Repos', done: repos.length > 0 && !missing.length,
+      todo: !repos.length ? 'Add a repo' : missing.length ? `${missing.length === 1 ? `${missing[0]} is` : `${missing.length} repos are`} not in your workspace` : '' },
+    areas && { key: 'areas', label: 'Area path', done: ((p && p.areas) || []).length > 0, todo: 'Link an area path' },
+    { key: 'owner', label: 'Owner', done: (owners || []).length > 0, todo: 'Name an owner' },
+    hasNote !== null && { key: 'note', label: 'Note', done: hasNote === true, todo: 'Open Notes to make its note' }
+  ].filter(Boolean).map(s => ({ ...s, todo: s.done ? '' : s.todo }));
+  return { steps, done: steps.filter(s => s.done).length, total: steps.length };
+}

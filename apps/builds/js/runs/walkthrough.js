@@ -7,6 +7,9 @@
 import { S } from './state.js';
 import { h, plural, copyBtn, aiState } from './view.js';
 import { adoIsOn } from '../../../../shared/ado.js';
+// Whether a product's repo is in the workspace: shared with Settings' Products page (Builds 9.5.0), same rule as before.
+import { repoInWorkspace } from '../../../../shared/products.js';
+export { repoInWorkspace };
 
 const MANUAL_KEY = 'builds.walkthrough';
 let manual = null;
@@ -31,16 +34,6 @@ export function resetMarks(m = {}) { manual = m; }
 
 const lc = s => String(s || '').toLowerCase();
 const tail = r => lc(String(r || '').replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop());
-const norm = r => lc(String(r || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''));
-/** Whether a product's repo is in the workspace (folders: the connector's repo folders, nested ones as "Project/api").
- *  It matches by the whole path or by the last folder name, so "api" and "Project/api" both find a repo kept in a
- *  project folder (Builds 9.2.0: before, a repo in a subfolder never counted). */
-export function repoInWorkspace(repo, folders) {
-  const want = norm(repo), t = tail(repo);
-  if (!want) return false;
-  return (folders || []).some(f => norm(f) === want || tail(f) === t);
-}
-
 /** The products the walkthrough can be about: Settings' products with Ship check's view of each. */
 function products() {
   const ship = (S.ship && S.ship.data && S.ship.data.products) || [];

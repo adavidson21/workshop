@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "builds",
   "name": "Agents",
-  "version": "9.4.0",
+  "version": "9.5.0",
   "description": "Everything you act on: Tandem's runs as a ledger with what each needs from you, your own to-dos (My list), Ship check and Health.",
   "icon": "icon.svg",
   "entry": "index.html",

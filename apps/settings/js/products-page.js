@@ -23,6 +23,9 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
   let env = null;               // the stored envelope (null: none yet)
   let unreadable = false;
   let editing = null;           // product id, 'new', or null
+  let picking = false;          // Add a product: choosing a project folder first (7.23.0)
+  let prefill = null;           // the new product's fields from a picked folder: {name, repos}
+  let focusField = '';          // the field to put the cursor in when a form opens (a to-finish link)
   let people = [];              // active directory people, for owners
   let repoFolders = [];         // workspace repo folders, for suggestions
   let teamAreas = [];           // your team's area paths, for suggestions
@@ -141,9 +144,14 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
     if (editing === p.id) return `<li class="product editing">${form(p)}</li>`;
     const owners = P.ownersOf(p, people);
     const hasNote = notes && notes.has(P.notePath(p));
-    const todo = [!p.repos.length && 'Add a repo', !p.areas.length && 'Link an area path', !owners.length && 'Name an owner (People, Owns)'].filter(Boolean);
+    const rd = P.readiness(p, { folders: repoFolders.length ? repoFolders : null, owners, hasNote: notes ? !!hasNote : null, areas: adoIsOn() });
+    // 7.23.0 (6A): how far along it is, and each missing step as a link to the field that fixes it.
+    const todoLink = st => st.key === 'owner' ? `<a href="#" class="lnk" data-goto-page="people" title="Add ${esc(p.name)} to what someone owns">${esc(st.todo)}</a>`
+      : st.key === 'note' ? `<button type="button" class="lnk" data-product-open="${esc(p.slug)}">${esc(st.todo)}</button>`
+      : `<button type="button" class="lnk" data-product-fix="${esc(p.id)}" data-field="${st.key}">${esc(st.todo)}</button>`;
+    const todo = rd.steps.filter(st => !st.done);
     return `<li class="product${p.archived ? ' archived' : ''}">
-      <div class="pc-head"><h3>${esc(p.name)}</h3>${p.archived ? '<span class="state">Archived</span>' : ''}
+      <div class="pc-head"><h3>${esc(p.name)}</h3>${p.archived ? '<span class="state">Archived</span>' : `<span class="pc-ready${rd.done === rd.total ? ' all' : ''}" title="${esc(rd.steps.map(st => `${st.label}: ${st.done ? 'set' : 'not yet'}`).join(', '))}"><span class="pc-bar" aria-hidden="true"><span style="width:${Math.round(100 * rd.done / Math.max(1, rd.total))}%"></span></span>${rd.done === rd.total ? 'Ready' : `${rd.done} of ${rd.total} set`}</span>`}
         ${owners.length ? `<span class="stack" title="Owners: ${esc(owners.map(o => o.name).join(', '))}">${owners.slice(0, 4).map(o => `<span class="avatar" aria-hidden="true">${esc(initials(o.name))}</span>`).join('')}</span>` : ''}</div>
       ${p.alsoCalled.length ? `<p class="person-meta">Also ${esc(p.alsoCalled.join(', '))}</p>` : ''}
       <div class="pc-rows">
@@ -152,7 +160,7 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
         ${knowLine(p) ? `<div class="pc-row"><span class="pc-k">For Tandem</span><span class="pc-v">${esc(knowLine(p))}</span></div>` : ''}
         <div class="pc-row"><span class="pc-k">Note</span><span class="pc-v"><span>${esc(P.notePath(p))}${hasNote ? '' : `<span class="dim">${notes ? ', made the next time Notes opens' : ''}</span>`}</span></span></div>
       </div>
-      ${todo.length && !p.archived ? `<p class="pc-todo">To finish: ${esc(todo.join(', '))}</p>` : ''}
+      ${todo.length && !p.archived ? `<p class="pc-todo">To finish: ${todo.map(todoLink).join(', ')}</p>` : ''}
       ${drafting === p.id ? `<div class="pc-confirm" role="group" aria-label="Draft from sources"><p>Tandem reads ${esc(p.name)}'s READMEs, docs folders${p.docsFolder ? ' and product docs' : ''} and proposes lines for its note, each with its source. You review them in Notes. Nothing else changes.</p>
         <div class="acts left"><button class="btn primary" data-product-draft-go="${esc(p.id)}">Start</button><button class="btn" data-product-draft-cancel>Cancel</button></div></div>` : ''}
       ${onboarding === p.id ? `<div class="pc-confirm" role="group" aria-label="Onboard for Tandem"><p>Tandem gets ${esc(p.name)} ready for its first build: it drafts any missing repo guide and the product note, logs what it cannot find as Teach cards instead of asking, and starts a trial run that adds one test. Builds shows each step on its floor. Nothing is pushed.</p>
@@ -163,6 +171,20 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
       <div class="acts left">${p.archived ? '' : `<button class="btn" data-product-open="${esc(p.slug)}">${hasNote ? 'Open note' : 'Open Notes'}</button>`}${!p.archived && canDraft && hasNote && p.repos.length ? `<button class="btn" data-product-draft="${esc(p.id)}" title="Tandem proposes note lines from this product's docs">Draft from sources</button>` : ''}${!p.archived && canDraft && p.repos.length ? `<button class="btn" data-product-onboard="${esc(p.id)}" title="Repo guides, the product note, gaps to answer, and a trial run, ready for the first build">Onboard for Tandem</button>` : ''}${!p.archived && canDraft && p.repos.length ? `<button class="btn" data-product-cover="${esc(p.id)}" title="End-to-end tests for what the product's pages do today, built hands-off">Add regression tests</button>` : ''}<button class="btn ghost" data-product-edit="${esc(p.id)}">Edit</button></div></li>`;
   }
 
+  // Add a product (7.23.0): most products are one project folder of repos, so it starts by picking one. Its name
+  // and repos fill in; shared repos kept elsewhere can be ticked in the form after.
+  function pickHtml() {
+    const taken = new Set(all().flatMap(p => p.repos || []).map(r => r.toLowerCase()));
+    const groups = P.projectFolders(repoFolders);
+    return `<div class="pc-pick" role="group" aria-label="Add a product">
+      <p><b>Pick its project folder.</b> Its repos come along; you can tick other repos it uses after.</p>
+      <div class="pc-folders">${groups.map(g => {
+        const fresh = g.repos.filter(r => !taken.has(r.toLowerCase())).length;
+        return `<button type="button" class="pc-folder" data-product-folder="${esc(g.folder)}"><b>${esc(g.folder)}</b><span class="dim">${g.repos.length} ${g.repos.length === 1 ? 'repo' : 'repos'}${fresh < g.repos.length ? `, ${g.repos.length - fresh} already in a product` : ''}</span></button>`;
+      }).join('')}</div>
+      <div class="acts left"><button type="button" class="btn" data-product-blank>Start empty</button><button type="button" class="btn ghost" data-product-cancel>Cancel</button></div></div>`;
+  }
+
   function paint() {
     const b = body();
     if (!b) return;
@@ -170,19 +192,27 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
     const live = all().filter(p => !p.archived), archived = all().filter(p => p.archived);
     b.innerHTML = `
       ${live.length ? `<ul class="products">${live.map(row).join('')}</ul>` : `<div class="products-empty"><p><b>No products yet.</b> A product ties together its repos, ${adoIsOn() ? 'ADO area paths' : 'area paths'}, owners and a Notes note that Tandem reads before it works on it.</p></div>`}
-      ${editing === 'new' ? `<div class="product editing">${form({})}</div>` : '<div class="acts left"><button class="btn primary" data-product-new>Add a product</button></div>'}
+      ${editing === 'new' ? `<div class="product editing">${form(prefill || {})}</div>` : picking ? pickHtml() : '<div class="acts left"><button class="btn primary" data-product-new>Add a product</button></div>'}
       ${archived.length ? `<details class="archived-list"><summary>Archived (${archived.length})</summary><ul class="products">${archived.map(row).join('')}</ul></details>` : ''}`;
-    const first = b.querySelector('.editing input[name=name]');
-    if (first) first.focus();
+    const want = focusField && b.querySelector(`.editing [name=${focusField}]`);
+    const first = want || b.querySelector('.editing input[name=name]');
+    if (first) { first.focus(); if (want) first.scrollIntoView({ block: 'center' }); }
+    focusField = '';
   }
 
   /* ---------- events ---------- */
   el.addEventListener('click', async e => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.matches('[data-product-new]')) { editing = 'new'; return paint(); }
+    if (t.matches('[data-product-new]')) { prefill = null; if (P.projectFolders(repoFolders).length) picking = true; else editing = 'new'; return paint(); }
+    if (t.matches('[data-product-folder]')) {
+      const g = P.projectFolders(repoFolders).find(x => x.folder === t.dataset.productFolder);
+      prefill = g ? { name: g.folder, repos: g.repos } : null; picking = false; editing = 'new'; return paint();
+    }
+    if (t.matches('[data-product-blank]')) { prefill = null; picking = false; editing = 'new'; return paint(); }
+    if (t.matches('[data-product-fix]')) { editing = t.dataset.productFix; focusField = t.dataset.field === 'areas' ? 'areas' : 'repos'; return paint(); }
     if (t.matches('[data-product-edit]')) { editing = t.dataset.productEdit; return paint(); }
-    if (t.matches('[data-product-cancel]')) { editing = null; return paint(); }
+    if (t.matches('[data-product-cancel]')) { editing = null; picking = false; prefill = null; return paint(); }
     if (t.matches('[data-product-draft]')) { drafting = t.dataset.productDraft; return paint(); }
     if (t.matches('[data-product-draft-cancel]')) { drafting = null; return paint(); }
     if (t.matches('[data-product-onboard]')) { onboarding = t.dataset.productOnboard; drafting = null; covering = null; return paint(); }
@@ -255,7 +285,7 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
     input.docsFolder = fd.get('docsFolder') || '';
     try {
       const saved = await save(items => { const r = P.upsert(items, input, id); return { items: r.items, result: r.product }; });
-      editing = null;
+      editing = null; prefill = null;
       toast(id ? `${saved.name} saved.` : `${saved.name} added. Notes makes its note, ${P.notePath(saved)}, the next time it opens.`, 'success');
       paint();
       await onSaved();
@@ -263,7 +293,7 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
   });
 
   /* ---------- start ---------- */
-  const api = { command(id) { if (id !== 'add-product' || unreadable) return false; editing = 'new'; paint(); return true; } };
+  const api = { command(id) { if (id !== 'add-product' || unreadable) return false; prefill = null; picking = false; editing = 'new'; paint(); return true; } };
   try { await readProducts(); } catch (e) { body().innerHTML = `<p class="err">${esc(errText(e))}</p>`; return api; }
   await Promise.all([readNotes(), readSuggestions()]);
   paint();
