@@ -815,7 +815,12 @@ def agent_checks(b, watch):
         check('a connector form is generated from its configSchema', greeting.input_value() == 'Hello' and echo_page.locator('select').count() == 1 and echo_page.locator('.cfg-env-status').inner_text() == 'set on this computer')
         greeting.fill('Hi from e2e')
         check('typing marks the page unsaved', sf.locator('.nav-item[data-page=c-echo] .dirty-dot').is_visible())
-        echo_page.locator('form.cfg button.btn.primary').click(); sf.wait_for_timeout(1000)
+        # 7.22.0 (4A): a changed setting has a dot and Reset; one Save bar per page instead of a Save on each card.
+        check('a setting changed from its default has a dot and Reset', echo_page.locator('.cfg-row.changed .cfg-changed:visible').count() == 1
+              and echo_page.locator('.cfg-row.changed .cfg-reset:visible').count() == 1 and echo_page.locator('form.cfg > .acts button.primary:visible').count() == 0)
+        check('the page shows one Save bar', echo_page.locator('.save-bar:visible').count() == 1 and 'Unsaved changes' in echo_page.locator('.save-bar').inner_text())
+        echo_page.locator('.save-bar [data-bar-save]').click(); sf.wait_for_timeout(1500)
+        check('the Save bar goes once saved', echo_page.locator('.save-bar:visible').count() == 0)
         check('saving clears the unsaved mark', not sf.locator('.nav-item[data-page=c-echo] .dirty-dot').is_visible())
         with open(os.path.join(home, 'config.json')) as f: saved = json.load(f)
         check('connector settings save to config.json', saved['connectors']['echo']['config'].get('greeting') == 'Hi from e2e')
@@ -852,7 +857,7 @@ def agent_checks(b, watch):
         check('Fix opens the Connections tab of Azure DevOps', conns_page.is_visible() and sf.get_attribute('#tab-connections', 'aria-selected') == 'true')
         stab(sf, 'work-items')
         sf.locator('#page-work-items fieldset').first.locator('input').first.fill('Task')
-        sf.locator('#page-work-items form.cfg > .acts button.primary').click(); sf.wait_for_timeout(1200)
+        sf.locator('#page-work-items .save-bar [data-bar-save]').click(); sf.wait_for_timeout(1500)
         with open(os.path.join(home, 'config.json')) as f: saved = json.load(f)
         ado_cfg = saved['connectors']['ado']['config']
         check('saving Work items keeps the connection (each page saves only its own fields)', ado_cfg['types'][0] == 'Task' and len(ado_cfg['connections']) == 1)

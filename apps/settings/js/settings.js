@@ -281,6 +281,47 @@ function paintDirty() {
     if (p.dirty.size) navDirty.set(p.nav, true);
   }
   for (const [nid, n] of navs) if (n.btn) n.btn.querySelector('.dirty-dot').hidden = !navDirty.get(nid);
+  for (const p of pages.values()) paintBar(p);
+}
+/* One Save bar per page (Settings 7.22.0, UX review 4A). Forms marked data-bar (This computer, connector settings)
+   hide their own Save; while any of them on the page has changes, a bar at the bottom says so with Discard and Save.
+   Save submits each changed form in turn, so two forms of one connector never save at once. Discard sends the form
+   a "discard" event; a form that does not handle it is reset. */
+const barForms = p => [...p.dirty].filter(f => 'bar' in f.dataset && f.isConnected && f.querySelector(':scope > .acts button.primary'));
+function paintBar(p) {
+  const forms = barForms(p);
+  let bar = p.el.querySelector(':scope > .save-bar');
+  if (!forms.length) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'save-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Unsaved changes');
+    bar.innerHTML = '<span class="save-bar-what" aria-live="polite"></span><button type="button" class="btn ghost" data-bar-discard>Discard</button><button type="button" class="btn primary" data-bar-save>Save</button>';
+    bar.querySelector('[data-bar-save]').addEventListener('click', () => saveBar(p, bar));
+    bar.querySelector('[data-bar-discard]').addEventListener('click', () => {
+      for (const f of barForms(p)) { const ev = new CustomEvent('discard', { cancelable: true }); f.dispatchEvent(ev); if (!ev.defaultPrevented) { f.reset(); f.querySelectorAll('input, select, textarea').forEach(el => el.dispatchEvent(new Event('change'))); } markClean(f); }
+    });
+  }
+  if (p.el.lastElementChild !== bar) p.el.appendChild(bar); // stays last; moving it mid-click would lose the click
+  bar.hidden = false;
+  if (!bar.dataset.busy) bar.querySelector('.save-bar-what').textContent = forms.length === 1 ? 'Unsaved changes' : `Unsaved changes in ${forms.length} cards`;
+}
+async function saveBar(p, bar) {
+  if (bar.dataset.busy) return;
+  bar.dataset.busy = '1';
+  const what = bar.querySelector('.save-bar-what');
+  bar.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  what.textContent = 'Saving...';
+  let failed = false;
+  for (const f of barForms(p)) {
+    f.requestSubmit();
+    const t0 = Date.now();
+    while (f.isConnected && p.dirty.has(f) && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 150));
+    if (f.isConnected && p.dirty.has(f)) { failed = true; break; }
+  }
+  delete bar.dataset.busy;
+  bar.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  if (failed) what.textContent = 'Not saved. See the message on the card.';
+  paintBar(p);
 }
 function markDirty(form) { const p = pages.get(form.closest('.panel')?.dataset.page); if (p) { p.dirty.add(form); paintDirty(); } }
 function markClean(form) { for (const p of pages.values()) p.dirty.delete(form); paintDirty(); }
@@ -481,6 +522,7 @@ async function computerCard(cfg) {
   const form = document.createElement('form');
   form.className = 'cfg';
   form.dataset.track = '';
+  form.dataset.bar = '';
   const feats = [...new Set([...Object.keys(cfg.features), 'readableCopy'])];
   const feature = k => {
     const [label, help] = FEATURES[k] || [k, ''];
@@ -1189,6 +1231,8 @@ function formCard(info, pg) {
     form = document.createElement('form');
     form.className = 'cfg';
     form.dataset.track = '';
+    form.dataset.bar = '';
+    form.addEventListener('discard', e => { e.preventDefault(); if (drafts[id]) { for (const k of keys) delete drafts[id][k]; if (!Object.keys(drafts[id]).length) delete drafts[id]; } markClean(form); build(); });
     const node = single
       ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, lock, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
       : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, lock, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });

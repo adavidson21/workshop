@@ -210,6 +210,10 @@
         "x-workshop-env": {
           "type": "boolean"
         },
+        "x-workshop-advanced": {
+          "type": "boolean",
+          "description": "An expert setting. Settings folds it under Advanced (Settings 7.22.0)."
+        },
         "x-workshop-optional": {
           "type": "boolean",
           "description": "A token or secret the connector works without (x-workshop-env or x-workshop-secret). Settings shows it as Optional instead of warning that it is missing."
