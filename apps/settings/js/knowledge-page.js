@@ -20,7 +20,10 @@ const when = ms => new Date(ms).toLocaleString([], { month: 'short', day: 'numer
  * afterSave after a save, so the repo map is written when Keep it up to date is on.
  */
 export async function mountKnowledge({ ws, toast, pageEl }) {
-  const glEl = pageEl('glossary'), mapEl = pageEl('repo-map'), ckEl = pageEl('checks');
+  // Settings 7.24.0 (UX review 5A): the repo map is a card at the top of Repos, and what each repo is sits on its
+  // row there (repoLine, saveAbout), so a repo's settings are on one page.
+  const glEl = pageEl('glossary'), mapEl = pageEl('repos'), ckEl = pageEl('checks');
+  const repoListeners = new Set();
   let products = [], productsAll = [], people = [];
   let glEnv = null, glRows = null, glDirty = false;
   let repEnv = null;
@@ -74,7 +77,8 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
       catch (e) { if (!(e && e.code === 'conflict') || attempt >= 4) throw e; }
     }
   }
-  const saveRepos = change => saveEnv(K.REPOS, K.reposBlank, K.reposReadable, change).then(e => { repEnv = e; return e; });
+  const tellRepos = () => { for (const fn of repoListeners) { try { fn(); } catch { /* next time */ } } };
+  const saveRepos = change => saveEnv(K.REPOS, K.reposBlank, K.reposReadable, change).then(e => { repEnv = e; tellRepos(); return e; });
 
   /* ---------- the repo map ---------- */
   function mapText() {
@@ -161,8 +165,8 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
   });
 
   /* ---------- Repo map ---------- */
-  mapEl.insertAdjacentHTML('beforeend', `<section class="card" id="repo-map-card"><h2 class="dup">Repo map${qh('repo-map', 'The workspace AGENTS.md every Tandem session loads. Workshop writes it from your products, glossary and repos, so it is never typed by hand.')}</h2><div class="rm-body"></div></section>
-    <section class="card" id="repo-about-card"><h2>What each repo is</h2><p class="sub">One line each. Tandem reads it to pick repos for a work item.</p><div class="ra-body"></div></section>`);
+  const firstCard = mapEl.querySelector(':scope > .card');
+  (firstCard || mapEl).insertAdjacentHTML(firstCard ? 'beforebegin' : 'beforeend', `<section class="card" id="repo-map-card"><h2>Repo map${qh('repo-map', 'The workspace AGENTS.md every Tandem session loads. Workshop writes it from your products, glossary and repos, so it is never typed by hand.')}</h2><div class="rm-body"></div></section>`);
   function mapStatus() {
     if (!map) return '';
     if (!map.exists) return 'Not written yet.';
@@ -184,11 +188,11 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
       <div class="acts left"><button class="btn primary" data-rm-import-go${bits.length ? '' : ' disabled'}>Add these</button><button class="btn" data-rm-import-cancel>Cancel</button></div></div>`;
   }
   function paintMap() {
-    const b = mapEl.querySelector('.rm-body'), a = mapEl.querySelector('.ra-body');
+    const b = mapEl.querySelector('.rm-body');
     if (!oc.ok) {
       const why = oc.why === 'agent' ? 'The repo map is a file in your workspace, so it needs Workshop on this computer.' : `Set the workspace folder in <a href="#" class="lnk" data-goto-page="agents">opencode settings</a> to write the repo map.${oc.why ? ` <span class="dim">(${esc(oc.why)})</span>` : ''}`;
       b.innerHTML = `<p class="sub">${why}</p>`;
-      a.innerHTML = '<p class="sub">Shown once the workspace can be read.</p>';
+      for (const fn of repoListeners) { try { fn(); } catch { /* next time */ } }
       return;
     }
     const hand = map && map.exists && !map.generated;
@@ -204,14 +208,23 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
         <p class="cfg-help">Markdown added after the glossary, such as Do not touch or how the repos depend on each other. Kept from an import, or typed here.</p>
         <form data-rm-extra><textarea class="cfg-input mono" rows="8" name="extra" spellcheck="false" aria-label="Other sections">${esc(meta().extra)}</textarea>
         <div class="acts left"><span class="msg" aria-live="polite"></span><button class="btn">Save sections</button></div></form></details>`;
-    const purposes = new Map((info || []).map(r => [r.folder.toLowerCase(), r]));
-    const saved = new Map(repoRows().map(r => [r.folder.toLowerCase(), r.about]));
-    const prev = map && map.exists ? new Map(K.parseRepoMap(map.text).repos.map(r => [r.folder.toLowerCase(), r.about])) : new Map();
-    const folders = [...new Set([...(info || []).map(r => r.folder), ...repoRows().map(r => r.folder)])].sort((x, y) => x.localeCompare(y));
-    a.innerHTML = folders.length ? `<form data-ra-form><table class="gl-table ra-table"><thead><tr><th>Repo</th><th>What it is</th><th>Stack</th></tr></thead><tbody>
-      ${folders.map(f => { const k = f.toLowerCase(), i = purposes.get(k) || {}; return `<tr><td class="mono">${esc(f)}${i.guide ? '' : ' <span class="state" title="No repo guide yet. Draft one in Repos.">no guide</span>'}</td>
-        <td><input class="cfg-input" name="about" data-folder="${esc(f)}" value="${esc(saved.get(k) || prev.get(k) || '')}" placeholder="${esc(i.purpose || 'One line')}" maxlength="200" aria-label="What ${esc(f)} is"></td><td class="mono dim">${esc(i.stack || '')}</td></tr>`; }).join('')}
-      </tbody></table><div class="acts left"><span class="msg" aria-live="polite"></span><button class="btn primary">Save</button></div></form>` : '<p class="sub">No repos in the workspace yet. Add them in <a href="#" class="lnk" data-goto-page="repos">Repos</a>.</p>';
+    for (const fn of repoListeners) { try { fn(); } catch { /* the Repos list repaints next time */ } }
+  }
+  /** What a workspace repo is, for its row on Repos: {about, hint, stack, guide, products[], orphan}, or null when the
+   *  workspace cannot be read. */
+  function repoLine(folder) {
+    if (!oc.ok) return null;
+    const k = String(folder).toLowerCase();
+    const i = (info || []).find(r => r.folder.toLowerCase() === k) || {};
+    const saved = repoRows().find(r => r.folder.toLowerCase() === k);
+    const prev = map && map.exists ? K.parseRepoMap(map.text).repos.find(r => r.folder.toLowerCase() === k) : null;
+    const owners = products.filter(p => (p.repos || []).some(r => P.repoInWorkspace(r, [folder])));
+    return { about: (saved && saved.about) || (prev && prev.about) || '', hint: i.purpose || '', stack: i.stack || '', guide: !!i.guide,
+      products: owners.map(p => p.name), orphan: products.length > 0 && !owners.length };
+  }
+  async function saveAbout(folder, about) {
+    await saveRepos(env => ({ ...env, items: K.setAbouts(env.items, [{ folder, about }]) }));
+    await afterSave();
   }
   mapEl.addEventListener('click', async e => {
     const t = e.target.closest('button');
@@ -271,10 +284,6 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
         if (/^#\s/m.test(extra)) { msg.textContent = 'Start sections with ## (the map has one # title already).'; return; }
         await saveRepos(env => ({ ...env, meta: { ...(env.meta || {}), extra } }));
         toast('Sections saved.', 'success');
-      } else if (e.target.matches('[data-ra-form]')) {
-        const abouts = [...e.target.querySelectorAll('[name=about]')].map(i => ({ folder: i.dataset.folder, about: i.value }));
-        await saveRepos(env => ({ ...env, items: K.setAbouts(env.items, abouts) }));
-        toast('Saved.', 'success');
       } else return;
       await afterSave();
     } catch (err) { if (msg) msg.textContent = errText(err); }
@@ -286,7 +295,7 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
     const b = ckEl.querySelector('.ck-body');
     const found = K.checks({ products, glossary: words(), info: oc.ok ? info : null, notes, people, map: oc.ok ? map : null });
     b.innerHTML = `<div class="acts left"><p class="sub grow">${found.length ? `${found.length} ${found.length === 1 ? 'thing' : 'things'} to fix.` : 'Nothing kept twice or missing.'}${oc.ok ? '' : ' Repo checks need the workspace (opencode settings).'}</p><button class="btn" data-ck-again>Check again</button></div>
-      ${found.length ? `<ul class="ck-list">${found.map(f => `<li><span class="ck-mark" aria-hidden="true">!</span><span class="grow">${esc(f.text)}</span>${f.fix.note ? `<button class="btn" data-ck-note="${esc(f.fix.note)}">Open note</button>` : `<button class="btn" data-goto-page="${esc(f.fix.page)}">${esc({ products: 'Edit products', glossary: 'Edit glossary', 'repo-map': 'Repo map' }[f.fix.page] || 'Open')}</button>`}</li>`).join('')}</ul>` : ''}`;
+      ${found.length ? `<ul class="ck-list">${found.map(f => `<li><span class="ck-mark" aria-hidden="true">!</span><span class="grow">${esc(f.text)}</span>${f.fix.note ? `<button class="btn" data-ck-note="${esc(f.fix.note)}">Open note</button>` : `<button class="btn" data-goto-page="${esc(f.fix.page)}">${esc({ products: 'Edit products', glossary: 'Edit glossary', repos: 'Repos' }[f.fix.page] || 'Open')}</button>`}</li>`).join('')}</ul>` : ''}`;
   }
   ckEl.addEventListener('click', async e => {
     const t = e.target.closest('button');
@@ -300,12 +309,13 @@ export async function mountKnowledge({ ws, toast, pageEl }) {
     await Promise.all([readProducts(), readGlossary(), readRepos(), readPeople(), readWorkspace()]);
     await readNotes();
     paintAll();
+    tellRepos();
   }
 
-  for (const el of [glEl, mapEl, ckEl]) for (const b of el.querySelectorAll('.card > div')) b.innerHTML = '<p class="sub">Loading...</p>';
+  for (const b of [...glEl.querySelectorAll('.card > div'), mapEl.querySelector('.rm-body'), ...ckEl.querySelectorAll('.card > div')]) if (b) b.innerHTML = '<p class="sub">Loading...</p>';
   await refresh();
   ws.data.subscribe(G.COLLECTION, async () => { if (glDirty) return; await readGlossary(); paintGlossary(); paintChecks(); });
-  ws.data.subscribe(P.COLLECTION, async () => { await readProducts(); if (!glDirty) paintGlossary(); paintChecks(); });
+  ws.data.subscribe(P.COLLECTION, async () => { await readProducts(); if (!glDirty) paintGlossary(); paintChecks(); tellRepos(); });
   window.addEventListener('focus', async () => { if (busy || plan) return; await refresh(); });
-  return { afterSave, refresh, ready: () => oc.ok };
+  return { afterSave, refresh, ready: () => oc.ok, repoLine, saveAbout, onRepos: fn => { repoListeners.add(fn); fn(); } };
 }

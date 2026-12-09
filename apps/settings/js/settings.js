@@ -281,6 +281,47 @@ function paintDirty() {
     if (p.dirty.size) navDirty.set(p.nav, true);
   }
   for (const [nid, n] of navs) if (n.btn) n.btn.querySelector('.dirty-dot').hidden = !navDirty.get(nid);
+  for (const p of pages.values()) paintBar(p);
+}
+/* One Save bar per page (Settings 7.22.0, UX review 4A). Forms marked data-bar (This computer, connector settings)
+   hide their own Save; while any of them on the page has changes, a bar at the bottom says so with Discard and Save.
+   Save submits each changed form in turn, so two forms of one connector never save at once. Discard sends the form
+   a "discard" event; a form that does not handle it is reset. */
+const barForms = p => [...p.dirty].filter(f => 'bar' in f.dataset && f.isConnected && f.querySelector(':scope > .acts button.primary'));
+function paintBar(p) {
+  const forms = barForms(p);
+  let bar = p.el.querySelector(':scope > .save-bar');
+  if (!forms.length) { if (bar) bar.hidden = true; return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'save-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Unsaved changes');
+    bar.innerHTML = '<span class="save-bar-what" aria-live="polite"></span><button type="button" class="btn ghost" data-bar-discard>Discard</button><button type="button" class="btn primary" data-bar-save>Save</button>';
+    bar.querySelector('[data-bar-save]').addEventListener('click', () => saveBar(p, bar));
+    bar.querySelector('[data-bar-discard]').addEventListener('click', () => {
+      for (const f of barForms(p)) { const ev = new CustomEvent('discard', { cancelable: true }); f.dispatchEvent(ev); if (!ev.defaultPrevented) { f.reset(); f.querySelectorAll('input, select, textarea').forEach(el => el.dispatchEvent(new Event('change'))); } markClean(f); }
+    });
+  }
+  if (p.el.lastElementChild !== bar) p.el.appendChild(bar); // stays last; moving it mid-click would lose the click
+  bar.hidden = false;
+  if (!bar.dataset.busy) bar.querySelector('.save-bar-what').textContent = forms.length === 1 ? 'Unsaved changes' : `Unsaved changes in ${forms.length} cards`;
+}
+async function saveBar(p, bar) {
+  if (bar.dataset.busy) return;
+  bar.dataset.busy = '1';
+  const what = bar.querySelector('.save-bar-what');
+  bar.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  what.textContent = 'Saving...';
+  let failed = false;
+  for (const f of barForms(p)) {
+    f.requestSubmit();
+    const t0 = Date.now();
+    while (f.isConnected && p.dirty.has(f) && Date.now() - t0 < 20000) await new Promise(r => setTimeout(r, 150));
+    if (f.isConnected && p.dirty.has(f)) { failed = true; break; }
+  }
+  delete bar.dataset.busy;
+  bar.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  if (failed) what.textContent = 'Not saved. See the message on the card.';
+  paintBar(p);
 }
 function markDirty(form) { const p = pages.get(form.closest('.panel')?.dataset.page); if (p) { p.dirty.add(form); paintDirty(); } }
 function markClean(form) { for (const p of pages.values()) p.dirty.delete(form); paintDirty(); }
@@ -355,23 +396,25 @@ function agentAddress() {
 }
 
 const LOCK = '<svg class="lock" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+// Settings 7.21.0 (UX review 2A): no banner. Each locked field or card says so itself, with a lock and
+// "On this computer", a link that opens the same page in Workshop on this computer (its route, #/<page>).
+const lockHref = pageId => { const at = agentAddress(); return at ? `${at}/#/${encodeURIComponent(pageId)}` : ''; };
+function lockLink(pageId, text = 'On this computer') {
+  const href = lockHref(pageId);
+  return `<span class="lk">${LOCK}${href ? `<a class="lnk" href="${esc(href)}" target="_blank" rel="noopener">${esc(text)}</a>` : `<span title="Run workshop open on this computer">${esc(text)}</span>`}</span>`;
+}
+// One quiet line at the top of a card that only this computer can change.
+function lockLine(sec, pageId, what) {
+  if (!readOnly || sec.querySelector(':scope > .ro-line')) return;
+  const h = sec.querySelector(':scope > h2, :scope > .sub');
+  const html = `<p class="sub ro-line"><span>${esc(what)}</span> ${lockLink(pageId)}</p>`;
+  if (h) h.insertAdjacentHTML('afterend', html); else sec.insertAdjacentHTML('afterbegin', html);
+}
 function header() {
   const note = $('#modeNote');
   // Local: this is the page the agent serves, Workshop on this computer. Workshop itself is the hosted site.
   if (ws.mode === 'local') note.textContent = 'Workshop on this computer: sign-in, pairing and the settings only this computer can change.';
-  else if (readOnly) {
-    const at = agentAddress();
-    // Only this computer's settings, connections and repos are read only here; people, groups and team area paths are not.
-    // One quiet line: what is locked here and where to change it (Settings UX v1). People, groups and team area
-    // paths still change here.
-    const paint = () => {
-      note.innerHTML = `<span class="ro-line">${LOCK}<span>Greyed-out settings (apps, this computer, folders, commands${adoIsOn() ? ', Azure DevOps connections' : ''}) change only on this computer.</span> `
-        + (at ? `<a class="lnk" href="${esc(at)}/" target="_blank" rel="noopener">Change them on this computer</a>` : '<span>Change them on this computer (<code>workshop open</code>).</span>') + '</span>';
-    };
-    paint();
-    adoRepaint.add(paint);
-    document.body.classList.add('ro');
-  }
+  else if (readOnly) document.body.classList.add('ro');
   // Browser mode: no subtitle. Status's "Workshop on this computer" card says how to connect.
 }
 
@@ -412,7 +455,7 @@ async function folderCard(cfg) {
       </form>`;
     const form = body.querySelector('form');
     const input = form.querySelector('#dataDir');
-    if (readOnly) { input.disabled = true; form.querySelector('.acts').remove(); return; }
+    if (readOnly) { input.disabled = true; form.querySelector('.acts').remove(); lockLine(sec, 'data', 'Changes only on this computer.'); return; }
     const view = body.querySelector('.path');
     const edit = on => { form.hidden = !on; view.hidden = on; if (on) { input.focus(); input.select(); } };
     body.querySelector('[data-change]').addEventListener('click', () => edit(true));
@@ -479,6 +522,7 @@ async function computerCard(cfg) {
   const form = document.createElement('form');
   form.className = 'cfg';
   form.dataset.track = '';
+  form.dataset.bar = '';
   const feats = [...new Set([...Object.keys(cfg.features), 'readableCopy'])];
   const feature = k => {
     const [label, help] = FEATURES[k] || [k, ''];
@@ -502,7 +546,7 @@ async function computerCard(cfg) {
   };
   cfg.allowedOrigins.forEach(addOrigin);
   form.querySelector('[data-add-origin]').addEventListener('click', () => { addOrigin(''); list.lastElementChild.querySelector('input').focus(); });
-  if (readOnly) form.querySelectorAll('input, button').forEach(el => { el.disabled = true; });
+  if (readOnly) { form.querySelectorAll('input, button').forEach(el => { el.disabled = true; }); form.querySelector('.acts').remove(); lockLine(sec, 'computer', 'These change only on this computer.'); }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -743,7 +787,7 @@ async function appsCard() {
   renderAreas();
   render();
   adoRepaint.add(render);
-  if (readOnly) sec.insertAdjacentHTML('afterbegin', `<p class="sub ro-line">${LOCK}<span>Turn apps on or off from Workshop on this computer.</span></p>`);
+  lockLine(sec, 'apps', 'Apps turn on or off only on this computer.');
 }
 
 /* ---------- connectors ----------
@@ -901,6 +945,7 @@ function connectorBlock(info) {
       <div><h3 title="${esc(info.id)} ${esc(info.version)}">${esc(info.name)}</h3>${about ? `<p class="conn-about">${esc(about)}</p>` : ''}</div>
       <input type="checkbox" class="toggle" role="switch" aria-label="${esc(info.name)} on" data-enable${info.enabled ? ' checked' : ''}${readOnly ? ' disabled' : ''}>
     </div>
+    ${readOnly ? `<p class="sub ro-line"><span>Turned on or off only on this computer.</span> ${lockLink(P.mainPageOf(info.id))}</p>` : ''}
     <p class="conn-status"><span class="state" data-state></span><span class="state-msg" data-state-msg></span></p>
     ${!readOnly && canFromUrl(info) ? `<form class="from-url" data-from-url><label for="url-${esc(info.id)}">Paste any link from ${esc(info.name)}</label>
       <div class="from-url-row"><input id="url-${esc(info.id)}" class="cfg-input mono" type="url" required placeholder="https://ado.example.com/tfs/Main/Project/_workitems/edit/123" autocomplete="off"><button class="btn">Fill in</button></div>
@@ -1126,6 +1171,7 @@ function connectionsCard() {
       body.appendChild(div);
     }
     if (!readOnly && !edits.some(x => x.at === null)) body.insertAdjacentHTML('beforeend', '<div class="acts left"><button type="button" class="btn" data-conn-new>Add a connection by hand</button></div>');
+    if (readOnly) body.insertAdjacentHTML('beforeend', `<p class="sub ro-line"><span>Connections are added and edited only on this computer.</span> ${lockLink('connections')}</p>`);
     paintDirty();
   }
 
@@ -1177,15 +1223,20 @@ function formCard(info, pg) {
     const single = keys.length === 1 && props[keys[0]].type === 'object' ? keys[0] : null;
     sec.innerHTML = single ? `<h2>${esc(props[single].title || single)}</h2>${props[single].description ? `<p class="sub">${esc(props[single].description)}</p>` : ''}` : '';
     if (owner !== id && !info.enabled) sec.insertAdjacentHTML('beforeend', `<p class="sub">${esc(info.name)} is off, so these do nothing until you turn it on in ${pageLink(P.mainPageOf(id), mainLabel(id))}.</p>`);
+    // In Workshop on another site, Save shows when any field here can be changed from there (x-workshop-hosted).
+    // A card that is all locked says so once at the top; a mixed card marks each locked field (7.21.0, 2A).
+    const canSave = !readOnly || keys.some(k => hostedEditable(props[k]));
+    const lock = readOnly && canSave ? lockLink(pg) : '';
+    if (!canSave) sec.insertAdjacentHTML(single ? 'beforeend' : 'afterbegin', `<p class="sub ro-line"><span>These change only on this computer.</span> ${lockLink(pg)}</p>`);
     form = document.createElement('form');
     form.className = 'cfg';
     form.dataset.track = '';
+    form.dataset.bar = '';
+    form.addEventListener('discard', e => { e.preventDefault(); if (drafts[id]) { for (const k of keys) delete drafts[id][k]; if (!Object.keys(drafts[id]).length) delete drafts[id]; } markClean(form); build(); });
     const node = single
-      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
-      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
+      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, lock, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
+      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, lock, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
     form.appendChild(node);
-    // In Workshop on another site, Save shows when any field here can be changed from there (x-workshop-hosted).
-    const canSave = !readOnly || keys.some(k => hostedEditable(props[k]));
     form.insertAdjacentHTML('beforeend', `<div class="acts"><span class="msg" aria-live="polite">${esc(lastMsg)}</span>${canSave ? '<button class="btn primary">Save</button>' : ''}</div>`);
     sec.appendChild(form);
     lastMsg = '';
@@ -1299,6 +1350,7 @@ async function reposTab(list) {
   if (!adoInfo && !ocInfo) return;
   const st = { ado: null, oc: null, ocCfg: null, ocError: '', rows: [], editing: null, editingMap: null, adding: false, added: null, busy: false, hiding: false };
   const main = card('Workspace repos', '', 'repos', 20, adoIsOn() ? 'The repos in your workspace and, once Azure DevOps is connected, the project each one uses and whether Tasks shows its pull requests.' : 'The repos in your workspace.');
+  reposRepaint.add(() => paint());
   const body = document.createElement('div'); main.appendChild(body);
   const prSec = adoInfo ? card('Where Tasks looks', '', 'pull-requests', 10, 'The projects Tasks checks for pull requests waiting on you.') : null;
   if (prSec) prSec.dataset.needsOn = 'ado';
@@ -1393,6 +1445,17 @@ async function reposTab(list) {
       <div class="acts"><span class="msg" aria-live="polite"></span><button type="button" class="btn" data-repo-cancel>Cancel</button><button class="btn primary">Save</button></div></form>`;
   }
 
+  // Settings 7.24.0 (UX review 5A): what the repo is (saved when you leave the box, for the repo map), its stack,
+  // its guide, and the products it is in, on its row. From Knowledge (knowledge-page.js repoLine).
+  function knowLine(r) {
+    const k = knowledge && knowledge.repoLine ? knowledge.repoLine(r.folder) : null;
+    if (!k) return '';
+    const prods = k.products.length ? `In ${esc(k.products.join(', '))}` : k.orphan ? '<a href="#" class="lnk warn" data-goto-page="products">In no product</a>' : '';
+    const bits = [k.stack && `<span class="mono">${esc(k.stack)}</span>`, k.guide ? 'Has a repo guide' : `<button type="button" class="lnk" data-guide="${esc(r.folder)}">Draft its guide</button>`, prods].filter(Boolean);
+    return `<div class="repo-know"><input class="cfg-input repo-about" data-repo-about="${esc(r.folder)}" value="${esc(k.about)}" placeholder="${esc(k.hint ? `What it is: ${k.hint}` : 'What it is, in one line')}" maxlength="200" aria-label="What ${esc(r.folder)} is">
+      <p class="repo-meta-line">${bits.join(' · ')}</p></div>`;
+  }
+
   function addForm() {
     const cats = (st.oc && st.oc.repoCategories) || [];
     return `<form class="cfg repo-add" data-repo-add>
@@ -1414,7 +1477,7 @@ async function reposTab(list) {
     const todo = canMap() ? R.unmapped(st.rows) : [];
     const items = st.rows.map(r => st.editing === r.folder
       ? `<li class="repo editing"><p class="repo-name mono">${esc(r.folder)}</p>${repoForm(r)}</li>`
-      : `<li class="repo"><div><p class="repo-name"><span class="mono">${esc(r.folder)}</span>${r.web ? ` <a class="lnk repo-web" href="${esc(r.web)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.folder)}">${ARROW}</a>` : ''}</p>${adoLine(r)}</div>
+      : `<li class="repo"><div class="grow"><p class="repo-name"><span class="mono">${esc(r.folder)}</span>${r.web ? ` <a class="lnk repo-web" href="${esc(r.web)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.folder)}">${ARROW}</a>` : ''}</p>${adoLine(r)}${knowLine(r)}</div>
           <span class="repo-acts">${canMap() ? `<button type="button" class="btn" data-repo-edit="${esc(r.folder)}">${r.ado && r.ado.from === 'mapping' ? 'Edit' : 'Set up'}</button>` : ''}<button type="button" class="btn ghost" data-repo-hide="${esc(r.folder)}" aria-label="Hide ${esc(r.folder)}"${st.hiding ? ' disabled' : ''}>Hide</button></span></li>`).join('');
     const added = st.added ? `<div class="moved" role="status"><p><b>${esc(st.added.folder)}</b> is in your workspace.${st.added.notes.map(n => ' ' + esc(n)).join('')}</p>
         <p>Next, draft its guide: an agent writes how to build, test and navigate it, for you to review. Follow it in Dispatch.</p>
@@ -1423,7 +1486,7 @@ async function reposTab(list) {
       + added
       + (todo.length ? `<div class="repo-todo"><p>${plural(todo.length, 'repo points', 'repos point')} at Azure DevOps but ${todo.length === 1 ? 'is' : 'are'} not saved yet, so agents may pick the wrong project.</p><button type="button" class="btn primary" data-map-all>Save ${todo.length === 1 ? 'it' : 'them'}</button></div>` : '')
       + (st.oc ? (st.rows.length ? `<ul class="people repos">${items}</ul>` : (hiddenList().length ? '<p class="sub">No repos to show. The ones you hid are under Hidden folders.</p>' : `<p class="sub">No repos in your workspace (<code>${esc(st.oc.workspace || '')}</code>) yet.</p>`)) : '')
-      + (st.oc ? (st.adding ? addForm() : (readOnly ? '' : '<div class="acts left"><button type="button" class="btn primary" data-add-open>Add a repo</button></div>')) : '')
+      + (st.oc ? (st.adding ? addForm() : (readOnly ? `<p class="sub ro-line"><span>Repos are added only on this computer.</span> ${lockLink('repos')}</p>` : '<div class="acts left"><button type="button" class="btn primary" data-add-open>Add a repo</button></div>')) : '')
       + hiddenCard();
     if (st.adding) body.querySelector('#raUrl').focus();
     const first = body.querySelector('.repo.editing input');
@@ -1517,6 +1580,12 @@ async function reposTab(list) {
       try { await ws.connectors.call('opencode', 'repo.guide', { repo: t.dataset.guide }, { confirm: true }); sentToast(ws, { app: 'builds', text: `Sent to ${placeName('builds')}: the repo guide for ${t.dataset.guide}.` }); st.added = null; paint(); }
       catch (err) { t.disabled = false; toast(errText(err), 'error'); }
     }
+  });
+  main.addEventListener('change', async e => {
+    const i = e.target.closest('[data-repo-about]');
+    if (!i || !knowledge) return;
+    try { await knowledge.saveAbout(i.dataset.repoAbout, i.value.trim()); toast(`Saved what ${i.dataset.repoAbout} is.`, 'success'); }
+    catch (err) { toast(errText(err), 'error'); }
   });
   main.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1747,6 +1816,7 @@ async function peoplePages() {
 
 /* ---------- Knowledge: Products (products-page.js, docs/products.md), Glossary, Repo map, Checks (knowledge-page.js, docs/knowledge.md) ---------- */
 let knowledge = null;
+const reposRepaint = new Set(); // the Repos list, repainted when Knowledge has read the workspace (7.24.0)
 async function productsPage() {
   try {
     products = await mountProducts({ ws, toast, el: page('products'), onSaved: () => (knowledge ? knowledge.afterSave() : null) });
@@ -1756,7 +1826,11 @@ async function productsPage() {
   // In a browser with no agent, Repo map and Context need opencode, so they get no page (and Repos and opencode
   // no nav item): the same "nothing that needs the agent" as before they left Knowledge.
   const noAgent = ws.mode === 'browser';
-  try { knowledge = await mountKnowledge({ ws, toast, pageEl: id => (noAgent && id === 'repo-map' ? document.createElement('div') : page(id)) }); }
+  try {
+    knowledge = await mountKnowledge({ ws, toast, pageEl: id => (noAgent && id === 'repos' ? document.createElement('div') : page(id)) });
+    // Not while a repo's "what it is" box has the cursor: the repaint would drop what is being typed.
+    knowledge.onRepos(() => { if (!document.activeElement || !document.activeElement.matches('[data-repo-about]')) reposRepaint.forEach(f => f()); });
+  }
   catch (e) { card('', '', 'glossary').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
   // opencode context (context-page.js, docs/opencode.md): what opencode loads in every chat, editable here.
   if (!noAgent) try { await mountContext({ ws, toast, el: page('context'), openGuide: () => ws.open({ app: 'chat', path: 'guide' }).catch(() => toast('Turn Chat on in Apps to see the guide.', 'warn')) }); }

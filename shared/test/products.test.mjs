@@ -81,3 +81,31 @@ test('product filter: a thing is the product\'s by id, area path, repo or its na
   assert.equal(P.picked([{ ...p, archived: true }], 'p_app'), null, 'an archived product filters nothing');
   assert.match(P.filterOptions([p], 'p_app'), /<option value="p_app" selected>Beacon<\/option>/);
 });
+
+test('products: a repo is in the workspace by its whole path or its last folder name (7.23.0)', () => {
+  const ws = ['Billing/api', 'Billing/web', 'shared-libs', 'Other\\Thing/'];
+  assert.equal(P.repoInWorkspace('api', ws), true);
+  assert.equal(P.repoInWorkspace('billing/API', ws), true);
+  assert.equal(P.repoInWorkspace('Billing\\web\\', ws), true);
+  assert.equal(P.repoInWorkspace('thing', ws), true);
+  assert.equal(P.repoInWorkspace('nope', ws), false);
+  assert.equal(P.repoInWorkspace('', ws), false);
+});
+
+test('products: project folders group nested repos, largest first', () => {
+  assert.deepEqual(P.projectFolders(['Billing/web', 'Billing/api', 'Ops/jobs', 'shared-libs']), [
+    { folder: 'Billing', repos: ['Billing/api', 'Billing/web'] },
+    { folder: 'Ops', repos: ['Ops/jobs'] }
+  ]);
+});
+
+test('products: readiness counts the steps and says what is next', () => {
+  const p = { repos: ['Billing/api', 'gone'], areas: [] };
+  const r = P.readiness(p, { folders: ['Billing/api'], owners: [], hasNote: true });
+  assert.equal(r.total, 4);
+  assert.equal(r.done, 1);
+  assert.deepEqual(r.steps.map(s => s.todo), ['gone is not in your workspace', 'Link an area path', 'Name an owner', '']);
+  const off = P.readiness({ repos: [] }, { areas: false });
+  assert.deepEqual(off.steps.map(s => s.key), ['repos', 'owner']);
+  assert.equal(off.steps[0].todo, 'Add a repo');
+});

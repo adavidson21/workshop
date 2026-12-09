@@ -20,7 +20,7 @@
      top level + x-workshop-section  in a folded section with that name (for example ADO's team reports)
 
    Settings shows each page's fields only (pages.js cuts the schema down with subSchema), so a form here is
-   one page's worth. opts.fold: false keeps optional fields with defaults in view (no "More options").
+   one page's worth. opts.fold: false keeps optional fields with defaults in view (no "Advanced").
 
    render(schema, value, env, opts) returns a DOM element whose `readValue()` gives the current config
    back as a plain object. Each control carries its own reader, so reading never re-parses the DOM.
@@ -80,6 +80,8 @@ function control(schema, value, env, o) {
     const node = control(schema, value, env, Object.assign({}, o, { hosted: false, readOnly: true }));
     node.readValue = () => value;
     node.dataset.locked = '';
+    // opts.lock: the page's lock and "On this computer" link (Settings 7.21.0, 2A), markup made by settings.js.
+    if (o.lock) node.insertAdjacentHTML('beforeend', `<span class="cfg-lock">${o.lock}</span>`);
     return node;
   }
   if (schema.type === 'object') return objectField(schema, value || {}, env, o);
@@ -91,7 +93,18 @@ function control(schema, value, env, o) {
 // Environment variable names (where a PAT lives) always stay in view.
 const hasDefault = x => !x['x-workshop-env'] && !x['x-workshop-secret'] && ('default' in x) || (x.type === 'object' && Object.keys(x.properties || {}).length > 0 && Object.values(x.properties).every(hasDefault));
 const titleOf = (schema, fallback) => schema.title || fallback || '';
-function help(text) { const p = document.createElement('p'); p.className = 'cfg-help'; p.textContent = text; return p; }
+// Settings 7.22.0 (UX review 4A): a hint is one line. A longer one shows its first sentence and a "?" that opens the rest.
+function help(text) {
+  const p = document.createElement('p'); p.className = 'cfg-help';
+  const m = String(text).length > 100 && /^(.{20,}?[.!?])\s+(\S[\s\S]*)$/.exec(text);
+  if (!m || m[2].length < 50) { p.textContent = text; return p; } // a short rest ("Default 3.") stays in view
+  const more = document.createElement('span'); more.className = 'cfg-help-more'; more.hidden = true; more.textContent = ' ' + m[2];
+  const q = document.createElement('button'); q.type = 'button'; q.className = 'cfg-q'; q.textContent = '?';
+  q.title = 'More about this'; q.setAttribute('aria-expanded', 'false');
+  q.addEventListener('click', () => { more.hidden = !more.hidden; q.setAttribute('aria-expanded', String(!more.hidden)); q.textContent = more.hidden ? '?' : 'Less'; });
+  p.append(m[1], ' ', q, more);
+  return p;
+}
 
 function objectField(schema, value, env, o) {
   const top = !o._nested;
@@ -104,7 +117,7 @@ function objectField(schema, value, env, o) {
   const props = schema.properties || {};
   const required = new Set(schema.required || []);
   const readers = {};
-  // At the top level, optional fields that come with a working default fold under "More options", so the
+  // At the top level, optional fields that come with a working default fold under "Advanced", so the
   // form opens on what has to be filled in (for ADO: connections and mapping). Only when something stays out.
   // A top-level field marked x-workshop-tab is edited on that Settings tab (for ADO: repos and PR sources on
   // Repos), so the form leaves it out and hands its current value back unchanged.
@@ -112,10 +125,11 @@ function objectField(schema, value, env, o) {
   for (const k of elsewhere) readers[k] = () => value[k];
   const keys = Object.keys(props).filter(k => !elsewhere.includes(k));
   const sectionOf = k => (top && props[k]['x-workshop-section']) || '';
-  const fold = top && o.fold !== false ? keys.filter(k => !sectionOf(k) && !required.has(k) && hasDefault(props[k])) : [];
+  // A field marked x-workshop-advanced (expert settings such as opencode's 2.x sign-in names) always folds (7.22.0).
+  const fold = top && o.fold !== false ? keys.filter(k => !sectionOf(k) && !required.has(k) && (hasDefault(props[k]) || props[k]['x-workshop-advanced'] === true)) : [];
   const plain = keys.filter(k => !sectionOf(k));
   const more = fold.length && fold.length < plain.length ? document.createElement('details') : null;
-  if (more) { more.className = 'cfg-more'; more.innerHTML = '<summary>More options</summary>'; }
+  if (more) { more.className = 'cfg-more'; more.innerHTML = '<summary>Advanced</summary>'; }
   const sections = new Map();
   const sectionEl = name => {
     if (!sections.has(name)) {
@@ -170,6 +184,17 @@ function row(schema, node, key, required) {
   if (required) { const star = document.createElement('span'); star.className = 'cfg-req'; star.textContent = ' (required)'; lab.appendChild(star); }
   if (schema.type === 'boolean') { r.classList.add('cfg-check'); r.appendChild(node); r.appendChild(lab); }
   else { r.appendChild(lab); r.appendChild(node); }
+  // 7.22.0 (4A): a dot on the label and Reset when the value differs from the connector's default.
+  if ('default' in schema && node.setValue && !('locked' in node.dataset) && !(field && field.disabled)) {
+    const dot = document.createElement('span'); dot.className = 'cfg-changed'; dot.title = 'Changed from the default'; dot.hidden = true;
+    lab.appendChild(dot);
+    const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'cfg-reset'; reset.textContent = 'Reset'; reset.hidden = true;
+    reset.title = 'Back to the default: ' + (typeof schema.default === 'boolean' ? (schema.default ? 'on' : 'off') : String(schema.default === '' ? 'empty' : schema.default));
+    const paint = () => { const v = node.readValue(); const d = v !== undefined && JSON.stringify(v) !== JSON.stringify(schema.default); dot.hidden = reset.hidden = !d; r.classList.toggle('changed', d); };
+    node.addEventListener('input', paint); node.addEventListener('change', paint); paint();
+    reset.addEventListener('click', () => { node.setValue(schema.default); paint(); (field || node).dispatchEvent(new Event('change', { bubbles: true })); });
+    r.appendChild(reset);
+  }
   if (schema.description) r.appendChild(help(schema.description));
   return r;
 }
@@ -272,12 +297,13 @@ function leafField(schema, value, env, o) {
     if (ro) input.disabled = true;
     holder.appendChild(input);
     holder.readValue = () => input.checked;
+    holder.setValue = v => { input.checked = v === true; };
     return holder;
   }
 
   if (schema.type === 'integer' || schema.type === 'number') {
     const input = document.createElement('input');
-    input.type = 'number'; input.className = 'cfg-input mono';
+    input.type = 'number'; input.className = 'cfg-input mono cfg-num';
     input.value = value != null ? value : (schema.default != null ? schema.default : '');
     if (schema.minimum != null) input.min = schema.minimum;
     if (schema.maximum != null) input.max = schema.maximum;
@@ -285,6 +311,7 @@ function leafField(schema, value, env, o) {
     if (ro) input.disabled = true;
     holder.appendChild(input);
     holder.readValue = () => { if (input.value === '') return undefined; const n = Number(input.value); return Number.isFinite(n) ? n : undefined; };
+    holder.setValue = v => { input.value = v != null ? v : ''; };
     return holder;
   }
 
@@ -302,6 +329,7 @@ function leafField(schema, value, env, o) {
     if (ro) sel.disabled = true;
     holder.appendChild(sel);
     holder.readValue = () => sel.value;
+    holder.setValue = v => { sel.value = v; };
     return holder;
   }
   if (schema['x-workshop-multiline']) {
@@ -310,6 +338,7 @@ function leafField(schema, value, env, o) {
     if (ro) ta.disabled = true;
     holder.appendChild(ta);
     holder.readValue = () => ta.value;
+    holder.setValue = v => { ta.value = v || ''; };
     return holder;
   }
   const input = document.createElement('input');
@@ -319,6 +348,7 @@ function leafField(schema, value, env, o) {
   if (ro) input.disabled = true;
   holder.appendChild(input);
   holder.readValue = () => input.value;
+  holder.setValue = v => { input.value = v || ''; };
   return holder;
 }
 

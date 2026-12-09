@@ -124,7 +124,7 @@ export const configSchema = {
           title: "2.x service password environment variable",
           description: "Only needed if the password is not in opencode's service.json.",
           "x-workshop-env": true,
-          "x-workshop-optional": true,
+          "x-workshop-optional": true, "x-workshop-advanced": true,
           default: "OPENCODE_SERVER_PASSWORD",
         },
         usernameEnv: {
@@ -132,7 +132,7 @@ export const configSchema = {
           title: "2.x service user name environment variable",
           description: "Not set means opencode.",
           "x-workshop-env": true,
-          "x-workshop-optional": true,
+          "x-workshop-optional": true, "x-workshop-advanced": true,
           default: "OPENCODE_SERVER_USERNAME",
         },
       },

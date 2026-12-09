@@ -8,6 +8,7 @@ Products with the For Tandem fields, the Glossary, importing a hand-written repo
 kept beside it), Keep it up to date after a save, Checks, and voice.md from Writing. Synthetic data only.
 Exit 1 if any check fails.
 """
+import re
 import functools, http.server, json, os, shutil, subprocess, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
 
@@ -81,6 +82,7 @@ def main():
         json.dump({'configVersion': 1, 'port': 4380, 'dataDir': data, 'allowedOrigins': [HOSTED], 'features': {'startAtLogin': False, 'hostedMode': True},
                    'connectors': {'opencode': {'enabled': True, 'config': {'workspace': workspace, 'opencode': {'url': info['opencode'], 'startServer': False}, 'pollSeconds': 20}}}}, f)
     with open(os.path.join(workspace, 'AGENTS.md'), 'w') as f: f.write(HAND_MAP)
+    for r in ('Billing/api', 'Billing/web'): os.makedirs(os.path.join(workspace, r, '.git'))  # a project folder of repos (7.23.0)
     proc = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'e2e-agent.mjs'), '--home', home, '--apps', apps, '--connectors', conns],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     a = json.loads(proc.stdout.readline())
@@ -93,12 +95,12 @@ def main():
             pg.goto(HOSTED + '/manifest.webmanifest')
             pg.evaluate(f"localStorage.setItem('workshop.agent', JSON.stringify({{url: '{a['url']}', token: '{a['token']}'}}))")
             pg.on('pageerror', lambda e: errors.append(str(e)))
-            pg.goto(HOSTED + '/#/settings/repo-map'); pg.wait_for_timeout(2500)
+            pg.goto(HOSTED + '/#/settings/repo-map'); pg.wait_for_timeout(2500)  # the old address opens Repos (7.24.0)
             if pg.is_visible('#spanelScrim'): pg.click('#spanelScrim'); pg.wait_for_timeout(300)  # the first-run Needs you panel
             sf = next(f for f in pg.frames if '/apps/settings/' in f.url)
             sf.wait_for_selector('#repo-map-card .pc-row', timeout=15000)
             check('Products holds Products, Glossary and Checks; Repos holds Repos and Repo map', sf.eval_on_selector_all('.navpanel[data-nav=products] .tab', 'els => els.map(e => e.dataset.page)') == ['products', 'glossary', 'checks']
-                  and sf.eval_on_selector_all('.navpanel[data-nav=repos] .tab', 'els => els.map(e => e.dataset.page)') == ['repos', 'repo-map'])
+                  and sf.locator('#page-repos #repo-map-card').is_visible())
             check('the hand-written map is seen and not overwritten yet', 'Written by hand' in sf.inner_text('#repo-map-card'))
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k1-repo-map-hand.png'))
 
@@ -124,7 +126,10 @@ def main():
 
             # Products: add one with For Tandem fields; Keep it up to date writes the map again.
             sf.click('.nav-item[data-nav=products]'); sf.click('#tab-products'); pg.wait_for_timeout(400)
-            sf.click('[data-product-new]'); sf.fill('[data-product-form] [name=name]', 'Sample Portal')
+            sf.click('[data-product-new]')
+            check('Add a product starts by picking a project folder', sf.locator('.pc-pick [data-product-folder=Billing]').count() == 1 and '2 repos' in sf.inner_text('.pc-pick'))
+            sf.click('[data-product-blank]')
+            sf.fill('[data-product-form] [name=name]', 'Sample Portal')
             sf.fill('[data-product-form] [name=repos]', 'gateway\nold-repo')
             sf.click('.for-tandem summary')
             sf.fill('[data-product-form] [name=processes]', 'Place an order\nIssue a refund')
@@ -133,6 +138,29 @@ def main():
             with open(os.path.join(workspace, 'AGENTS.md')) as f: written = f.read()
             check('a product save keeps the repo map up to date', '### Sample Portal' in written and '- Business processes: Place an order, Issue a refund' in written and '| gateway | The API gateway everything goes through | dotnet | Yes |' in written)
             check('the product card says what is set for Tandem', 'For Tandem' in sf.inner_text('#products') and '2 processes' in sf.inner_text('#products'))
+            # 7.23.0 (6A): how far along it is, and what is missing as a link to the field (old-repo is not in the workspace).
+            card = sf.locator('#products .product', has_text='Sample Portal')
+            check('a product says how far along it is and links what is missing', re.search(r'\d of \d set', card.inner_text()) is not None
+                  and 'old-repo is not in your workspace' in card.inner_text() and card.locator('[data-product-fix][data-field=repos]').count() == 1)
+            card.locator('[data-product-fix][data-field=repos]').click(); pg.wait_for_timeout(300)
+            check('the link opens the product with the cursor in Repos', sf.evaluate("document.activeElement && document.activeElement.name") == 'repos')
+            sf.click('[data-product-cancel]'); pg.wait_for_timeout(300)
+            sf.click('[data-product-new]'); sf.click('[data-product-folder=Billing]'); pg.wait_for_timeout(200)
+            check('picking a folder fills in the name and its repos', sf.input_value('[data-product-form] [name=name]') == 'Billing'
+                  and sf.input_value('[data-product-form] [name=repos]') == 'Billing/api\nBilling/web')
+            if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4b-pick-folder.png'), full_page=True)
+            sf.click('[data-product-cancel]'); pg.wait_for_timeout(300)
+            # 7.24.0 (5A): one Repos page; each repo row has what it is, its stack, its guide and its products.
+            sf.click('.nav-item[data-nav=repos]'); pg.wait_for_timeout(800)
+            row = sf.locator('#page-repos li.repo', has_text='gateway').first
+            check('a repo row says what it is, its guide and its products', row.locator('[data-repo-about]').input_value() == 'The API gateway everything goes through'
+                  and 'Draft its guide' in row.inner_text() and 'Sample Gateway' in row.inner_text())
+            check('a repo in no product says so on its row', 'In no product' in sf.locator('#page-repos li.repo', has_text='Billing/api').first.inner_text())
+            row.locator('[data-repo-about]').fill('The gateway in front of every API'); row.locator('[data-repo-about]').press('Tab'); pg.wait_for_timeout(1500)
+            with open(os.path.join(data, 'settings', 'repos.json')) as f: rj = json.load(f)
+            check('changing it on the row saves it for the repo map', any(i.get('about') == 'The gateway in front of every API' for i in rj['items']))
+            if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4c-repos.png'), full_page=True)
+            sf.click('.nav-item[data-nav=products]'); pg.wait_for_timeout(400)
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4-products.png'), full_page=True)
 
             # Glossary: add a word with Enter, save.
