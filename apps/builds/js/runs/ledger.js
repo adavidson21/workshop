@@ -15,6 +15,7 @@ import { KINDS, keyOf, onboardBodyHtml } from './lanes.js';
 import { floorData, rowsData, isStuck, epicsHtml } from './floor.js';
 import { publishAllHtml, publishOf, untestedReasons, mergeLabel } from './factory.js';
 import { staleOf, recheckFailed, recheckBtn, staleTagHtml, recheckLineHtml } from './recheck.js';
+import { myListHtml } from './mylist.js';
 import { validationOf, validationLine, validationState, flowsProduct } from './validation.js';
 import { asksFor } from './pages.js';
 import { liveHtml } from './live.js';
@@ -223,8 +224,11 @@ function doneHtml(id, name, list, sel) {
 function runsHtml(data, sel, delivered = []) {
   const groups = rowsData(data);
   const ready = data.cards.filter(c => c.lane === 'ready' && c.it).map(c => c.it);
+  // Builds 9.4.0: your own to-dos, right after what needs you (Ledger review 1A).
+  const my = myListHtml();
   let out = groups.map(g => `<section class="lg-group lg-g-${g.id}" aria-label="${h(g.name)}"><h2>${h(g.name)} <span class="lg-n">${g.rows.length}</span>${g.id === 'mine' ? publishAllHtml(ready) : ''}</h2>` +
-    `<ul class="lg-runs" role="list">${g.rows.map(r => runRowHtml(r, sel)).join('')}</ul></section>`).join('');
+    `<ul class="lg-runs" role="list">${g.rows.map(r => runRowHtml(r, sel)).join('')}</ul></section>` + (g.id === 'mine' ? my : '')).join('');
+  if (my && !groups.some(g => g.id === 'mine')) out = my + out;
   out += doneHtml('done', 'Done today', data.doneList || [], sel);
   // Connector 1.28.0: PRs that merged today. Each still opens its run.
   out += doneHtml('delivered', 'Delivered today', delivered, sel);

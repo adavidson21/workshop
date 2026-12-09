@@ -3,7 +3,7 @@
    items and dayplan/settings meta.handled. On its own site Tasks shares no data folder with other apps
    (Workshop docs/handoffs.md, rule 5), so it shows nothing. */
 import { holdCount } from './focus-hours.js';
-import { SENDERS, sendersFrom, acceptedTasks, applyOffer, listFor, markHandled, pendingOffers, taskFromOffer } from './offers-model.js';
+import { SENDERS, sendersFrom, acceptedDones, acceptedTasks, applyOffer, listFor, markHandled, pendingOffers, taskFromOffer } from './offers-model.js';
 import { dp, setHandled, setRecurring } from './dayplan.js';
 import { COLORS } from './constants.js';
 import { commit, isWaiting, state, topLists } from './state.js';
@@ -28,6 +28,7 @@ async function load(app){
    second click, then marked handled in Tasks' own data. Never while Tasks waits for the folder. */
 function pickUp(app){
   if (!here() || isWaiting() || !state || !Array.isArray(state.tasks)) return 0;
+  pickUpDones(app);
   const todo = acceptedTasks(app, envs[app], dp.handled, state.tasks);
   if (!todo.length) return 0;
   const fallback = (topLists()[0] || {}).id;
@@ -43,6 +44,20 @@ function pickUp(app){
   commit();
   // Picked up during focus or lunch: counted in Tasks' held card instead of a toast (focus-hours.js).
   if (!holdCount(todo.length, 'pickup')) toast(todo.length === 1 ? `Added "${todo[0].title}" from ${todo[0].from}` : `Added ${todo.length} tasks from ${todo[0].from}`);
+  return todo.length;
+}
+
+/* To-dos ticked in Agents' My list (Builds 9.4.0): marked done here, quietly, and recorded as handled. A task that
+   is gone or already done just counts as handled. */
+function pickUpDones(app){
+  const todo = acceptedDones(app, envs[app], dp.handled);
+  if (!todo.length) return 0;
+  for (const o of todo){
+    const t = state.tasks.find(x => x && x.id === o.task);
+    if (t && !t.done){ t.done = true; t.doneAt = todayStr(); delete t.cameBack; }
+  }
+  setHandled(markHandled(dp.handled, todo.map(o => o.key)));
+  commit();
   return todo.length;
 }
 

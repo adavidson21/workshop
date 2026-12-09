@@ -561,3 +561,20 @@ body[data-builds-tab=lanes] #runs-root .page:has(.lg-body) { max-width: none; }
 /* Workshop 1.37.0: focus is holding alerts. Said once, above the list; nothing in the list is hidden. */
 #runs-root .lg-holding { margin: 0 0 8px; padding: 6px 12px; border-radius: 8px; background: var(--gate-soft); font-size: 13px; color: var(--ink); }
 #runs-root .lg-hn { font-weight: 600; margin-right: 6px; }
+/* Builds 9.4.0: My list, your own to-dos on the Ledger (Tasks' data, changed through handoffs). */
+#runs-root .lg-g-my > summary { list-style: none; cursor: pointer; }
+#runs-root .lg-g-my > summary::-webkit-details-marker { display: none; }
+#runs-root .lg-todos { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+#runs-root .lg-todo { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; }
+#runs-root .lg-todo:hover { background: var(--hover); }
+#runs-root .lg-todo .lg-tbox { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--accent); }
+#runs-root .lg-todo span.lg-tbox { border: 1.5px solid var(--line); border-radius: 4px; }
+#runs-root .lg-todo .lg-tt { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#runs-root .lg-todo.pending .lg-tt { color: var(--muted); }
+#runs-root .lg-tnote { font-size: 12.5px; }
+#runs-root .lg-tsend { opacity: 0; transition: opacity .12s; }
+#runs-root .lg-todo:hover .lg-tsend, #runs-root .lg-tsend:focus-visible { opacity: 1; }
+@media (hover: none) { #runs-root .lg-tsend { opacity: 1; } }
+#runs-root .lg-tadd input { width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: 13.5px; padding: 7px 10px; border: 1px dashed var(--line); border-radius: 8px; background: transparent; color: var(--ink); }
+#runs-root .lg-tadd input:focus { border-style: solid; border-color: var(--accent); outline: none; }
+#runs-root .lg-tmore { margin: 6px 10px 0; font-size: 13px; }

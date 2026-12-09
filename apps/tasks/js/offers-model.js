@@ -126,6 +126,19 @@ function acceptedTasks(app, env, handled = [], tasks = []){
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/* ---------- accepted "done" (Tasks 13.7.0, Builds 9.4.0) ----------
+   The person ticked a to-do in Agents' My list (Builds): payload.kind 'done', accepted: true, payload.task the Tasks
+   task id. Tasks marks it done when it loads and records the offer as handled, like an accepted task. */
+const TASK_ID = /^[A-Za-z0-9_-]{1,100}$/;
+function acceptedDones(app, env, handled = []){
+  if (!env || env.schema !== `${app}.handoffs` || env.version !== HANDOFF_VERSION || !Array.isArray(env.items)) return [];
+  const done = currentKeys(handled);
+  return env.items.filter(h => h && typeof h.id === 'string' && h.id && h.to === 'tasks' && h.accepted === true && h.payload && h.payload.kind === 'done' && TASK_ID.test(String(h.payload.task || '')))
+    .map(h => ({key: `${app}:${h.id}:done`, app, id: h.id, task: h.payload.task}))
+    .filter(o => !done.has(o.key))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 /* The list an accepted task goes to: the one named (without case, top level or nested), else fallback. */
 function listFor(o, lists, fallback){
   const want = (o.list || '').toLowerCase();
@@ -145,4 +158,4 @@ function taskFromOffer(o, ctx){
   };
 }
 
-export { HANDLED_MAX, HANDOFF_VERSION, SENDERS, sendersFrom, acceptedTasks, applyOffer, cleanHandled, cleanOffer, cleanTaskOffer, fingerprint, listFor, markHandled, matchFor, offerKey, pendingOffers, taskFromOffer };
+export { HANDLED_MAX, HANDOFF_VERSION, SENDERS, sendersFrom, acceptedDones, acceptedTasks, applyOffer, cleanHandled, cleanOffer, cleanTaskOffer, fingerprint, listFor, markHandled, matchFor, offerKey, pendingOffers, taskFromOffer };

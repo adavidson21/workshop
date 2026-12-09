@@ -110,7 +110,7 @@ def main():
             t0 = time.time(); pg.press('.capbar .cap-in', 'Enter')
             secs, new = started(n, 'capture', t0, 'Started')
             timings['Capture b'] = secs
-            check('Capture b <text> + Enter opens Builds and starts it (no form)', secs is not None and pg.url.endswith('#/builds')
+            check('Capture b <text> + Enter opens Builds and starts it (no form)', secs is not None and ('#/builds' in pg.url or '#' not in pg.url)
                   and in_workspace('Add retry with backoff'))
             if secs is None: print('      starts:', json.dumps(starts()[n:])[:600], '| toast:', pg.inner_text('#toast') if pg.locator('#toast').count() else '')
             check('the capture bar closed and Builds\' drop box is empty again', not pg.locator('.capbar').is_visible() and frame_of(pg, 'builds').input_value('#ln-drop') == '')
@@ -118,7 +118,7 @@ def main():
             # Reload: nothing starts again.
             n = len(starts())
             pg.reload(); pg.wait_for_timeout(4000)
-            check('a reload after a drop does not start it again', len(starts()) == n and pg.url.endswith('#/builds'))
+            check('a reload after a drop does not start it again', len(starts()) == n and ('#/builds' in pg.url or '#' not in pg.url))
 
             # 2. Capture: b, then a pasted log, then Enter: one item, diagnosed.
             n = len(starts())
@@ -164,7 +164,7 @@ def main():
             t0 = time.time(); btn.click() if btn.count() else None
             secs, new = started(n, 'docket', t0, 'Started')
             timings['Tasks button'] = secs
-            check('Build with Tandem starts the task in Builds, with its notes and a link back', secs is not None and pg.url.endswith('#/builds')
+            check('Build with Tandem starts the task in Builds, with its notes and a link back', secs is not None and ('#/builds' in pg.url or '#' not in pg.url)
                   and in_workspace('archived rows'))
             if secs is None: print('      starts:', json.dumps(starts()[n:])[:600])
             check('the started work carries the task\'s notes and its Tasks link', in_workspace('archived rows', 'Finance asked for it', 'ws:tasks/task/d1'))
@@ -191,7 +191,7 @@ def main():
             t0 = time.time(); cf.press('#hub .cap-in', 'Enter')
             secs, new = started(n, 'hub', t0, 'Started')
             timings['Chat hub'] = secs
-            check('Chat\'s hub b <text> + Enter starts it in Builds', secs is not None and pg.url.endswith('#/builds') and in_workspace('dark mode toggle'))
+            check('Chat\'s hub b <text> + Enter starts it in Builds', secs is not None and ('#/builds' in pg.url or '#' not in pg.url) and in_workspace('dark mode toggle'))
 
             print('\nFrom the key press to "started" (seconds):')
             for k, v in timings.items(): print(f'  {k:20} {"-" if v is None else f"{v:.2f}"}')

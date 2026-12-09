@@ -104,7 +104,7 @@ def agent_part(b):
         except Exception: got = False
         check('and adds the capture that was sent to the old id', got)
         rail = pg.eval_on_selector_all('.app-btn[data-app]', 'els => els.map(e => e.dataset.app)')
-        check('an app turned off under its old id stays off', 'roadmaps' not in rail and 'tasks' in rail)
+        check('an app turned off under its old id stays off', 'roadmaps' not in rail and 'builds' in rail)
         pg.evaluate("location.hash = '#/notes/plan.md'"); pg.wait_for_timeout(2500)
         nf = frame_of(pg, 'notes')
         if nf and nf.locator('[data-mode=preview]').count(): nf.click('[data-mode=preview]'); pg.wait_for_timeout(400)
