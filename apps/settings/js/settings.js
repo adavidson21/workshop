@@ -15,8 +15,8 @@
    whether it is set on this computer.
 
    Local mode (served by the agent): everything can be changed, including the data folder (dataDir).
-   Hosted mode (a paired site): read only, except Directory (ws.people works in every mode) and repo
-   mapping and PR sources (marked x-workshop-hosted). The agent refuses other config changes from other sites.
+   Hosted mode (a paired site): read only, except Directory (ws.people works in every mode) and connector
+   fields marked x-workshop-hosted (forms.js, opts.hosted). The agent refuses other config changes from other sites.
    Browser mode (no agent): Status, Apps, Directory and Data & backups.
 
    Nothing here needs Azure DevOps: without it the ADO pages say what to do in one line, and the rest works. */
@@ -24,7 +24,7 @@ import { placeName, sentToast } from '../../../shared/sent.js';
 import { connect } from '../../../shared/workshop-sdk.js';
 import { SITE } from '../../../shared/site.js';
 import { watchAdo, adoIsOn, noAdo, ADO_WORDS } from '../../../shared/ado.js';
-import { render as renderForm, readValue } from './forms.js';
+import { render as renderForm, readValue, hostedEditable } from './forms.js';
 import { mountCloudflareChanges } from './cloudflare-page.js';
 import { mountPlayReleases } from './play-page.js';
 import { mountConnections } from './connections-page.js';
@@ -362,7 +362,7 @@ function header() {
     // One quiet line: what is locked here and where to change it (Settings UX v1). People, groups and team area
     // paths still change here.
     const paint = () => {
-      note.innerHTML = `<span class="ro-line">${LOCK}<span>Apps, this computer, ${adoIsOn() ? 'Azure DevOps ' : ''}and repos are read only here.</span> `
+      note.innerHTML = `<span class="ro-line">${LOCK}<span>Greyed-out settings (apps, this computer, folders, commands${adoIsOn() ? ', Azure DevOps connections' : ''}) change only on this computer.</span> `
         + (at ? `<a class="lnk" href="${esc(at)}/" target="_blank" rel="noopener">Change them on this computer</a>` : '<span>Change them on this computer (<code>workshop open</code>).</span>') + '</span>';
     };
     paint();
@@ -1175,10 +1175,12 @@ function formCard(info, pg) {
     form.className = 'cfg';
     form.dataset.track = '';
     const node = single
-      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { readOnly, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
-      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { readOnly, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
+      ? renderForm({ ...props[single], title: undefined, description: undefined }, value[single], cc.env, { hosted: readOnly, fold: false, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister })
+      : renderForm(P.subSchema(cc.schema, keys), value, cc.env, { hosted: readOnly, fold: isMain, page: pg, secrets: cc.secrets, connector: id, onSecret: secretOpener(), models: modelLister });
     form.appendChild(node);
-    form.insertAdjacentHTML('beforeend', `<div class="acts"><span class="msg" aria-live="polite">${esc(lastMsg)}</span>${readOnly ? '' : '<button class="btn primary">Save</button>'}</div>`);
+    // In Workshop on another site, Save shows when any field here can be changed from there (x-workshop-hosted).
+    const canSave = !readOnly || keys.some(k => hostedEditable(props[k]));
+    form.insertAdjacentHTML('beforeend', `<div class="acts"><span class="msg" aria-live="polite">${esc(lastMsg)}</span>${canSave ? '<button class="btn primary">Save</button>' : ''}</div>`);
     sec.appendChild(form);
     lastMsg = '';
     if (keys.some(k => k in d)) markDirty(form);

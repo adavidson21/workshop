@@ -28,6 +28,7 @@ export function connectionRows(data) {
       const s = u.name ? byName[u.name] : null;
       let st = stateOf(s);
       if (!s && u.kind === 'env' && u.envSet) st = { text: `From the ${u.env} variable`, tone: 'ok' };
+      else if (!s && u.optional) st = { text: 'Optional', tone: 'muted' };
       return { ...u, state: st, saved: !!s };
     });
 }
@@ -51,7 +52,7 @@ export function pageHtml(data, esc, { local = true } = {}) {
       return `<li class="cx-row"><div class="cx-main"><b>${esc(r.title)}</b> ${pill(r.state)}
         <div class="cx-meta">${r.kind === 'env' ? `Goes by <code>${esc(r.env)}</code>` : r.name ? `Saved as <code>${esc(r.name)}</code>` : 'No name yet'}</div></div>
         <span class="sd-acts">${r.saved ? `<button type="button" class="btn ghost" data-sd-remove="${esc(r.name)}"${dis}>Remove</button>` : ''}
-        <button type="button" class="btn${r.saved ? '' : ' primary'}" data-sd-add data-sd-kind="${esc(r.secretKind)}" data-sd-${key} data-sd-connector="${esc(r.connector)}" data-sd-path="${esc(r.path)}" data-sd-replace="${r.saved ? '1' : ''}"${dis}>${esc(r.saved ? w.replace : w.add)}</button></span></li>`;
+        <button type="button" class="btn${r.saved || r.optional ? '' : ' primary'}" data-sd-add data-sd-kind="${esc(r.secretKind)}" data-sd-${key} data-sd-connector="${esc(r.connector)}" data-sd-path="${esc(r.path)}" data-sd-replace="${r.saved ? '1' : ''}"${dis}>${esc(r.saved ? w.replace : w.add)}</button></span></li>`;
     }).join('')}</ul>`;
   }).join('') : `<p class="sub">No connection needs a token yet. Turn on a connector (${adoIsOn() ? 'Azure DevOps, ' : ''}GitHub, Cloudflare, Google Play) and it shows here.</p>`;
 

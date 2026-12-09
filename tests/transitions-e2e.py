@@ -107,7 +107,7 @@ def main():
 
         # Focus hours on, with a focus block that does not run into lunch, and Tasks' day card with the day's end.
         pg.evaluate("""async () => { const {connect} = await import('/shared/workshop-sdk.js'); const F = await import('/shared/focus.js');
-          const ws = await connect({app: 'settings'}); const meta = F.defaults();
+          const ws = await connect({app: 'settings'}); const meta = Object.assign(F.defaults(), {enabled: true, afterEnd: true});
           meta.week.mon = [{start: '09:00', end: '11:00'}, {start: '14:00', end: '16:30'}];
           meta.week.tue = [{start: '09:00', end: '11:00'}];
           await ws.data.put('focus', {schema: 'settings.focus', version: 1, rev: 0, items: [], deleted: {}, meta}); }""")
@@ -151,7 +151,7 @@ def main():
         check('after the end the bar reads Day\'s done', wait_bar(pg, "Day's done"))
         check('the Day\'s done cover shows in every tab', pg.locator('.done-cover').is_visible() and pg2.locator('.done-cover').is_visible())
         check('the cover offers Wrap up when the day is not wrapped', pg.locator('.done-cover [data-fx=wrap-up]').count() == 1 and "Day's done." in pg.inner_text('.done-cover'))
-        check('during Day\'s done the badge is hidden', pg.locator('.app-btn[data-app=settings] .badge').is_hidden())
+        check('during Day\'s done the badge still shows (Workshop 1.37.0)', pg.inner_text('.app-btn[data-app=settings] .badge') == '3')
         summary_card(pg, 'home', {'id': 'held', 'kind': 'held', 'block': f'{TUE}T00:00', 'count': 2, 'label': '2 captures picked up', 'route': ''})
         pg.clock.run_for(61000); pg.wait_for_timeout(800)
         hf = next((f for f in pg.frames if '/apps/home/' in f.url), None)

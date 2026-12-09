@@ -210,6 +210,10 @@
         "x-workshop-env": {
           "type": "boolean"
         },
+        "x-workshop-optional": {
+          "type": "boolean",
+          "description": "A token or secret the connector works without (x-workshop-env or x-workshop-secret). Settings shows it as Optional instead of warning that it is missing."
+        },
         "x-workshop-secret": {
           "type": "boolean",
           "description": "The value names a secret in this computer's secret store (docs/connector.md, ctx.secret)."

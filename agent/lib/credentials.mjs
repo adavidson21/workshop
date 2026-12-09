@@ -33,7 +33,7 @@ export function credentialFields(schema, value, at = '', out = []) {
     value.forEach((v, i) => credentialFields(schema.items, v, `${at}[${i}]`, out));
   } else if (schema.type === 'string' && (schema['x-workshop-secret'] || schema['x-workshop-env'])) {
     const def = typeof schema.default === 'string' ? schema.default : '';
-    out.push({ path: at, title: schema.title || at, kind: schema['x-workshop-secret'] ? 'secret' : 'env', secretKind: schema['x-workshop-secret-kind'] || 'token', value: typeof value === 'string' ? value : def, def });
+    out.push({ path: at, title: schema.title || at, kind: schema['x-workshop-secret'] ? 'secret' : 'env', secretKind: schema['x-workshop-secret-kind'] || 'token', optional: schema['x-workshop-optional'] === true, value: typeof value === 'string' ? value : def, def });
   }
   return out;
 }
@@ -155,7 +155,7 @@ export function credentials(deps) {
         const secret = f.kind === 'secret' ? (SECRET_NAME.test(f.value) ? f.value : null) : envSecretName(f.value);
         const envSet = f.kind === 'env' && v.env && v.env[f.value] ? v.env[f.value].set === true : false;
         uses.push({ connector: c.id, connectorName: c.name || c.id, enabled: !!c.enabled, path: f.path, title: f.title, kind: f.kind, secretKind: f.secretKind,
-          name: secret, env: f.kind === 'env' ? f.value : null, saved: !!(secret && index[secret]), envSet });
+          name: secret, env: f.kind === 'env' ? f.value : null, saved: !!(secret && index[secret]), envSet, optional: !!f.optional });
       }
     }
     const servers = (((deps.config.connectors || {}).mcp || {}).config || {}).servers || [];
