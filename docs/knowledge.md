@@ -10,7 +10,7 @@ Version: Knowledge base V1 (Settings 7.0.0, Notes 4.9.0, Chat 3.1.0, opencode co
 | --- | --- | --- | --- |
 | Products: names, other names, repos, area paths, change order, entry points, external systems, processes, docs folder | `settings/products.json` ([products.md](products.md)) | Settings, Knowledge, Products | The repo map, `Get-Knowledge.ps1` |
 | Glossary | `settings/glossary.json` ([glossary.md](glossary.md)) | Settings, Knowledge, Glossary | The repo map, `Get-Knowledge.ps1` |
-| What each repo is | `settings/repos.json` (Settings' own, below) | Settings, Knowledge, Repo map | The repo map |
+| What each repo is | `settings/repos.json` (Settings' own, below) | Settings, Repos (each repo's row, Settings 7.24.0) | The repo map |
 | Owners and who to ask | `settings/people.json`, People's Owns ([people.md](people.md)) | Settings, People | `Get-Knowledge.ps1` |
 | Product prose: summary, business rules, gotchas, decisions, links | `folio/products/<slug>.md` | Notes | `Get-Knowledge.ps1` |
 | Team process: sprints, work item states, pull requests, releases, definition of done | `folio/team/handbook.md` | Notes | `Get-Knowledge.ps1` |
@@ -28,7 +28,7 @@ The workspace repo map, `<workspace>/AGENTS.md`, is loaded by opencode in every 
 - **Shape.** The same as eng-agents' `company/repo-map.template.md`, so agents read it as before: `## Repos` (Folder, What it is, Stack, Shared?), `## Products` (one `###` block each: Also called, Note, Area paths, a repo table, Usually change together, Change order, Entry points, External systems, Business processes, Product docs, Owners), `## Glossary` (Word, In the code, Product) and `## Knowledge` (where the rest lives, and the `Get-Knowledge.ps1` line). `shared/knowledge.js` `buildRepoMap` writes it; its tests pin the shape.
 - **Shared?** is Yes for a repo in two or more products.
 - **What it is** comes from `settings.repos`; a repo not there keeps the text the map had (so a row the opencode connector's `repo.add` put in survives), else the repo guide's purpose, else `TODO(you)`.
-- **When.** Settings writes it on **Write it now**, and after a save on Products, Glossary or Repo map while **Keep it up to date** is on (`meta.autoWrite` in `settings.repos`, on by default). Only when the map is missing or already Workshop's.
+- **When.** Settings writes it on **Write it now**, and after a save on Products, Glossary or a repo's row on Repos while **Keep it up to date** is on (`meta.autoWrite` in `settings.repos`, on by default). Only when the map is missing or already Workshop's.
 - **Import.** A hand-written map is read once with `parseRepoMap` (the template's format). Settings shows what it would add (new products, repos on existing products, glossary words, repo descriptions), adds what you accept, and leaves everything already in Settings alone. The first write after that keeps your file beside it as `AGENTS.md.hand-written.md`.
 
 ### settings.repos

@@ -1,7 +1,7 @@
 /* The knowledge base, the pure parts (docs/knowledge.md): the workspace repo map Workshop writes from Settings,
    reading a hand-written one to import it, Settings' own `repos` collection (what each repo is), and the checks for
    facts kept twice or missing. No DOM or SDK (shared/test/knowledge.test.mjs). */
-import { ownersOf } from './products.js';
+import { ownersOf, repoInWorkspace } from './products.js';
 
 export const MARKER = '<!-- Written by Workshop -->';
 export const MAP_FILE = 'AGENTS.md';
@@ -313,10 +313,10 @@ export function sectionLines(md, name) {
 export function checks({ products = [], glossary = [], info = null, notes = new Map(), people = [], map = null } = {}) {
   const out = [];
   if (info && products.length) {
-    const inSome = new Set(products.flatMap(p => (p.repos || []).map(folderKey)));
-    for (const r of info) if (!inSome.has(folderKey(r.folder))) out.push({ id: `orphan:${r.folder}`, text: `${r.folder} is in the workspace but in no product.`, fix: { page: 'products' } });
-    const have = new Set(info.map(r => folderKey(r.folder)));
-    for (const p of products) for (const r of p.repos || []) if (!have.has(folderKey(r))) out.push({ id: `missing:${p.id}:${r}`, text: `${p.name} lists ${r}, which is not in the workspace.`, fix: { page: 'products' } });
+    // A repo matches by its whole path or its last folder name (repoInWorkspace), like Products and Ship check.
+    const all = products.flatMap(p => p.repos || []);
+    for (const r of info) if (!all.some(x => repoInWorkspace(x, [r.folder]))) out.push({ id: `orphan:${r.folder}`, text: `${r.folder} is in the workspace but in no product.`, fix: { page: 'products' } });
+    for (const p of products) for (const r of p.repos || []) if (!repoInWorkspace(r, info.map(i => i.folder))) out.push({ id: `missing:${p.id}:${r}`, text: `${p.name} lists ${r}, which is not in the workspace.`, fix: { page: 'products' } });
   }
   const seen = new Map();
   for (const w of glossary) {
@@ -338,6 +338,6 @@ export function checks({ products = [], glossary = [], info = null, notes = new 
       }
     }
   }
-  if (map && map.exists && !map.generated && products.length) out.push({ id: 'map:hand', text: 'The repo map is still written by hand, so agents do not see your products and glossary from Settings.', fix: { page: 'repo-map' } });
+  if (map && map.exists && !map.generated && products.length) out.push({ id: 'map:hand', text: 'The repo map is still written by hand, so agents do not see your products and glossary from Settings.', fix: { page: 'repos' } });
   return out;
 }

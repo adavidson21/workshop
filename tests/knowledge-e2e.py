@@ -95,12 +95,12 @@ def main():
             pg.goto(HOSTED + '/manifest.webmanifest')
             pg.evaluate(f"localStorage.setItem('workshop.agent', JSON.stringify({{url: '{a['url']}', token: '{a['token']}'}}))")
             pg.on('pageerror', lambda e: errors.append(str(e)))
-            pg.goto(HOSTED + '/#/settings/repo-map'); pg.wait_for_timeout(2500)
+            pg.goto(HOSTED + '/#/settings/repo-map'); pg.wait_for_timeout(2500)  # the old address opens Repos (7.24.0)
             if pg.is_visible('#spanelScrim'): pg.click('#spanelScrim'); pg.wait_for_timeout(300)  # the first-run Needs you panel
             sf = next(f for f in pg.frames if '/apps/settings/' in f.url)
             sf.wait_for_selector('#repo-map-card .pc-row', timeout=15000)
             check('Products holds Products, Glossary and Checks; Repos holds Repos and Repo map', sf.eval_on_selector_all('.navpanel[data-nav=products] .tab', 'els => els.map(e => e.dataset.page)') == ['products', 'glossary', 'checks']
-                  and sf.eval_on_selector_all('.navpanel[data-nav=repos] .tab', 'els => els.map(e => e.dataset.page)') == ['repos', 'repo-map'])
+                  and sf.locator('#page-repos #repo-map-card').is_visible())
             check('the hand-written map is seen and not overwritten yet', 'Written by hand' in sf.inner_text('#repo-map-card'))
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k1-repo-map-hand.png'))
 
@@ -150,6 +150,17 @@ def main():
                   and sf.input_value('[data-product-form] [name=repos]') == 'Billing/api\nBilling/web')
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4b-pick-folder.png'), full_page=True)
             sf.click('[data-product-cancel]'); pg.wait_for_timeout(300)
+            # 7.24.0 (5A): one Repos page; each repo row has what it is, its stack, its guide and its products.
+            sf.click('.nav-item[data-nav=repos]'); pg.wait_for_timeout(800)
+            row = sf.locator('#page-repos li.repo', has_text='gateway').first
+            check('a repo row says what it is, its guide and its products', row.locator('[data-repo-about]').input_value() == 'The API gateway everything goes through'
+                  and 'Draft its guide' in row.inner_text() and 'Sample Gateway' in row.inner_text())
+            check('a repo in no product says so on its row', 'In no product' in sf.locator('#page-repos li.repo', has_text='Billing/api').first.inner_text())
+            row.locator('[data-repo-about]').fill('The gateway in front of every API'); row.locator('[data-repo-about]').press('Tab'); pg.wait_for_timeout(1500)
+            with open(os.path.join(data, 'settings', 'repos.json')) as f: rj = json.load(f)
+            check('changing it on the row saves it for the repo map', any(i.get('about') == 'The gateway in front of every API' for i in rj['items']))
+            if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4c-repos.png'), full_page=True)
+            sf.click('.nav-item[data-nav=products]'); pg.wait_for_timeout(400)
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k4-products.png'), full_page=True)
 
             # Glossary: add a word with Enter, save.

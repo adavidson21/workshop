@@ -147,7 +147,7 @@ export async function mountProducts({ ws, toast, el, onSaved = async () => {} })
     const rd = P.readiness(p, { folders: repoFolders.length ? repoFolders : null, owners, hasNote: notes ? !!hasNote : null, areas: adoIsOn() });
     // 7.23.0 (6A): how far along it is, and each missing step as a link to the field that fixes it.
     const todoLink = st => st.key === 'owner' ? `<a href="#" class="lnk" data-goto-page="people" title="Add ${esc(p.name)} to what someone owns">${esc(st.todo)}</a>`
-      : st.key === 'note' ? `<button type="button" class="lnk" data-product-open="${esc(p.slug)}">${esc(st.todo)}</button>`
+      : st.key === 'note' ? `<span>${esc(st.todo)}</span>` // the Open Notes button is right below
       : `<button type="button" class="lnk" data-product-fix="${esc(p.id)}" data-field="${st.key}">${esc(st.todo)}</button>`;
     const todo = rd.steps.filter(st => !st.done);
     return `<li class="product${p.archived ? ' archived' : ''}">

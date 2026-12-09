@@ -110,13 +110,13 @@ test('Settings 7.20.0: five groups by job and twelve nav items, some holding pag
   assert.deepEqual(items, ['overview', 'apps', 'computer', 'products', 'repos', 'agents', 'people-teams', 'focus', 'writing', 'manager', 'ado', 'ai']);
   assert.deepEqual(P.tabsOf('computer'), ['computer', 'data']);
   assert.deepEqual(P.tabsOf('products'), ['products', 'glossary', 'checks']);
-  assert.deepEqual(P.tabsOf('repos'), ['repos', 'repo-map']);
+  assert.deepEqual(P.tabsOf('repos'), ['repos']); // 7.24.0: the repo map is a card on Repos
   assert.deepEqual(P.tabsOf('agents'), ['agents', 'factory', 'routines', 'context'], 'agent setup in one place');
   assert.deepEqual(P.tabsOf('manager'), ['outside', 'secrets', 'approvals', 'activity'], 'Connections opens on the list');
   assert.deepEqual(P.routeToPage('approvals'), { page: 'approvals' });
   assert.equal(P.PAGES.routines.owner, 'opencode');
   assert.deepEqual(P.routeToPage('knowledge'), { page: 'products' }, 'old links still open');
-  assert.deepEqual(P.routeToPage('repo-map'), { page: 'repo-map' });
+  assert.deepEqual(P.routeToPage('repo-map'), { page: 'repos' });
   assert.deepEqual(P.routeToPage('context'), { page: 'context' });
   assert.deepEqual(P.tabsOf('people-teams'), ['people', 'team']);
   assert.deepEqual(P.tabsOf('writing'), ['writing-voice', 'writing-audiences', 'writing-rules']);

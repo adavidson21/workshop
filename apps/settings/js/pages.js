@@ -32,7 +32,6 @@ export const PAGES = {
   glossary: { label: 'Glossary', group: 'products', nav: 'products' },
   checks: { label: 'Checks', group: 'products', nav: 'products' },
   repos: { label: 'Repos', group: 'products', nav: 'repos' },
-  'repo-map': { label: 'Repo map', group: 'products', nav: 'repos' },
   agents: { label: 'Setup', group: 'agents', owner: 'opencode', nav: 'agents' },
   factory: { label: 'Factory', group: 'agents', owner: 'opencode', nav: 'agents' },
   routines: { label: 'Routines', group: 'agents', owner: 'opencode', nav: 'agents' },
@@ -180,7 +179,7 @@ export function gateNote(state, name, mainLabel) {
 }
 
 // Old addresses: the tabs before the nav, and the People app's routes (#/people/... opens Settings now).
-const OLD = { general: 'overview', status: 'overview', 'c-ado': 'connections', 'c-opencode': 'agents', opencode: 'agents', ado: 'connections' };
+const OLD = { 'repo-map': 'repos', general: 'overview', status: 'overview', 'c-ado': 'connections', 'c-opencode': 'agents', opencode: 'agents', ado: 'connections' };
 
 /** The page (and part of it) a route opens, or null. `#/settings/<page>`. */
 export function routeToPage(path) {

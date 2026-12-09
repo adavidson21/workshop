@@ -75,7 +75,7 @@ export async function mountContext({ ws, toast, el, openGuide = () => {} }) {
     const rows = contextRows(list).map(r => `<li class="cx-row"><div class="cx-main"><b>${esc(r.label)}</b> <span class="dim">${esc(summary(r))}</span><p class="cfg-help">${esc(r.why)}</p></div>
       <div class="cx-acts"><button class="btn" data-cx-open="${esc(r.id)}">${r.exists ? 'Edit' : 'Create'}</button></div>${editorHtml(r.id)}</li>`).join('');
     const map = list.map ? `<li class="cx-row"><div class="cx-main"><b>How your repos fit together</b> <span class="dim mono">${esc(list.map)}</span><p class="cfg-help">The repo map. Workshop writes it from your products, glossary and repos.</p></div>
-      <div class="cx-acts"><a href="#" class="btn" data-goto-page="repo-map">Open Repo map</a></div></li>` : '';
+      <div class="cx-acts"><a href="#" class="btn" data-goto-page="repos">Open Repo map</a></div></li>` : '';
     body.innerHTML = `${tandem}<ul class="cx-list">${rows}${map}</ul>`;
     const repos = repoRows(list);
     reposEl.innerHTML = !list.workspace ? '<p class="sub">Set the workspace folder in <a href="#" class="lnk" data-goto-page="agents">opencode settings</a> to see your repos.</p>'

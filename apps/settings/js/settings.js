@@ -1350,6 +1350,7 @@ async function reposTab(list) {
   if (!adoInfo && !ocInfo) return;
   const st = { ado: null, oc: null, ocCfg: null, ocError: '', rows: [], editing: null, editingMap: null, adding: false, added: null, busy: false, hiding: false };
   const main = card('Workspace repos', '', 'repos', 20, adoIsOn() ? 'The repos in your workspace and, once Azure DevOps is connected, the project each one uses and whether Tasks shows its pull requests.' : 'The repos in your workspace.');
+  reposRepaint.add(() => paint());
   const body = document.createElement('div'); main.appendChild(body);
   const prSec = adoInfo ? card('Where Tasks looks', '', 'pull-requests', 10, 'The projects Tasks checks for pull requests waiting on you.') : null;
   if (prSec) prSec.dataset.needsOn = 'ado';
@@ -1444,6 +1445,17 @@ async function reposTab(list) {
       <div class="acts"><span class="msg" aria-live="polite"></span><button type="button" class="btn" data-repo-cancel>Cancel</button><button class="btn primary">Save</button></div></form>`;
   }
 
+  // Settings 7.24.0 (UX review 5A): what the repo is (saved when you leave the box, for the repo map), its stack,
+  // its guide, and the products it is in, on its row. From Knowledge (knowledge-page.js repoLine).
+  function knowLine(r) {
+    const k = knowledge && knowledge.repoLine ? knowledge.repoLine(r.folder) : null;
+    if (!k) return '';
+    const prods = k.products.length ? `In ${esc(k.products.join(', '))}` : k.orphan ? '<a href="#" class="lnk warn" data-goto-page="products">In no product</a>' : '';
+    const bits = [k.stack && `<span class="mono">${esc(k.stack)}</span>`, k.guide ? 'Has a repo guide' : `<button type="button" class="lnk" data-guide="${esc(r.folder)}">Draft its guide</button>`, prods].filter(Boolean);
+    return `<div class="repo-know"><input class="cfg-input repo-about" data-repo-about="${esc(r.folder)}" value="${esc(k.about)}" placeholder="${esc(k.hint ? `What it is: ${k.hint}` : 'What it is, in one line')}" maxlength="200" aria-label="What ${esc(r.folder)} is">
+      <p class="repo-meta-line">${bits.join(' · ')}</p></div>`;
+  }
+
   function addForm() {
     const cats = (st.oc && st.oc.repoCategories) || [];
     return `<form class="cfg repo-add" data-repo-add>
@@ -1465,7 +1477,7 @@ async function reposTab(list) {
     const todo = canMap() ? R.unmapped(st.rows) : [];
     const items = st.rows.map(r => st.editing === r.folder
       ? `<li class="repo editing"><p class="repo-name mono">${esc(r.folder)}</p>${repoForm(r)}</li>`
-      : `<li class="repo"><div><p class="repo-name"><span class="mono">${esc(r.folder)}</span>${r.web ? ` <a class="lnk repo-web" href="${esc(r.web)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.folder)}">${ARROW}</a>` : ''}</p>${adoLine(r)}</div>
+      : `<li class="repo"><div class="grow"><p class="repo-name"><span class="mono">${esc(r.folder)}</span>${r.web ? ` <a class="lnk repo-web" href="${esc(r.web)}" target="_blank" rel="noopener" aria-label="Open ${esc(r.folder)}">${ARROW}</a>` : ''}</p>${adoLine(r)}${knowLine(r)}</div>
           <span class="repo-acts">${canMap() ? `<button type="button" class="btn" data-repo-edit="${esc(r.folder)}">${r.ado && r.ado.from === 'mapping' ? 'Edit' : 'Set up'}</button>` : ''}<button type="button" class="btn ghost" data-repo-hide="${esc(r.folder)}" aria-label="Hide ${esc(r.folder)}"${st.hiding ? ' disabled' : ''}>Hide</button></span></li>`).join('');
     const added = st.added ? `<div class="moved" role="status"><p><b>${esc(st.added.folder)}</b> is in your workspace.${st.added.notes.map(n => ' ' + esc(n)).join('')}</p>
         <p>Next, draft its guide: an agent writes how to build, test and navigate it, for you to review. Follow it in Dispatch.</p>
@@ -1568,6 +1580,12 @@ async function reposTab(list) {
       try { await ws.connectors.call('opencode', 'repo.guide', { repo: t.dataset.guide }, { confirm: true }); sentToast(ws, { app: 'builds', text: `Sent to ${placeName('builds')}: the repo guide for ${t.dataset.guide}.` }); st.added = null; paint(); }
       catch (err) { t.disabled = false; toast(errText(err), 'error'); }
     }
+  });
+  main.addEventListener('change', async e => {
+    const i = e.target.closest('[data-repo-about]');
+    if (!i || !knowledge) return;
+    try { await knowledge.saveAbout(i.dataset.repoAbout, i.value.trim()); toast(`Saved what ${i.dataset.repoAbout} is.`, 'success'); }
+    catch (err) { toast(errText(err), 'error'); }
   });
   main.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1798,6 +1816,7 @@ async function peoplePages() {
 
 /* ---------- Knowledge: Products (products-page.js, docs/products.md), Glossary, Repo map, Checks (knowledge-page.js, docs/knowledge.md) ---------- */
 let knowledge = null;
+const reposRepaint = new Set(); // the Repos list, repainted when Knowledge has read the workspace (7.24.0)
 async function productsPage() {
   try {
     products = await mountProducts({ ws, toast, el: page('products'), onSaved: () => (knowledge ? knowledge.afterSave() : null) });
@@ -1807,7 +1826,11 @@ async function productsPage() {
   // In a browser with no agent, Repo map and Context need opencode, so they get no page (and Repos and opencode
   // no nav item): the same "nothing that needs the agent" as before they left Knowledge.
   const noAgent = ws.mode === 'browser';
-  try { knowledge = await mountKnowledge({ ws, toast, pageEl: id => (noAgent && id === 'repo-map' ? document.createElement('div') : page(id)) }); }
+  try {
+    knowledge = await mountKnowledge({ ws, toast, pageEl: id => (noAgent && id === 'repos' ? document.createElement('div') : page(id)) });
+    // Not while a repo's "what it is" box has the cursor: the repaint would drop what is being typed.
+    knowledge.onRepos(() => { if (!document.activeElement || !document.activeElement.matches('[data-repo-about]')) reposRepaint.forEach(f => f()); });
+  }
   catch (e) { card('', '', 'glossary').insertAdjacentHTML('beforeend', `<p class="err">${esc(errText(e))}</p>`); }
   // opencode context (context-page.js, docs/opencode.md): what opencode loads in every chat, editable here.
   if (!noAgent) try { await mountContext({ ws, toast, el: page('context'), openGuide: () => ws.open({ app: 'chat', path: 'guide' }).catch(() => toast('Turn Chat on in Apps to see the guide.', 'warn')) }); }
