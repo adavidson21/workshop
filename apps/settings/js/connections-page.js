@@ -39,6 +39,9 @@ export function optionalNames(schema, value, out = new Set()) {
   return out;
 }
 
+// A connector's main Settings page (pages.js mainPageOf).
+const MAIN = { ado: 'connections', opencode: 'agents' };
+
 /** One row per connector: {id, name, enabled, state, message, hosts, tokens: [{label, ok, note}], lastUsed, agentReads, agentAsks}. */
 export function connectionRows(list, views, lastUsed) {
   return list.map(c => {
@@ -55,7 +58,15 @@ export function connectionRows(list, views, lastUsed) {
       tokens.push({ label: `Secret ${n}`, ok: !!(s && s.set) && !(d !== null && d < 0), note: !s || !s.set ? 'not saved on this computer' : d !== null && d < 0 ? `expired ${s.expires}` : d !== null && d <= 14 ? `expires in ${d} days` : `in ${s.store || 'your secret store'}${s.expires ? `, until ${s.expires}` : ''}` });
     }
     const actions = c.actions || [];
+    // One button per row (Settings UX review, 3A): what to do next, else Settings.
+    const state = (c.status && c.status.state) || 'stopped';
+    const main = MAIN[c.id] || `c-${c.id}`;
+    const action = !c.enabled ? { label: 'Set up', page: main, primary: false }
+      : tokens.some(t => !t.ok) ? { label: 'Add token', page: 'secrets', primary: true }
+      : state === 'error' ? { label: 'Fix', page: main, primary: true }
+      : { label: 'Settings', page: main, primary: false };
     return {
+      action,
       id: c.id, name: c.name, enabled: !!c.enabled, state: (c.status && c.status.state) || 'stopped', message: (c.status && c.status.message) || '',
       hosts: hostsOf(v.config), tokens, lastUsed: lastUsed[c.id] || null,
       agentReads: actions.filter(a => a.agent === true && !a.write).length, agentAsks: actions.filter(a => a.agent === 'ask' && a.write).length
@@ -75,7 +86,7 @@ export function overviewHtml(rows, servers, esc, { now = Date.now() } = {}) {
       <div class="cx-meta">${r.hosts.length ? `Reaches ${r.hosts.map(h => `<code>${esc(h)}</code>`).join(', ')}` : 'Stays on this computer'}${r.tokens.length ? ` · ${r.tokens.map(t => `<span class="${t.ok ? '' : 'warn'}">${esc(t.label)}: ${esc(t.note)}</span>`).join(' · ')}` : ''}</div>
       <div class="cx-meta">Last used ${esc(ago(r.lastUsed, now))}${r.agentReads || r.agentAsks ? ` · Tandem may ${[r.agentReads ? `read (${r.agentReads})` : '', r.agentAsks ? `ask to change (${r.agentAsks})` : ''].filter(Boolean).join(' and ')}` : ' · Not open to Tandem'}</div>
     </div>
-    <button type="button" class="btn" data-goto-page="c-${esc(r.id)}" data-cx-open="${esc(r.id)}">Settings</button></li>`;
+    <button type="button" class="btn${r.action && r.action.primary ? ' primary' : ''}" data-goto-page="${esc(r.action ? r.action.page : `c-${r.id}`)}" data-cx-open="${esc(r.id)}">${esc(r.action ? r.action.label : 'Settings')}</button></li>`;
   const srv = s => `<li class="cx-row${s.enabled === false ? ' off' : ''}"><div class="cx-main"><b>${esc(s.name)}</b> <span class="cx-state" data-state="${esc(s.ok === false ? 'error' : s.enabled === false ? 'off' : 'ready')}">${esc(word(s.enabled === false ? 'off' : s.ok === false ? 'error' : 'ready'))}</span>
       <div class="cx-meta">Reaches <code>${esc(s.host)}</code>${s.tokenSecret ? ` · Secret ${esc(s.tokenSecret)}` : ' · No token'}${typeof s.tools === 'number' ? ` · ${s.tools} tools, ${s.readOnly || 0} read-only` : ''}</div>
       ${s.error ? `<div class="sub warn">${esc(s.error)}</div>` : ''}</div></li>`;
@@ -120,7 +131,7 @@ export function activityHtml(entries, esc) {
 
 /** Draws the three pages and keeps them current. */
 export function mountConnections({ ws, card, esc, toast, errText, local }) {
-  const ov = card('', 'Everything Workshop reaches outside this computer. Tokens live in this computer\'s secret store or a variable, never in Workshop\'s settings.', 'outside', 10);
+  const ov = card('', 'Every connection, once: its state, what it reaches and the one thing to do next. Tokens live in this computer\'s secret store or a variable, never in Workshop\'s settings.', 'outside', 10);
   const ovBox = ov.appendChild(document.createElement('div'));
   const ap = card('', 'Changes Tandem asked for. Nothing outside this computer changes until you approve it here.', 'approvals', 10);
   const apBox = ap.appendChild(document.createElement('div'));
@@ -146,6 +157,10 @@ export function mountConnections({ ws, card, esc, toast, errText, local }) {
     try {
       const [{ approvals }, { rules }] = await Promise.all([ws.approvals.list(), ws.approvals.rules()]);
       apBox.innerHTML = approvalsHtml(approvals, rules, esc, { local });
+      // The tab says how many wait, so Approvals is seen without opening it.
+      const waiting = approvals.filter(a => a.status === 'waiting').length;
+      const tab = document.querySelector('#tab-approvals > span');
+      if (tab) tab.textContent = waiting ? `Approvals (${waiting})` : 'Approvals';
     } catch (e) { apBox.innerHTML = `<p class="err">${esc(errText(e))}</p>`; }
   }
   async function loadActivity() {

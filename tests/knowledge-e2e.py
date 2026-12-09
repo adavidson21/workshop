@@ -97,7 +97,8 @@ def main():
             if pg.is_visible('#spanelScrim'): pg.click('#spanelScrim'); pg.wait_for_timeout(300)  # the first-run Needs you panel
             sf = next(f for f in pg.frames if '/apps/settings/' in f.url)
             sf.wait_for_selector('#repo-map-card .pc-row', timeout=15000)
-            check('Knowledge is one nav item with four tabs', sf.eval_on_selector_all('[data-nav=knowledge] .tab, #nav-knowledge .tab, .tabs [data-page]', 'els => els.map(e => e.dataset.page).filter(p => ["products","glossary","repo-map","checks"].includes(p))') == ['products', 'glossary', 'repo-map', 'checks'])
+            check('Products holds Products, Glossary and Checks; Repos holds Repos and Repo map', sf.eval_on_selector_all('.navpanel[data-nav=products] .tab', 'els => els.map(e => e.dataset.page)') == ['products', 'glossary', 'checks']
+                  and sf.eval_on_selector_all('.navpanel[data-nav=repos] .tab', 'els => els.map(e => e.dataset.page)') == ['repos', 'repo-map'])
             check('the hand-written map is seen and not overwritten yet', 'Written by hand' in sf.inner_text('#repo-map-card'))
             if SHOTS: pg.screenshot(path=os.path.join(SHOTS, 'k1-repo-map-hand.png'))
 
@@ -122,7 +123,7 @@ def main():
             check('the status says Workshop wrote it', 'Written by Workshop' in sf.inner_text('#repo-map-card'))
 
             # Products: add one with For Tandem fields; Keep it up to date writes the map again.
-            sf.click('#tab-products'); pg.wait_for_timeout(400)
+            sf.click('.nav-item[data-nav=products]'); sf.click('#tab-products'); pg.wait_for_timeout(400)
             sf.click('[data-product-new]'); sf.fill('[data-product-form] [name=name]', 'Sample Portal')
             sf.fill('[data-product-form] [name=repos]', 'gateway\nold-repo')
             sf.click('.for-tandem summary')
