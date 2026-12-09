@@ -199,3 +199,16 @@ test("People's 1:1 follow-ups: a delegated one becomes a waiting task on the per
   assert.deepEqual([t.waiting, t.who, t.from], [true, ['p_r1'], {app: 'people', id: 'h_p-abc1-2026-11-03_a1'}]);
   assert.deepEqual(acceptedTasks('people', env, [del.key, mine.key]), [], 'handled once');
 });
+
+test('Tasks 13.7.0: a to-do ticked in Agents\' My list is an accepted "done" offer, once', async () => {
+  const { acceptedDones } = await import('../js/offers-model.js');
+  const env = { schema: 'builds.handoffs', version: 1, items: [
+    { id: 'd1', to: 'tasks', accepted: true, payload: { kind: 'done', task: 't_abc' } },
+    { id: 'd2', to: 'tasks', accepted: false, payload: { kind: 'done', task: 't_x' } },
+    { id: 'd3', to: 'tasks', accepted: true, payload: { kind: 'done', task: 'bad id!' } },
+    { id: 'd4', to: 'people', accepted: true, payload: { kind: 'done', task: 't_y' } }
+  ] };
+  assert.deepEqual(acceptedDones('builds', env), [{ key: 'builds:d1:done', app: 'builds', id: 'd1', task: 't_abc' }]);
+  assert.deepEqual(acceptedDones('builds', env, ['builds:d1:done']), [], 'handled once');
+  assert.deepEqual(acceptedDones('home', env), [], 'the schema must name the sender');
+});

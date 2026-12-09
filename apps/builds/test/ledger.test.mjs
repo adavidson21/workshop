@@ -219,3 +219,36 @@ test('Workshop 1.37.0: while focus holds alerts the Ledger says so, and the runs
   S.holding = null;
   assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /lg-holding/);
 });
+
+test('Builds 9.4.0: My list shows Tasks\' open to-dos after Needs you, adds with Enter, ticks and sends through handoffs', async () => {
+  const My = await import('../js/runs/mylist.js');
+  const env = { schema: 'tasks.summary', version: 1, items: [{ id: 'tasks', kind: 'list', title: 'Open tasks', count: 11,
+    rows: Array.from({ length: 10 }, (_, i) => ({ id: 't_' + i, title: 'To-do <' + i + '>', route: 'task/t_' + i })).concat([{ id: 'bad id', title: 'x' }]) }] };
+  S.myList = My.myListOf(env);
+  assert.equal(S.myList.rows.length, 10, 'a row with a bad id is dropped');
+  S.taskRuns = { env: null, links: [{ task: 't_1', folder: 'L5-x' }] };
+  let html = ledgerHtml(lanesData('all'), '', '');
+  const mine = html.indexOf('lg-g-mine'), my = html.indexOf('lg-g-my');
+  assert.ok(mine > 0 && my > mine, 'My list comes right after Needs you');
+  assert.match(html, /<h2>My list <span class="lg-n">11<\/span><\/h2>/);
+  assert.match(html, /data-my-done="t_0" aria-label="Done: To-do &lt;0&gt;"/);
+  assert.match(html, /data-my-send="t_0"/);
+  assert.doesNotMatch(html, /data-my-send="t_1"/, 'already with the agents');
+  assert.match(html, /With the agents/);
+  assert.doesNotMatch(html, /t_8/, `only the first ${My.SHOW}`);
+  assert.match(html, /data-my-all="1">3 more in Tasks/);
+  S.ui.myTicked = { t_0: true };
+  S.ui.myAdded = [{ title: 'Call the vendor', at: 1 }];
+  html = ledgerHtml(lanesData('all'), '', '');
+  assert.doesNotMatch(html, /data-my-done="t_0"/);
+  assert.match(html, /lg-todo pending[^]*Call the vendor[^]*Adding…/);
+  const now = new Date('2026-12-08T15:00:00Z');
+  assert.deepEqual(My.addOffer('  Call   the vendor ', now).payload, { kind: 'task', title: 'Call the vendor' });
+  assert.equal(My.addOffer('   ', now), null);
+  const d = My.doneOffer('t_2', 'To-do 2', now);
+  assert.equal(d.to, 'tasks'); assert.equal(d.accepted, true); assert.deepEqual(d.payload, { kind: 'done', task: 't_2' });
+  assert.equal(My.doneOffer('no good', 'x', now), null);
+  assert.equal(My.myListOf({ items: [] }), null);
+  S.myList = null; S.ui.myTicked = {}; S.ui.myAdded = [];
+  assert.doesNotMatch(ledgerHtml(lanesData('all'), '', ''), /lg-g-my/, 'no Tasks summary: no group');
+});

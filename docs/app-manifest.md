@@ -79,7 +79,7 @@ More: [examples/app.tasks.json](examples/app.tasks.json), [examples/app.minimal.
 
 ## Tabs
 
-Two apps can be one place with `tabOf`, for example Builds' `"tabOf": {"app": "tasks", "name": "Agents"}` (Builds 6.23.0): your list and the agents' floor are Tasks and Agents, two tabs of one rail button. Each app keeps its own frame, SDK, data and address (`#/builds/...` still opens the floor); only the shell's rail, crumbs and badges change. Unlike `hosts`, nothing is framed inside another app. Turning the host off brings the tab back to the rail.
+Two apps can be one place with `tabOf`, for example Tasks' `"tabOf": {"app": "builds", "name": "Tasks"}` (Tasks 13.7.0; Builds 6.23.0 to 9.3.0 was the other way round): the agents' Ledger and your full task list are Agents and Tasks, two tabs of one rail button. Each app keeps its own frame, SDK, data and address (`#/builds/...` still opens the floor); only the shell's rail, crumbs and badges change. Unlike `hosts`, nothing is framed inside another app. Turning the host off brings the tab back to the rail.
 
 ## Hosted apps
 

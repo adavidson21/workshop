@@ -48,6 +48,8 @@ REMOTE_DIRS = {}  # every app is in apps/ (they had their own repos until Nov 20
 # E2E_PART=hub runs part 1 (browser mode, Home, Tasks on its own); E2E_PART=agent runs parts 2 to 6. CI runs the two
 # halves side by side (.github/workflows/checks.yml). Unset runs everything.
 PART = os.environ.get('E2E_PART') or 'all'
+# Agents (Builds) is the first rail app since Builds 9.4.0, so its address may be the plain one.
+at_agents = lambda url: '#/builds' in url or '#' not in url or url.endswith('#/')
 
 
 class Static(http.server.SimpleHTTPRequestHandler):
@@ -215,14 +217,13 @@ SDK_BROWSER = """async () => {
 def browser_mode_checks(ctx, pg, frame, watch):
     """Part 1, browser mode (static site, no agent): the platform pieces WS4 added."""
     rail = pg.eval_on_selector_all('.app-btn[data-app]', 'els => els.map(e => e.dataset.app)')
-    check('rail is built from the app registry, Roadmaps on its own button, Builds a tab of Tasks (Builds 6.23.0), Chat after Bench (Chat 4.3.0), Settings last', rail == ['tasks', 'people', 'notes', 'roadmaps', 'bench', 'chat', 'settings'])
-    # Tasks and its Agents tab (Builds' floor) are one place: tabs beside the crumbs, one rail button lit for both.
-    pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(600)
-    check('Tasks shows its tabs in the top bar: Tasks and Agents', pg.eval_on_selector_all('#apptabs [data-tab-app]', 'els => els.map(e => e.innerText.trim())') == ['Tasks', 'Agents'])
-    pg.click('#apptabs [data-tab-app=builds]'); pg.wait_for_timeout(800)
-    check('Agents opens Builds\' floor at its own address, with Tasks still lit on the rail', pg.url.endswith('#/builds') and pg.eval_on_selector_all('.app-btn.on', 'els => els.map(e => e.dataset.app)') == ['tasks']
-          and pg.get_attribute('#apptabs [data-tab-app=builds]', 'aria-selected') == 'true' and pg.inner_text('#topbar .here') == 'Tasks')
-    pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(400)
+    check('rail is built from the app registry, Agents first with Tasks as its tab (Builds 9.4.0), Roadmaps on its own button, Chat after Bench (Chat 4.3.0), Settings last', rail == ['builds', 'people', 'notes', 'roadmaps', 'bench', 'chat', 'settings'])
+    # Agents (Builds' Ledger) and its Tasks tab are one place: tabs beside the crumbs, one rail button lit for both.
+    pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(600)
+    check('Agents shows its tabs in the top bar: Agents and Tasks', pg.eval_on_selector_all('#apptabs [data-tab-app]', 'els => els.map(e => e.innerText.trim())') == ['Agents', 'Tasks'])
+    pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(800)
+    check('the Tasks tab opens Tasks at its own address, with Agents still lit on the rail', '#/tasks' in pg.url and pg.eval_on_selector_all('.app-btn.on', 'els => els.map(e => e.dataset.app)') == ['builds']
+          and pg.get_attribute('#apptabs [data-tab-app=tasks]', 'aria-selected') == 'true' and pg.inner_text('#topbar .here') == 'Agents')
     pg.click('#capBtn'); pg.wait_for_timeout(800)
     check('the top bar Capture button opens the capture bar', pg.locator('.capbar').is_visible())
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
@@ -230,7 +231,7 @@ def browser_mode_checks(ctx, pg, frame, watch):
     check('static site runs in browser mode', pg.evaluate('document.documentElement.dataset.mode') == 'browser')
     check('app icons are inlined so they take the theme color', pg.locator('.app-btn[data-app=settings] .ico svg circle').count() == 1)
 
-    pg.keyboard.press('Alt+1'); pg.wait_for_timeout(300); frame.click('#main'); pg.keyboard.press('Control+k'); pg.wait_for_timeout(300)
+    frame.click('#main'); pg.keyboard.press('Control+k'); pg.wait_for_timeout(300)
     check('Ctrl+K inside an app opens the shell palette, not the app\'s own', pg.locator('.cmdk-input').is_visible() and not frame.evaluate("document.getElementById('cmd').classList.contains('open')"))
     pg.keyboard.type('add a task'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400)
     check('a palette command reaches the app through the SDK', frame.evaluate("document.getElementById('cmd').classList.contains('open')"))
@@ -318,9 +319,9 @@ def browser_mode_checks(ctx, pg, frame, watch):
         wf.wait_for_function('() => window.__runway && window.__runway.store.v.loaded', timeout=10000)
         check('Roadmaps in browser mode makes ad hoc roadmaps, with no ADO offer', wf.locator('[data-new]').count() > 0 and wf.locator('[data-fromado]').count() == 0)
 
-    pg.keyboard.press('Alt+1'); pg.wait_for_timeout(600); pg.click('#apptabs [data-tab-app=builds]'); pg.wait_for_timeout(1500)  # Builds is a tab of Tasks
+    pg.keyboard.press('Alt+1'); pg.wait_for_timeout(600); pg.wait_for_timeout(1500)  # Agents (Builds) is the first rail app since Builds 9.4.0
     slf = next((f for f in pg.frames if '/apps/builds/' in f.url), None)
-    check('Builds opens from its tab in Tasks', slf is not None and pg.url.endswith('#/builds'))
+    check('Alt+1 opens Agents (Builds)', slf is not None and at_agents(pg.url))
     if slf:
         # Builds 6.0.0: two tabs, Lanes and Health. A request starts from Other flows; without Tandem it waits as a card
         # in Clarify and opens the board's own panel as a drawer over Lanes (the Board and the Inbox are retired).
@@ -377,7 +378,7 @@ def browser_mode_checks(ctx, pg, frame, watch):
         slf.wait_for_function("() => (document.querySelector('#reportsBox')?.innerText || '').trim().length > 0", timeout=8000)
         check('Team reports in Health say what they need or ask for a team profile', any(t in slf.inner_text('#reportsBox') for t in ('Connect Azure DevOps', 'Set up your team profile', 'No report data yet')))
         pg.evaluate("location.hash = '#/roadmaps/reports'"); pg.wait_for_timeout(3000)
-        check("Roadmaps' old #/reports link opens Builds' Health", '#/builds' in pg.url and not slf.locator('#board-root').evaluate('el => el.hidden')
+        check("Roadmaps' old #/reports link opens Builds' Health", at_agents(pg.url) and not slf.locator('#board-root').evaluate('el => el.hidden')
               and slf.locator('#reports #reportsBox').count() == 1 and slf.locator('#app .tabs [data-tab=health][aria-current=page]').count() == 1)
         pg.evaluate("location.hash = '#/builds/roadmaps'"); pg.wait_for_timeout(2000)
         check('an old #/builds/roadmaps link opens Roadmaps', pg.url.endswith('#/roadmaps'))
@@ -781,8 +782,8 @@ def agent_checks(b, watch):
         ap.goto(SAMPLES + '/'); ap.wait_for_timeout(1500)
         check('the paired hub runs in hosted mode', ap.evaluate('document.documentElement.dataset.mode') == 'hosted')
         rail = ap.eval_on_selector_all('.app-btn[data-app]', 'els => els.map(e => e.dataset.app)')
-        check('sample apps in the site\'s registry appear in the rail', rail[0] == 'tasks' and 'pages' in rail and 'board' in rail and rail[-1] == 'settings')
-        check('the hub opens the first rail app at the plain address', ap.title() == 'Tasks · Workshop' and not ap.is_visible('#spanel'))
+        check('sample apps in the site\'s registry appear in the rail', rail[0] == 'builds' and 'pages' in rail and 'board' in rail and rail[-1] == 'settings')
+        check('the hub opens the first rail app at the plain address', ap.title() == 'Agents · Workshop' and not ap.is_visible('#spanel'))
         ap.evaluate("location.hash = '#/tasks'"); ap.wait_for_timeout(1200)
         check('Tasks loads in the hub', any('/apps/tasks/' in f.url for f in ap.frames) and ap.title() == 'Tasks · Workshop')
         pf = next(f for f in ap.frames if '/apps/tasks/' in f.url)
@@ -1347,7 +1348,7 @@ def agents_checks(b, watch):
         check('#/builds/<id> opens that run on the Ledger, its panel beside its timeline, under Lanes', seen(af, '.lg-side .ln-panel [data-open-run="41610-rate-limit-headers"]')
               and af.locator('.lg-run.on[data-lane-open="41610-rate-limit-headers"]').count() == 1 and af.locator('.lg-item.on .lg-tl .lg-step').count() >= 4
               and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
-        check('the shell keeps the address, and the name and theme are the shell\'s', pg.url.endswith('#/builds') and af.locator('#app .brand').count() == 0 and af.locator('[data-theme-menu]').count() == 0)
+        check('the shell keeps the address, and the name and theme are the shell\'s', at_agents(pg.url) and af.locator('#app .brand').count() == 0 and af.locator('[data-theme-menu]').count() == 0)
 
         # The Ledger (the only view since Builds 8.0.0): its strip shows each station's count, and nothing open asks you to pick a run.
         af.click('.ln-panel [data-lane-close]'); pg.wait_for_timeout(200)
@@ -1362,7 +1363,7 @@ def agents_checks(b, watch):
         # The Ledger's runs: the drop box, a row per run with its lane, and the run's own card in the panel.
         af.click('#app .tabs [data-tab=lanes]'); pg.wait_for_timeout(400)
         check('the Ledger has the drop box and its groups in order', af.locator('#ln-drop').count() == 1
-              and af.eval_on_selector_all('.lg-group h2', 'els => els.map(e => e.firstChild.textContent.trim())')[:2] == ['Needs you', 'Running'])
+              and [x for x in af.eval_on_selector_all('.lg-group h2', 'els => els.map(e => e.firstChild.textContent.trim())') if x != 'My list'][:2] == ['Needs you', 'Running'])
         check('a run at Ship is a card in Ready, a root cause to approve in Plan', seen(af, '.lg-run[data-lane=ready][data-lane-open="41610-rate-limit-headers"]', 5000)
               and af.locator('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]').count() == 1)
         af.click('.lg-run[data-lane=plan][data-lane-open="41300-export-retry-fails"]'); pg.wait_for_timeout(300)
@@ -1448,7 +1449,7 @@ def agents_checks(b, watch):
         before = int(pg.inner_text('#apptabs [data-tab-app=builds] .badge') or 0)
         ask({'ask': {'id': 'per_e2e', 'session': None, 'title': 'npm test'}}); pg.wait_for_timeout(1500)
         check('a prompt from opencode is a card in Clarify, waiting on you', seen(af, '.lg-run.mine[data-lane=clarify][data-lane-open="session:ses_tui0"]', 5000))
-        check('the Agents tab\'s badge counts it (Builds 6.23.0: a tab of Tasks)', pg.inner_text('#apptabs [data-tab-app=builds] .badge') == str(before + 1))
+        check('the Agents tab\'s badge counts it (Builds 9.4.0: Agents is the rail app, Tasks its tab)', pg.inner_text('#apptabs [data-tab-app=builds] .badge') == str(before + 1))
         open_details(af, 'session:ses_tui0'); pg.wait_for_timeout(500)
         check('its panel shows the prompt with its answers', 'npm test' in af.inner_text('.ln-panel .ln-asks'))
         af.click('.ln-panel [data-perm=per_e2e][data-answer=once]'); pg.wait_for_timeout(1200)
@@ -1508,7 +1509,7 @@ def agents_checks(b, watch):
         cf.eval_on_selector('.chat-side [data-chat-unarchive="ses_tui0"]', 'b => b.click()'); pg.wait_for_timeout(800)
         cf.click('[data-chat-archived="0"]'); pg.wait_for_timeout(500)
         check('Unarchive brings it back', cf.locator('.chat-side [data-chat-open="ses_tui0"]').count() == 1)
-        pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(300); pg.click('#apptabs [data-tab-app=builds]'); pg.wait_for_timeout(800)
+        pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(800)
 
         # Ship: the run's page has the PR box, with copy buttons, then Review instead of Push. The code review
         # (review.html) reads the diff from git through the connector. Approve and publish, after the shared git
@@ -1560,7 +1561,7 @@ def agents_checks(b, watch):
         check('Remove deletes the .work folder', gone and not os.path.exists(os.path.join(info['workspace'], '.work', 'spike-cache-options')) and toast_has(pg, 'Deleted .work/spike-cache-options'))
 
         # Tasks: stages and Start through the connector.
-        pg.keyboard.press('Alt+1'); pg.wait_for_timeout(1500)
+        pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(500); pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(1500)
         pf = next(f for f in pg.frames if '/apps/tasks/' in f.url)
         docket_personal_on(pf, pg)
         # These are ADO tasks: this agent has no ADO connector, so turn Azure DevOps on in Tasks by hand (shared/ado.js).
@@ -1570,8 +1571,8 @@ def agents_checks(b, watch):
         chip = pf.locator('.chip.eng')
         check('Tasks shows the stage from connectors.call(opencode, status)', chip.count() == 1 and 'Build 2/3' in chip.inner_text())
         chip.click(); pg.wait_for_timeout(1200)
-        check('the stage chip opens that run\'s panel in Builds (6.4.0)', pg.url.endswith('#/builds') and seen(af, '.ln-panel [data-open-run="41207-fix-login-timeout"]'))
-        pg.keyboard.press('Alt+1'); pg.wait_for_timeout(400)
+        check('the stage chip opens that run\'s panel in Builds (6.4.0)', at_agents(pg.url) and seen(af, '.ln-panel [data-open-run="41207-fix-login-timeout"]'))
+        pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(600)
         # Open its details directly: where a task's row sits depends on Tasks' layout (Today's columns since 6.0).
         pf.evaluate("id => window.__tasks.openDrawer(id)", 'w2'); pg.wait_for_timeout(400)
         pf.click('[data-d=eng-start][data-lane=feature]'); pg.wait_for_timeout(1500)
@@ -1694,9 +1695,10 @@ def main():
             check('theme survives the rename, and a retired theme becomes Light or Dark', keys['workshop.theme'] == 'dark' and pg.evaluate('document.documentElement.dataset.theme') == 'dark')
             check('old setting keys are removed', keys['em.theme'] is None and keys['tasks.theme'] is None)
             check('old globals are gone, and the Dashboard pane with them', pg.evaluate("() => !window.EmHub && !window.EmTheme && !window.EmSw && !window.EmDashboard && !window.WorkshopHub && !window.WorkshopDashboard && !window.EngClient && !!window.WorkshopTheme && !!window.WorkshopSw"))
-            # Tasks is the first rail app: the plain address, which Tasks 8.0.0 and later then sets to its place (#/tasks/today).
-            docket_at = lambda: pg.url == HUB + '/' or pg.url.startswith(HUB + '/#/tasks/')
-            check('opens on Tasks, the first rail app, at the plain address', docket_at() and pg.title() == 'Tasks · Workshop')
+            # Agents (Builds) is the first rail app since Builds 9.4.0: the plain address, or Builds' own place.
+            first_at = lambda: pg.url == HUB + '/' or pg.url.startswith(HUB + '/#/builds')
+            docket_at = lambda: pg.url.startswith(HUB + '/#/tasks')
+            check('opens on Agents, the first rail app, at the plain address', first_at() and pg.title() == 'Agents · Workshop')
             check('Needs you is a button in the top bar, not a page or a rail button', pg.locator('.app-btn[data-app=home]').count() == 0 and pg.locator('#panelBtn').is_visible()
                   and pg.inner_text('#panelBtn .lbl') == 'Needs you' and pg.locator('#rail .mark.on').count() == 0)
             fresh = b.new_context(fresh=True, viewport={'width': 1280, 'height': 800}); fp = fresh.new_page(); watch(fp)
@@ -1706,8 +1708,9 @@ def main():
             fp.reload(); fp.wait_for_timeout(3000)
             check('and only once', not fp.is_visible('#spanel'))
             fresh.close()
-            pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(1200)
-            check('the rail button for the first app keeps the plain address (or Tasks\' place)', docket_at())
+            pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(1200)
+            check('the rail button for the first app keeps the plain address (or Agents\' place)', first_at())
+            pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(1200)
             frame = next(f for f in pg.frames if '/apps/tasks/' in f.url)
             check('theme reaches Tasks after the rename', frame.evaluate('document.documentElement.dataset.theme') == 'dark')
             check('Tasks hides its theme button in the hub', not frame.locator('#themeBtn').is_visible())
@@ -1718,9 +1721,9 @@ def main():
             check('no Start buttons without the opencode connector', frame.locator('[data-d=eng-start]').count() == 0 and frame.locator('.deng').count() == 0)
             frame.press('#drawer', 'Escape'); pg.wait_for_timeout(200)
 
-            pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(300); pg.click('#apptabs [data-tab-app=builds]'); pg.wait_for_timeout(1200)
+            pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(1200)
             af = next((f for f in pg.frames if '/apps/builds/' in f.url), None)
-            check('Builds opens from Tasks\' Agents tab, as an app in the shell, on Lanes', af is not None and pg.url.endswith('#/builds') and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
+            check('Agents (Builds) opens from its rail button, as an app in the shell, on Lanes', af is not None and first_at() and af.get_attribute('#app .tab.on', 'data-tab') == 'lanes')
             # Builds 6.0.0: no Inbox; Lanes in browser mode shows the lanes, with the setup folded into one line that opens.
             check('Builds has only Lanes, Ship check and Health in browser mode', af is not None and af.eval_on_selector_all('#app .tabs .tab', 'els => els.map(e => e.dataset.tab)') == ['lanes', 'ship', 'health'])
             if af: af.click('#app .ln-setup > summary'); pg.wait_for_timeout(300)
@@ -1743,19 +1746,19 @@ def main():
                 check('a question without Tandem says what works instead', 'Asking needs Tandem' in af.inner_text('#hub .hub-card .hub-error'))
             check('no frame from another origin: the old dashboard frame is gone', all(f.url.startswith(HUB) or f.url == 'about:blank' for f in pg.frames))
             pg.goto(HUB + '/#/dashboard'); pg.wait_for_timeout(1000)
-            check('the old #/dashboard address opens Builds', pg.url.endswith('#/builds') and pg.title() == 'Builds · Workshop')
+            check('the old #/dashboard address opens Builds', first_at() and pg.title() == 'Agents · Workshop')
             pg.goto(HUB + '/#/agents/inbox'); pg.wait_for_timeout(1000)
-            check('an old #/agents address opens Builds on that tab', pg.url.endswith('#/builds/inbox') or pg.url.endswith('#/builds'))
+            check('an old #/agents address opens Builds on that tab', pg.url.endswith('#/builds/inbox') or first_at())
 
             pg.click('#panelBtn'); pg.wait_for_timeout(800)
             hf = next(f for f in pg.frames if '/apps/home/' in f.url)
             seen(hf, '.card.inbox')
             check('the Needs you panel opens over the app, with no copy of Tasks\' day', pg.is_visible('#spanel') and hf.locator('.yourday').count() == 0
-                  and hf.locator('#capture').count() == 0 and pg.url.endswith('#/builds'))
+                  and hf.locator('#capture').count() == 0 and first_at())
             pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
             check('Esc closes the panel', not pg.is_visible('#spanel'))
             pg.evaluate("location.hash = '#/home'"); pg.wait_for_timeout(800)
-            check('#/home opens the panel over the app you are in, and keeps its address', pg.is_visible('#spanel') and pg.url.endswith('#/builds') and pg.title() == 'Builds · Workshop')
+            check('#/home opens the panel over the app you are in, and keeps its address', pg.is_visible('#spanel') and first_at() and pg.title() == 'Agents · Workshop')
             pg.click('#spanelScrim', position={'x': 40, 'y': 300}); pg.wait_for_timeout(300)
             check('a click on the page behind closes the panel', not pg.is_visible('#spanel'))
             pg.click('#capBtn'); pg.wait_for_timeout(800)
@@ -1770,12 +1773,12 @@ def main():
             for alias, ok in (('#/docket', docket_at), ('#/rapport', lambda: pg.url == HUB + '/#/people'), ('#/folio', lambda: pg.url.startswith(HUB + '/#/notes'))):
                 pg.evaluate(f"location.hash = '{alias}'"); pg.wait_for_timeout(900)
                 check(f'the app name works as an address: {alias}', ok())
-            pg.click('.app-btn[data-app=tasks]'); pg.wait_for_timeout(1000)
+            pg.click('.app-btn[data-app=builds]'); pg.wait_for_timeout(600); pg.click('#apptabs [data-tab-app=tasks]'); pg.wait_for_timeout(1000)
             frame = next(f for f in pg.frames if '/apps/tasks/' in f.url)
             want = 'light' if pg.evaluate('document.documentElement.dataset.theme') == 'dark' else 'dark'
             pg.click('#topbar [data-theme-toggle]'); pg.wait_for_timeout(500)
             check('the light/dark toggle reaches Tasks', frame.evaluate('document.documentElement.dataset.theme') == want)
-            pg.keyboard.press('Alt+1'); pg.wait_for_timeout(300); frame.click('#main'); pg.keyboard.press('Alt+2'); pg.wait_for_timeout(400)
+            frame.click('#main'); pg.keyboard.press('Alt+2'); pg.wait_for_timeout(400)
             check('Alt+2 inside Tasks switches apps', pg.url.endswith('#/people'))
             pg.keyboard.press('Alt+1'); pg.wait_for_timeout(300)
 
